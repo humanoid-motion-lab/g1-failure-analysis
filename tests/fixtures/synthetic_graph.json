@@ -1,0 +1,24 @@
+{
+  "schema_version": "0.1.0",
+  "graph_id": "SYNTHETIC_FIXTURE",
+  "graph_kind": "PHYSICAL",
+  "action_id": "fixture-action",
+  "phase": "fixture-phase",
+  "directed": false,
+  "provenance": "synthetic",
+  "outcome": "UNKNOWN",
+  "data_category": "SYNTHETIC_FIXTURE",
+  "profile_sha256": null,
+  "window_id": null,
+  "nodes": [
+    {"Id": "fixture-joint-a", "Label": "Fixture A", "body_region": null,
+     "mean_abs_error": null, "valid_episodes": 0},
+    {"Id": "fixture-joint-b", "Label": "Fixture B", "body_region": null,
+     "mean_abs_error": null, "valid_episodes": 0}
+  ],
+  "edges": [
+    {"Source": "fixture-joint-a", "Target": "fixture-joint-b", "Type": "Undirected",
+     "Weight": 1, "signed_corr": null, "lag_ms": null, "n_episodes": 0, "graph_kind": "PHYSICAL",
+     "action_id": "fixture-action", "phase": "fixture-phase", "signed_delta": null}
+  ]
+}

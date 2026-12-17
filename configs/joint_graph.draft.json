@@ -1,0 +1,37 @@
+{
+  "schema_version": "0.1.0",
+  "status": "DRAFT",
+  "profile_id": "g1-joint-graph-shared",
+  "profile_version": "0.1.0-draft",
+  "outcome_labels": [
+    "SUCCESS",
+    "FAILURE",
+    "UNKNOWN"
+  ],
+  "output_formats": [
+    "GEXF",
+    "NODES_CSV",
+    "EDGES_CSV"
+  ],
+  "robot_model": null,
+  "robot_configuration_id": null,
+  "joint_schema_id": null,
+  "joint_ids_in_order": null,
+  "frame_id": null,
+  "quaternion_order": null,
+  "angle_unit": "rad",
+  "time_unit": "s",
+  "sampling_period_s": null,
+  "action_id": null,
+  "phase_id": null,
+  "window_definition": null,
+  "preprocessing": null,
+  "correlation": null,
+  "lag_analysis": null,
+  "weight_method": null,
+  "edge_threshold": null,
+  "centrality": null,
+  "community": null,
+  "layout": null,
+  "engine": null
+}

@@ -1,0 +1,39 @@
+schema_version = "0.1.0"
+# State vocabulary: NOT_STARTED, READY, IN_PROGRESS, BLOCKED, IN_REVIEW, COMPLETE.
+# A01 READY denotes local source review only.
+
+[A01]
+owners = ["team4"]
+status = "READY"
+prerequisites = []
+output = ["failure_manifest.csv", "source_review.md", "schema_probe.json"]
+
+[A02]
+owners = ["team4"]
+status = "NOT_STARTED"
+prerequisites = ["A01"]
+output = ["episodes.parquet", "normalization_log.json"]
+
+[A03]
+owners = ["team4"]
+status = "NOT_STARTED"
+prerequisites = ["A02"]
+output = ["diagnosis.csv", "summary.md"]
+
+[A04]
+owners = ["team4"]
+status = "NOT_STARTED"
+prerequisites = ["A03", "approved-graph-profile", "pinned-g1-graph-core"]
+output = ["graph.json", "graph.gexf", "nodes.csv", "edges.csv"]
+
+[A05]
+owners = ["team2", "team4"]
+status = "NOT_STARTED"
+prerequisites = ["A04", "approved-normal-graph", "comparison-eligibility-check"]
+output = ["comparison.csv", "hypotheses.md"]
+
+[A06]
+owners = ["team4"]
+status = "NOT_STARTED"
+prerequisites = ["A05"]
+output = ["reward_candidates.csv", "summary.md"]

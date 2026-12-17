@@ -1,0 +1,598 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Manifest",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "dataset_id",
+    "episode_id",
+    "segment_id",
+    "action_id",
+    "source_url",
+    "source_version",
+    "license",
+    "data_category",
+    "provenance",
+    "outcome",
+    "outcome_evidence",
+    "access_status",
+    "robot_model",
+    "robot_configuration_id",
+    "policy_id",
+    "pair_id",
+    "command_id",
+    "initial_condition_id",
+    "start_s",
+    "end_s",
+    "fps",
+    "joint_schema_id",
+    "units",
+    "frame_id",
+    "quaternion_order",
+    "data_uri",
+    "sha256",
+    "transformations"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "dataset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "episode_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "segment_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "action_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source_url": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uri"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source_version": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "license": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data_category": {
+      "enum": [
+        "REAL_G1_SUCCESS",
+        "REAL_G1_FAILURE",
+        "SIM_SUCCESS",
+        "SIM_FAILURE",
+        "HUMAN_MOTION_RETARGETED",
+        "SYNTHETIC_FIXTURE",
+        "UNKNOWN"
+      ]
+    },
+    "provenance": {
+      "enum": [
+        "human_measured",
+        "robot_measured",
+        "retargeted",
+        "simulated",
+        "synthetic",
+        "unknown"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "SUCCESS",
+        "FAILURE",
+        "UNKNOWN"
+      ]
+    },
+    "outcome_evidence": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "access_status": {
+      "enum": [
+        "VERIFIED_LOG",
+        "EVIDENCE_ONLY",
+        "UNVERIFIED"
+      ]
+    },
+    "robot_model": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "robot_configuration_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "policy_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "pair_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "command_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "initial_condition_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "start_s": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "end_s": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fps": {
+      "anyOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "joint_schema_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "units": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "angle",
+            "time"
+          ],
+          "properties": {
+            "angle": {
+              "type": "string",
+              "minLength": 1
+            },
+            "time": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "frame_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "quaternion_order": {
+      "enum": [
+        "xyzw",
+        "wxyz",
+        null
+      ]
+    },
+    "data_uri": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "transformations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 0,
+      "uniqueItems": false
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "data_category": {
+            "const": "REAL_G1_SUCCESS"
+          }
+        },
+        "required": [
+          "data_category"
+        ]
+      },
+      "then": {
+        "properties": {
+          "provenance": {
+            "const": "robot_measured"
+          },
+          "outcome": {
+            "const": "SUCCESS"
+          },
+          "robot_model": {
+            "pattern": "^Unitree G1(?:$|[ /_-])",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "data_category": {
+            "const": "REAL_G1_FAILURE"
+          }
+        },
+        "required": [
+          "data_category"
+        ]
+      },
+      "then": {
+        "properties": {
+          "provenance": {
+            "const": "robot_measured"
+          },
+          "outcome": {
+            "const": "FAILURE"
+          },
+          "robot_model": {
+            "pattern": "^Unitree G1(?:$|[ /_-])",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "data_category": {
+            "const": "SIM_SUCCESS"
+          }
+        },
+        "required": [
+          "data_category"
+        ]
+      },
+      "then": {
+        "properties": {
+          "provenance": {
+            "const": "simulated"
+          },
+          "outcome": {
+            "const": "SUCCESS"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "data_category": {
+            "const": "SIM_FAILURE"
+          }
+        },
+        "required": [
+          "data_category"
+        ]
+      },
+      "then": {
+        "properties": {
+          "provenance": {
+            "const": "simulated"
+          },
+          "outcome": {
+            "const": "FAILURE"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "data_category": {
+            "const": "HUMAN_MOTION_RETARGETED"
+          }
+        },
+        "required": [
+          "data_category"
+        ]
+      },
+      "then": {
+        "properties": {
+          "provenance": {
+            "const": "retargeted"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "data_category": {
+            "const": "SYNTHETIC_FIXTURE"
+          }
+        },
+        "required": [
+          "data_category"
+        ]
+      },
+      "then": {
+        "properties": {
+          "provenance": {
+            "const": "synthetic"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "enum": [
+              "SUCCESS",
+              "FAILURE"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "then": {
+        "properties": {
+          "outcome_evidence": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "access_status": {
+            "const": "VERIFIED_LOG"
+          }
+        },
+        "required": [
+          "access_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data_uri": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "source_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "access_status": {
+            "const": "EVIDENCE_ONLY"
+          }
+        },
+        "required": [
+          "access_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data_uri": {
+            "type": "null"
+          },
+          "sha256": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "provenance": {
+            "const": "synthetic"
+          }
+        },
+        "required": [
+          "provenance"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data_category": {
+            "const": "SYNTHETIC_FIXTURE"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "provenance": {
+            "const": "retargeted"
+          }
+        },
+        "required": [
+          "provenance"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data_category": {
+            "const": "HUMAN_MOTION_RETARGETED"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "data_category": {
+            "const": "UNKNOWN"
+          }
+        },
+        "required": [
+          "data_category"
+        ]
+      },
+      "then": {
+        "properties": {
+          "outcome": {
+            "const": "UNKNOWN"
+          }
+        }
+      }
+    }
+  ]
+}

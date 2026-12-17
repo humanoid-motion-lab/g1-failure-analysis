@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Joint Sample",
+  "type": "object",
+  "required": [
+    "episode_id",
+    "timestamp_s",
+    "joint_id",
+    "position_rad",
+    "velocity_rad_s",
+    "target_rad",
+    "torque_nm",
+    "validity"
+  ],
+  "properties": {
+    "episode_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "joint_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "position_rad": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "velocity_rad_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "target_rad": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "torque_nm": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "validity": {
+      "enum": [
+        "VALID",
+        "INVALID",
+        "MISSING"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

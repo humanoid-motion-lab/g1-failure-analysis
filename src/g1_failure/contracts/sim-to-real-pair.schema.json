@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sim To Real Pair",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "data_category",
+    "pair_id",
+    "simulation",
+    "real",
+    "evidence"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "data_category": {
+      "const": "SIM_SUCCESS_REAL_FAILURE_PAIR"
+    },
+    "pair_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "simulation": {
+      "type": "object",
+      "required": [
+        "dataset_id",
+        "episode_id",
+        "segment_id"
+      ],
+      "properties": {
+        "dataset_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "episode_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "segment_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "real": {
+      "type": "object",
+      "required": [
+        "dataset_id",
+        "episode_id",
+        "segment_id"
+      ],
+      "properties": {
+        "dataset_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "episode_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "segment_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "policy",
+        "command",
+        "action",
+        "initial_conditions",
+        "robot_configuration",
+        "corresponding_execution"
+      ],
+      "properties": {
+        "policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "initial_conditions": {
+          "type": "string",
+          "minLength": 1
+        },
+        "robot_configuration": {
+          "type": "string",
+          "minLength": 1
+        },
+        "corresponding_execution": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

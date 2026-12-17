@@ -1,0 +1,782 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Joint Graph Config",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "status",
+    "profile_id",
+    "profile_version",
+    "outcome_labels",
+    "output_formats",
+    "robot_model",
+    "robot_configuration_id",
+    "joint_schema_id",
+    "joint_ids_in_order",
+    "frame_id",
+    "quaternion_order",
+    "angle_unit",
+    "time_unit",
+    "sampling_period_s",
+    "action_id",
+    "phase_id",
+    "window_definition",
+    "preprocessing",
+    "correlation",
+    "lag_analysis",
+    "weight_method",
+    "edge_threshold",
+    "centrality",
+    "community",
+    "layout",
+    "engine"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "status": {
+      "enum": [
+        "DRAFT",
+        "APPROVED"
+      ]
+    },
+    "profile_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profile_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outcome_labels": {
+      "const": [
+        "SUCCESS",
+        "FAILURE",
+        "UNKNOWN"
+      ]
+    },
+    "output_formats": {
+      "const": [
+        "GEXF",
+        "NODES_CSV",
+        "EDGES_CSV"
+      ]
+    },
+    "robot_model": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "robot_configuration_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "joint_schema_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "joint_ids_in_order": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "frame_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "quaternion_order": {
+      "anyOf": [
+        {
+          "enum": [
+            "xyzw",
+            "wxyz",
+            "NOT_APPLICABLE"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "angle_unit": {
+      "anyOf": [
+        {
+          "const": "rad"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "time_unit": {
+      "anyOf": [
+        {
+          "const": "s"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sampling_period_s": {
+      "anyOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "action_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "phase_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "window_definition": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "preprocessing": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "signal",
+            "missing",
+            "resampling",
+            "filtering",
+            "alignment"
+          ],
+          "properties": {
+            "signal": {
+              "type": "string",
+              "minLength": 1
+            },
+            "missing": {
+              "type": "string",
+              "minLength": 1
+            },
+            "resampling": {
+              "type": "string",
+              "minLength": 1
+            },
+            "filtering": {
+              "type": "string",
+              "minLength": 1
+            },
+            "alignment": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "correlation": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "method",
+            "aggregation"
+          ],
+          "properties": {
+            "method": {
+              "enum": [
+                "PEARSON",
+                "SPEARMAN"
+              ]
+            },
+            "aggregation": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "lag_analysis": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "method",
+            "lags_s",
+            "direction_convention"
+          ],
+          "properties": {
+            "method": {
+              "enum": [
+                "NONE",
+                "CROSS_CORRELATION"
+              ]
+            },
+            "lags_s": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "direction_convention": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "weight_method": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "edge_threshold": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "method",
+            "value"
+          ],
+          "properties": {
+            "method": {
+              "type": "string",
+              "minLength": 1
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "centrality": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "community": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "method",
+            "seed"
+          ],
+          "properties": {
+            "method": {
+              "type": "string",
+              "minLength": 1
+            },
+            "seed": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "layout": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "version",
+            "node_positions_uri",
+            "settings"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "node_positions_uri": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "settings": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "engine": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "engine_id",
+            "version",
+            "commit_sha"
+          ],
+          "properties": {
+            "engine_id": {
+              "const": "g1-graph-core"
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "commit_sha": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "APPROVED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "robot_model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "robot_configuration_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "joint_schema_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "joint_ids_in_order": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "frame_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quaternion_order": {
+            "enum": [
+              "xyzw",
+              "wxyz",
+              "NOT_APPLICABLE"
+            ]
+          },
+          "angle_unit": {
+            "const": "rad"
+          },
+          "time_unit": {
+            "const": "s"
+          },
+          "sampling_period_s": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "action_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phase_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "window_definition": {
+            "type": "string",
+            "minLength": 1
+          },
+          "preprocessing": {
+            "type": "object",
+            "required": [
+              "signal",
+              "missing",
+              "resampling",
+              "filtering",
+              "alignment"
+            ],
+            "properties": {
+              "signal": {
+                "type": "string",
+                "minLength": 1
+              },
+              "missing": {
+                "type": "string",
+                "minLength": 1
+              },
+              "resampling": {
+                "type": "string",
+                "minLength": 1
+              },
+              "filtering": {
+                "type": "string",
+                "minLength": 1
+              },
+              "alignment": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          "correlation": {
+            "type": "object",
+            "required": [
+              "method",
+              "aggregation"
+            ],
+            "properties": {
+              "method": {
+                "enum": [
+                  "PEARSON",
+                  "SPEARMAN"
+                ]
+              },
+              "aggregation": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          "lag_analysis": {
+            "type": "object",
+            "required": [
+              "method",
+              "lags_s",
+              "direction_convention"
+            ],
+            "properties": {
+              "method": {
+                "enum": [
+                  "NONE",
+                  "CROSS_CORRELATION"
+                ]
+              },
+              "lags_s": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 0,
+                "uniqueItems": true
+              },
+              "direction_convention": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          "weight_method": {
+            "type": "string",
+            "minLength": 1
+          },
+          "edge_threshold": {
+            "type": "object",
+            "required": [
+              "method",
+              "value"
+            ],
+            "properties": {
+              "method": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "centrality": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "community": {
+            "type": "object",
+            "required": [
+              "method",
+              "seed"
+            ],
+            "properties": {
+              "method": {
+                "type": "string",
+                "minLength": 1
+              },
+              "seed": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "layout": {
+            "type": "object",
+            "required": [
+              "id",
+              "version",
+              "node_positions_uri",
+              "settings"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "node_positions_uri": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "settings": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "engine": {
+            "type": "object",
+            "required": [
+              "engine_id",
+              "version",
+              "commit_sha"
+            ],
+            "properties": {
+              "engine_id": {
+                "const": "g1-graph-core"
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "commit_sha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "lag_analysis": {
+            "type": "object",
+            "properties": {
+              "method": {
+                "const": "CROSS_CORRELATION"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "lag_analysis": {
+            "properties": {
+              "lags_s": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

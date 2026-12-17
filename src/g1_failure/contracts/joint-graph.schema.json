@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Joint Graph",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "graph_id",
+    "graph_kind",
+    "action_id",
+    "phase",
+    "directed",
+    "provenance",
+    "outcome",
+    "data_category",
+    "profile_sha256",
+    "window_id",
+    "nodes",
+    "edges"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "graph_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "graph_kind": {
+      "enum": [
+        "PHYSICAL",
+        "NORMAL",
+        "FAILURE",
+        "DIFFERENCE",
+        "LAGGED",
+        "DYNAMIC"
+      ]
+    },
+    "action_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "phase": {
+      "type": "string",
+      "minLength": 1
+    },
+    "directed": {
+      "type": "boolean"
+    },
+    "provenance": {
+      "enum": [
+        "human_measured",
+        "robot_measured",
+        "retargeted",
+        "simulated",
+        "synthetic",
+        "unknown"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "SUCCESS",
+        "FAILURE",
+        "UNKNOWN"
+      ]
+    },
+    "data_category": {
+      "enum": [
+        "REAL_G1_SUCCESS",
+        "REAL_G1_FAILURE",
+        "SIM_SUCCESS",
+        "SIM_FAILURE",
+        "HUMAN_MOTION_RETARGETED",
+        "SYNTHETIC_FIXTURE",
+        "UNKNOWN"
+      ]
+    },
+    "profile_sha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "window_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "Id",
+          "Label",
+          "body_region",
+          "mean_abs_error",
+          "valid_episodes"
+        ],
+        "properties": {
+          "Id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "Label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "body_region": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mean_abs_error": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "valid_episodes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "uniqueItems": false
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "Source",
+          "Target",
+          "Type",
+          "Weight",
+          "signed_corr",
+          "lag_ms",
+          "n_episodes",
+          "graph_kind",
+          "action_id",
+          "phase",
+          "signed_delta"
+        ],
+        "properties": {
+          "Source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "Target": {
+            "type": "string",
+            "minLength": 1
+          },
+          "Type": {
+            "enum": [
+              "Directed",
+              "Undirected"
+            ]
+          },
+          "Weight": {
+            "type": "number",
+            "minimum": 0
+          },
+          "signed_corr": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": -1,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lag_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "n_episodes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "graph_kind": {
+            "enum": [
+              "PHYSICAL",
+              "NORMAL",
+              "FAILURE",
+              "DIFFERENCE",
+              "LAGGED",
+              "DYNAMIC"
+            ]
+          },
+          "action_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phase": {
+            "type": "string",
+            "minLength": 1
+          },
+          "signed_delta": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": -2,
+                "maximum": 2
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "uniqueItems": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,158 @@
+"""Phase 0 command-line entry points."""
+
+import argparse
+import csv
+import json
+import platform
+import shutil
+import subprocess
+import sys
+from datetime import UTC, datetime
+from hashlib import file_digest
+from pathlib import Path
+from uuid import uuid4
+
+import networkx as nx
+
+from g1_failure.graph.export import export_graph
+from g1_failure.validation import validate
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def digest(path):
+    with path.open("rb") as handle:
+        return file_digest(handle, "sha256").hexdigest()
+
+
+def file_reference(path, directory):
+    return {"path": str(path.relative_to(directory)), "sha256": digest(path)}
+
+
+def write_json(path, record):
+    with path.open("x", encoding="utf-8") as handle:
+        json.dump(record, handle, indent=2, ensure_ascii=False)
+        handle.write("\n")
+
+
+def git_commit():
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "HEAD"], capture_output=True, text=True, check=False
+    )
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def smoke(args, command):
+    fixture = read_json(args.fixture)
+    manifest = read_json(args.manifest)
+    profile = read_json(args.profile)
+    validate("manifest", manifest)
+    if manifest["data_category"] != "SYNTHETIC_FIXTURE":
+        raise ValueError("The smoke command accepts only SYNTHETIC_FIXTURE manifests")
+    if fixture["data_category"] != "SYNTHETIC_FIXTURE":
+        raise ValueError("The smoke command accepts only SYNTHETIC_FIXTURE graphs")
+    validate("joint-graph-config", profile)
+
+    executed_at = datetime.now(UTC)
+    run_id = f"{executed_at:%Y%m%dT%H%M%SZ}-{uuid4().hex}"
+    directory = args.output_root / "PHASE0" / run_id
+    directory.mkdir(parents=True)
+    try:
+        config_path = directory / "profile.json"
+        lock_path = directory / "uv.lock"
+        graph_path = directory / "graph.json"
+        write_json(config_path, profile)
+        shutil.copyfile(args.lockfile, lock_path)
+        fixture["profile_sha256"] = digest(config_path)
+        write_json(graph_path, fixture)
+        nodes_path, edges_path, gexf_path = export_graph(fixture, directory)
+        graph = nx.read_gexf(gexf_path)
+        for path, expected in (
+            (nodes_path, graph.number_of_nodes()),
+            (edges_path, graph.number_of_edges()),
+        ):
+            with path.open(encoding="utf-8", newline="") as handle:
+                if len(list(csv.DictReader(handle))) != expected:
+                    raise ValueError(f"CSV and GEXF counts differ: {path.name}")
+        record = {
+            "schema_version": "0.1.0",
+            "analysis_id": "PHASE0",
+            "run_id": run_id,
+            "executed_at": executed_at.isoformat(),
+            "git_commit_sha": git_commit(),
+            "data_category": "SYNTHETIC_FIXTURE",
+            "inputs": [
+                {"source": str(path), "version": "0.1.0", "sha256": digest(path)}
+                for path in (args.manifest, args.fixture, args.profile)
+            ],
+            "config": file_reference(config_path, directory),
+            "command": [sys.executable, "-m", "g1_failure", *command],
+            "environment": {
+                "python": platform.python_version(),
+                "platform": platform.platform(),
+                "dependencies": file_reference(lock_path, directory),
+            },
+            "results": {"status": "PASS", "summary": "Synthetic graph export and reload"},
+            "generated_files": [
+                file_reference(path, directory)
+                for path in (config_path, lock_path, graph_path, nodes_path, edges_path, gexf_path)
+            ],
+            "tests": [
+                {
+                    "name": "graph-export-roundtrip",
+                    "status": "PASS",
+                    "evidence": f"GEXF and CSV counts agree: {len(graph)} nodes, "
+                    f"{graph.number_of_edges()} edges.",
+                }
+            ],
+            "limitations": ["Synthetic fixture only", "Gephi Desktop was not run"],
+            "next_stage_ready": False,
+        }
+        validate("run", record)
+        write_json(directory / "run.json", record)
+    except Exception:
+        # Discard only the fresh directory allocated by this call.
+        shutil.rmtree(directory)
+        raise
+    return directory
+
+
+def main(argv=None):
+    command = list(sys.argv[1:] if argv is None else argv)
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="operation", required=True)
+    checker = commands.add_parser("validate", help="Validate one contract JSON document")
+    checker.add_argument(
+        "contract",
+        choices=(
+            "manifest",
+            "joint-sample",
+            "sim-to-real-pair",
+            "joint-graph-config",
+            "joint-graph",
+            "run",
+        ),
+    )
+    checker.add_argument("path", type=Path)
+    fixture = commands.add_parser("smoke", help="Export and reload a synthetic joint graph")
+    fixture.add_argument(
+        "--fixture", type=Path, default=Path("tests/fixtures/synthetic_graph.json")
+    )
+    fixture.add_argument(
+        "--manifest", type=Path, default=Path("tests/fixtures/synthetic_manifest.json")
+    )
+    fixture.add_argument("--profile", type=Path, default=Path("configs/joint_graph.draft.json"))
+    fixture.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    fixture.add_argument("--output-root", type=Path, default=Path("outputs"))
+    args = parser.parse_args(command)
+    if args.operation == "validate":
+        validate(args.contract, read_json(args.path))
+        print(f"PASS {args.contract}: {args.path}")
+    else:
+        print(smoke(args, command))
+
+
+if __name__ == "__main__":
+    main()
