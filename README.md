@@ -2,6 +2,22 @@
 
 인간 모션과 실제 Unitree G1 행동을 연결해 학습 가능한 행동을 검증하는 프로젝트의 팀원 4 개발 루트다. 현재 Phase 0에서는 공통 계약, 실행 기록, CPU 기반 합성 그래프 검증 경로를 준비한다. 적용 장소와 업무는 미정이다.
 
+## 팀원 4 시작하기
+
+Organization 초대를 수락하고 접근을 확인한 뒤 Clone한다.
+
+```bash
+gh auth status
+gh repo clone humanoid-motion-lab/g1-failure-analysis
+cd g1-failure-analysis
+```
+
+저장소 루트에서 [Codex 시작 프롬프트](docs/START_PROMPT.md)를 전달한다. 첫 단계는 A01 출처 조사다.
+실패 관절 그래프와 정상·실패 공동 비교의 인계 기준은 [공통 그래프 계약](docs/JOINT_GRAPH_CONTRACT.md)과
+[비교 절차](docs/NORMAL_FAILURE_COMPARISON.md)를 따른다.
+
+## 환경과 합성 검증
+
 ```bash
 uv sync --locked
 uv run --locked python -m g1_failure --help
