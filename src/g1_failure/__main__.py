@@ -17,7 +17,7 @@ import networkx as nx
 
 from g1_failure.graph.export import export_graph
 from g1_failure.preprocessing import t1_0
-from g1_failure.reference import calibrate, calibrate_v2
+from g1_failure.reference import calibrate, calibrate_v2, confirm
 from g1_failure.taxonomy import clips, review
 from g1_failure.validation import validate
 
@@ -190,7 +190,33 @@ def main(argv=None):
     freeze.add_argument("calibration_run", type=Path)
     freeze.add_argument("--config", type=Path, default=Path("configs/t1_1_envelope_v3.json"))
     freeze.add_argument("--out", type=Path, default=Path("configs/t1_1_envelope_v3_frozen.json"))
+    merge = commands.add_parser(
+        "envelope-freeze-merge", help="Combine a frozen A variant with the selected B variant"
+    )
+    merge.add_argument("calibration_run", type=Path)
+    merge.add_argument(
+        "--frozen-a", type=Path, default=Path("configs/t1_1_envelope_v3_frozen.json")
+    )
+    merge.add_argument("--a-calibration-run", type=Path)
+    merge.add_argument("--config", type=Path, default=Path("configs/t1_1_envelope_v4.json"))
+    merge.add_argument("--out", type=Path, default=Path("configs/t1_1_envelope_v4_frozen.json"))
+    confirm_parser = commands.add_parser(
+        "envelope-confirm", help="Apply frozen thresholds to the confirm split"
+    )
+    confirm_parser.add_argument(
+        "--config", type=Path, default=Path("configs/t1_1_envelope_v4_frozen.json")
+    )
+    confirm_parser.add_argument("--output-root", type=Path, default=Path("outputs"))
+    confirm_parser.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     args = parser.parse_args(command)
+    if args.operation == "envelope-confirm":
+        print(confirm.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "envelope-freeze-merge":
+        selected = calibrate_v2.freeze_merge(
+            args.frozen_a, args.calibration_run, args.config, args.out, args.a_calibration_run
+        )
+        print(f"{args.out}: {selected}")
     if args.operation == "review-clips":
         data_root = os.environ.get("G1_DATA_ROOT")
         if not data_root:
@@ -238,7 +264,7 @@ def main(argv=None):
         return
     if args.operation == "envelope-calibrate":
         rule = json.loads(args.config.read_text(encoding="utf-8")).get("rule_version", "v1")
-        runner = calibrate_v2 if rule in ("v2", "v3") else calibrate
+        runner = calibrate_v2 if rule in ("v2", "v3", "v4") else calibrate
         print(runner.run(args.config, args.output_root, command, args.lockfile))
         return
     if args.operation == "validate":

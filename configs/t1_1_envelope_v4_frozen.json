@@ -1,0 +1,341 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A03",
+  "run_label": "t1-1-envelope-confirmation-v4",
+  "stage": "confirmation",
+  "data_category": "UNKNOWN",
+  "description": "v4-frozen: {'A': 'A-nobase', 'B': 'B-nobase'}. A variant from 20261218T072532Z-t1-1-envelope-calibration-v3-06312a6e, B variant from 20261218T073936Z-t1-1-envelope-calibration-v4-b50632df. Confirmation stage reads the reference and confirm splits only.",
+  "split_path": "configs/reference_split.json",
+  "inputs": {
+    "a02_parquet": {
+      "path": "~/humanoid-motion-lab/g1-failure-analysis/outputs/A02/20261218T000332Z-e1ffa8b5-full/standardized_joint_series.parquet",
+      "version": "A02 run 20261218T000332Z-e1ffa8b5-full (prior, read-only)"
+    },
+    "frame_channels": {
+      "path": "~/.local/share/humanoid-motion-lab/derived/A02/20261218T043558Z-t1-0-frame-channels-8c832c42/frame_channels.parquet",
+      "version": "T1-0 run 20261218T043558Z-t1-0-frame-channels-8c832c42"
+    },
+    "episodes_jsonl": {
+      "path": "~/.local/share/humanoid-motion-lab/raw/353a0bf/meta/episodes.jsonl",
+      "version": "353a0bfd9c375685de3076f60012db5425779005"
+    }
+  },
+  "fps": 50,
+  "joints": [
+    "left_hip_pitch_joint",
+    "left_hip_roll_joint",
+    "left_hip_yaw_joint",
+    "left_knee_joint",
+    "left_ankle_pitch_joint",
+    "left_ankle_roll_joint",
+    "right_hip_pitch_joint",
+    "right_hip_roll_joint",
+    "right_hip_yaw_joint",
+    "right_knee_joint",
+    "right_ankle_pitch_joint",
+    "right_ankle_roll_joint",
+    "waist_yaw_joint",
+    "waist_roll_joint",
+    "waist_pitch_joint",
+    "left_shoulder_pitch_joint",
+    "left_shoulder_roll_joint",
+    "left_shoulder_yaw_joint",
+    "left_elbow_joint",
+    "left_wrist_roll_joint",
+    "left_wrist_pitch_joint",
+    "left_wrist_yaw_joint",
+    "left_hand_index_0_joint",
+    "left_hand_index_1_joint",
+    "left_hand_middle_0_joint",
+    "left_hand_middle_1_joint",
+    "left_hand_thumb_0_joint",
+    "left_hand_thumb_1_joint",
+    "left_hand_thumb_2_joint",
+    "right_shoulder_pitch_joint",
+    "right_shoulder_roll_joint",
+    "right_shoulder_yaw_joint",
+    "right_elbow_joint",
+    "right_wrist_roll_joint",
+    "right_wrist_pitch_joint",
+    "right_wrist_yaw_joint",
+    "right_hand_index_0_joint",
+    "right_hand_index_1_joint",
+    "right_hand_middle_0_joint",
+    "right_hand_middle_1_joint",
+    "right_hand_thumb_0_joint",
+    "right_hand_thumb_1_joint",
+    "right_hand_thumb_2_joint"
+  ],
+  "parts": {
+    "left_leg": [
+      "left_hip_pitch_joint",
+      "left_hip_roll_joint",
+      "left_hip_yaw_joint",
+      "left_knee_joint",
+      "left_ankle_pitch_joint",
+      "left_ankle_roll_joint"
+    ],
+    "right_leg": [
+      "right_hip_pitch_joint",
+      "right_hip_roll_joint",
+      "right_hip_yaw_joint",
+      "right_knee_joint",
+      "right_ankle_pitch_joint",
+      "right_ankle_roll_joint"
+    ],
+    "waist": [
+      "waist_yaw_joint",
+      "waist_roll_joint",
+      "waist_pitch_joint"
+    ],
+    "left_arm": [
+      "left_shoulder_pitch_joint",
+      "left_shoulder_roll_joint",
+      "left_shoulder_yaw_joint",
+      "left_elbow_joint",
+      "left_wrist_roll_joint",
+      "left_wrist_pitch_joint",
+      "left_wrist_yaw_joint"
+    ],
+    "right_arm": [
+      "right_shoulder_pitch_joint",
+      "right_shoulder_roll_joint",
+      "right_shoulder_yaw_joint",
+      "right_elbow_joint",
+      "right_wrist_roll_joint",
+      "right_wrist_pitch_joint",
+      "right_wrist_yaw_joint"
+    ]
+  },
+  "excluded_joints": [
+    "left_hand_index_0_joint",
+    "left_hand_index_1_joint",
+    "left_hand_middle_0_joint",
+    "left_hand_middle_1_joint",
+    "left_hand_thumb_0_joint",
+    "left_hand_thumb_1_joint",
+    "left_hand_thumb_2_joint",
+    "right_hand_index_0_joint",
+    "right_hand_index_1_joint",
+    "right_hand_middle_0_joint",
+    "right_hand_middle_1_joint",
+    "right_hand_thumb_0_joint",
+    "right_hand_thumb_1_joint",
+    "right_hand_thumb_2_joint"
+  ],
+  "separated_joints": [
+    "waist_pitch_joint",
+    "left_ankle_pitch_joint",
+    "right_ankle_pitch_joint"
+  ],
+  "criteria": {
+    "A-nobase": {
+      "label": "기준 A: pick 시작 정렬 (기준선 보정 없음)",
+      "use": "실패 에피소드의 첫 시도 비교 전용",
+      "anchor": "pick_start",
+      "window_s": [
+        0.0,
+        12.0
+      ],
+      "bin_frames": 10,
+      "coverage_min": 0.8,
+      "min_reference": 30,
+      "quantiles": [
+        0.05,
+        0.95
+      ],
+      "smoothing": "none",
+      "rule": "v2_baseline_part_rms",
+      "baseline_s": null,
+      "k_frames": 10,
+      "c_grid": [
+        1.0,
+        1.25,
+        1.5,
+        1.75,
+        2.0,
+        2.25,
+        2.5,
+        2.75,
+        3.0,
+        3.25,
+        3.5,
+        3.75,
+        4.0,
+        4.25,
+        4.5,
+        4.75,
+        5.0,
+        5.25,
+        5.5,
+        5.75,
+        6.0,
+        6.25,
+        6.5,
+        6.75,
+        7.0,
+        7.25,
+        7.5,
+        7.75,
+        8.0,
+        8.25,
+        8.5,
+        8.75,
+        9.0,
+        9.25,
+        9.5,
+        9.75,
+        10.0
+      ],
+      "c": {
+        "left_leg": 3.0,
+        "right_leg": 3.25,
+        "waist": 5.5,
+        "left_arm": 3.0,
+        "right_arm": 2.0
+      },
+      "family": "A",
+      "loo_reference": {
+        "part_false_alarm": {
+          "left_leg": 0.09722222222222222,
+          "right_leg": 0.08333333333333333,
+          "waist": 0.09722222222222222,
+          "left_arm": 0.06944444444444445,
+          "right_arm": 0.06944444444444445
+        },
+        "any_part_false_alarm": 0.19444444444444445
+      }
+    },
+    "B-nobase": {
+      "label": "기준 B: 파지 시도 정렬 (기준선 보정 없음)",
+      "use": "닫힘이 있는 실패 시도와 모든 재파지 비교",
+      "anchor": "close_edge",
+      "edge_rule": "longest",
+      "debounce_frames": 5,
+      "signal_role": "alignment_only",
+      "signal_role_note": "손 닫힘 에지는 정렬 시점과 post_release 표시에만 쓰고 비교 특징으로 쓰지 않는다 (taxonomy v1 판정·비교 신호 분리).",
+      "window_s": [
+        1.0,
+        3.0
+      ],
+      "bin_frames": 10,
+      "coverage_min": 0.8,
+      "min_reference": 30,
+      "quantiles": [
+        0.05,
+        0.95
+      ],
+      "smoothing": "none",
+      "rule": "v2_baseline_part_rms",
+      "baseline_s": null,
+      "k_frames": 10,
+      "c_grid": [
+        1.0,
+        1.25,
+        1.5,
+        1.75,
+        2.0,
+        2.25,
+        2.5,
+        2.75,
+        3.0,
+        3.25,
+        3.5,
+        3.75,
+        4.0,
+        4.25,
+        4.5,
+        4.75,
+        5.0,
+        5.25,
+        5.5,
+        5.75,
+        6.0,
+        6.25,
+        6.5,
+        6.75,
+        7.0,
+        7.25,
+        7.5,
+        7.75,
+        8.0,
+        8.25,
+        8.5,
+        8.75,
+        9.0,
+        9.25,
+        9.5,
+        9.75,
+        10.0
+      ],
+      "c": {
+        "left_leg": 2.25,
+        "right_leg": 2.0,
+        "waist": 2.75,
+        "left_arm": 2.5,
+        "right_arm": 2.0
+      },
+      "family": "B",
+      "unjudgeable_after_start_s": 0.3,
+      "loo_reference": {
+        "part_false_alarm": {
+          "left_leg": 0.041666666666666664,
+          "right_leg": 0.08333333333333333,
+          "waist": 0.09722222222222222,
+          "left_arm": 0.05555555555555555,
+          "right_arm": 0.08333333333333333
+        },
+        "any_part_false_alarm": 0.2361111111111111
+      }
+    }
+  },
+  "calibration": {
+    "alpha": 0.1,
+    "stability_threshold": 0.2,
+    "confirm_stop_count": 4,
+    "confirm_stop_scope": "per_part",
+    "confirm_stop_rationale": "부위별 오경보율 0.10에서 P(X>=3 | n=9) ≈ 0.053이고 부위 5개 중 하나 이상 ≈ 0.24라 정상 보정에서도 중단이 잦다. P(X>=4) ≈ 0.008로 부위 5개 다중 검정(0.05/5 = 0.01)을 만족한다. 아무 부위 기준 오경보는 LOO 기대치(0.25–0.28)와 함께 보고만 한다."
+  },
+  "tracking": {
+    "stream_mode": 1,
+    "mad_floor_rad": 0.001,
+    "normal_range_percentile": 95
+  },
+  "sensitivity": {
+    "exclude_flag": {
+      "B-nobase": "multi_close_edge"
+    },
+    "deferred": [
+      "criterion A progress alignment (phase progress 0-100%)",
+      "criterion B first-edge rule"
+    ]
+  },
+  "rule_version": "v4",
+  "config_version": "v4",
+  "departure_time": "start frame of the first run of >= k_frames frames with part score > c; the first frame above c is recorded as a secondary value",
+  "frozen_from": {
+    "calibration_run_id": "20261218T073936Z-t1-1-envelope-calibration-v4-b50632df",
+    "calibration_config_sha256": "34249a285940c88730f06bb72557bcf7e9a2fe1f9c1e9dbff5b853130511ad32",
+    "selected": {
+      "A": "A-nobase",
+      "B": "B-nobase"
+    },
+    "components": {
+      "A-nobase": {
+        "calibration_run_id": "20261218T072532Z-t1-1-envelope-calibration-v3-06312a6e",
+        "calibration_config_sha256": "e2349b1c55508ad256bf383dbac0c0dceffe922769288f733ed5179e74d653d4",
+        "frozen_config_sha256": "0cd665358a97864cdef24e1bc4ac4d5d99fc5dfe1dc859115b86b7831e92b1d8"
+      },
+      "B-nobase": {
+        "calibration_run_id": "20261218T073936Z-t1-1-envelope-calibration-v4-b50632df",
+        "calibration_config_sha256": "34249a285940c88730f06bb72557bcf7e9a2fe1f9c1e9dbff5b853130511ad32"
+      }
+    }
+  },
+  "calibration_history": [
+    "v1 (FAIL): 원래 단위 q05–q95 띠, 부위 안 어느 관절이든 연속 k프레임 → 어떤 k도 부위별 LOO 0.10을 못 맞춤",
+    "v2: 자기 기준선 보정 + 부위 점수(robust z RMS) + 부위별 c 보정, k=10 → 통과, 기준 B 오경보가 기준선 직후에 몰림",
+    "v3: A-base/A-nobase, B-guard/B-short + 사전 선택 규칙 → A-nobase 고정, B는 고정 창 기준 이른 이탈 판정의 결함",
+    "v4: 기준 B만, 평가 시작 기준 상대 이른 이탈 비율로 B-nobase/B-short/B-guard 재선택 (기준 B의 마지막 보정)"
+  ]
+}
