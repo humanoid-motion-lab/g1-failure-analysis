@@ -1,0 +1,20 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A01",
+  "run_label": "taxonomy-v1-clips",
+  "data_category": "REAL_G1_FAILURE",
+  "description": "Blind review clips for failure-mode taxonomy v1: publisher pick phase of induced episodes 81-117, random clip IDs, frame-number overlay only. Prior failure windows are not used or exposed. padding_s widens the publisher pick phase on both sides because walk_end is a human label and pick_end a yaw-rate rule.",
+  "dataset": {
+    "id": "mncai/G1_Dex3_Trash_LocoManipulation",
+    "revision": "353a0bfd9c375685de3076f60012db5425779005"
+  },
+  "taxonomy_path": "configs/taxonomy/failure_mode.json",
+  "episodes": [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117],
+  "fps": 50,
+  "padding_s": 1.0,
+  "clip_seed": 20261218,
+  "rerate": {"seed": 4021, "count": 8},
+  "video_key": "observation.images.ego_view",
+  "overlay": {"frame_number": true, "font": "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"},
+  "encoder": {"codec": "libx264", "crf": 20, "threads": 1}
+}

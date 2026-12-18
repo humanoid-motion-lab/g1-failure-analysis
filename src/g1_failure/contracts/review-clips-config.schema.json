@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Failure mode review clip extraction config",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "data_category",
+    "dataset",
+    "taxonomy_path",
+    "episodes",
+    "fps",
+    "padding_s",
+    "clip_seed",
+    "rerate",
+    "video_key",
+    "overlay",
+    "encoder"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A01"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "data_category": {"enum": ["REAL_G1_FAILURE", "SYNTHETIC_FIXTURE"]},
+    "description": {"type": "string"},
+    "dataset": {
+      "type": "object",
+      "required": ["id", "revision"],
+      "additionalProperties": false,
+      "properties": {"id": {"type": "string"}, "revision": {"type": "string"}}
+    },
+    "taxonomy_path": {"type": "string", "minLength": 1},
+    "episodes": {
+      "type": "array",
+      "items": {"type": "integer", "minimum": 0},
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "fps": {"type": "integer", "minimum": 1},
+    "padding_s": {"type": "number", "minimum": 0},
+    "clip_seed": {"type": "integer", "minimum": 0},
+    "rerate": {
+      "type": "object",
+      "required": ["seed", "count"],
+      "additionalProperties": false,
+      "properties": {
+        "seed": {"type": "integer", "minimum": 0},
+        "count": {"type": "integer", "minimum": 1}
+      }
+    },
+    "video_key": {"type": "string", "minLength": 1},
+    "overlay": {
+      "type": "object",
+      "required": ["frame_number", "font"],
+      "additionalProperties": false,
+      "properties": {
+        "frame_number": {"type": "boolean"},
+        "font": {"type": "string", "minLength": 1}
+      }
+    },
+    "encoder": {
+      "type": "object",
+      "required": ["codec", "crf", "threads"],
+      "additionalProperties": false,
+      "properties": {
+        "codec": {"const": "libx264"},
+        "crf": {"type": "integer", "minimum": 0, "maximum": 51},
+        "threads": {"type": "integer", "minimum": 1}
+      }
+    }
+  }
+}
