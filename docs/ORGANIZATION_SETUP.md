@@ -15,3 +15,14 @@ GitHub CLI 로컬 계정은 인증 상태 검사에서 토큰이 무효로 보�
 현재 경로의 `.git`은 빈 읽기 전용 마운트다. 같은 경로에서 Git 메타데이터를 쓸 수 있는 환경이 확보되면 `git status`로 재확인하고, 저장소가 여전히 없을 때만 `git init -b main`을 실행한다. 첫 커밋에는 원본 기획서를 별도 커밋으로 남긴 뒤 개정본 및 Phase 0 산출물을 후속 커밋으로 기록할 수 있다.
 
 현재 루트에서 Git을 초기화할 수 없는 동안 `outputs/phase0-history.bundle`에 원본 기획서 커밋과 Phase 0 개정 커밋을 보관한다. 별도 탐색 디렉터리에서 `git clone <저장소 루트>/outputs/phase0-history.bundle phase0-review`로 이력을 검토할 수 있다. 이 접근은 현재 작업 디렉터리의 Git 마운트를 변경하지 않는다.
+
+## main 브랜치 보호와 병합 규칙 (2026-12-18 적용)
+
+| 저장소 | 필요 승인 | 새 커밋 시 승인 무효화 | 필수 CI | 최신 main 반영(strict) | force push·삭제 | 관리자 강제 |
+|---|---|---|---|---|---|---|
+| g1-failure-analysis | 1 | 예 | `validate` | 아니오 | 금지 | 아니오 |
+| motion-contracts | 2 | 예 | `validate` | 아니오 | 금지 | 아니오 |
+
+- main에는 PR로만 병합한다. PR 작성자는 자기 PR을 승인할 수 없다.
+- 관리자 우회(관리자 강제 꺼짐)는 리뷰어가 없거나 CI 환경이 고장 난 긴급 상황에만 쓴다. 사용하면 해당 PR에 사유를 남긴다.
+- 스택 PR은 기능 브랜치(다른 PR의 head)에 병합하지 않는다. 아래 PR이 병합되면 base를 main으로 옮긴 뒤 리뷰·CI를 거쳐 main에 병합한다.
