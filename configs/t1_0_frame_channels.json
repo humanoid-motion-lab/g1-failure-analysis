@@ -1,0 +1,55 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A02",
+  "run_label": "t1-0-frame-channels",
+  "data_category": "UNKNOWN",
+  "description": "T1-0: extract non-joint frame channels and record data-fact checks a-e. Criteria fixed before the first real-data run. Mixed cohort (normal demonstrations and operator-induced failures), so data_category is UNKNOWN.",
+  "dataset": {
+    "id": "mncai/G1_Dex3_Trash_LocoManipulation",
+    "revision": "353a0bfd9c375685de3076f60012db5425779005"
+  },
+  "cohorts": {
+    "reference": [0, 80],
+    "induced": [81, 117]
+  },
+  "urdf": {
+    "path": "~/.local/share/humanoid-motion-lab/a04/20261218T002825Z-ca73e62-track-c/g1_body29_hand14.urdf",
+    "version": "unitreerobotics/xr_teleoperate@f7bdf9ce4819a050010ac745c720062cde9a2f63"
+  },
+  "windows": {
+    "induced": {
+      "path": "~/humanoid-motion-lab/g1-failure-analysis/outputs/A04/20261218T002825Z-ca73e62-track-c/event_window_eligibility.csv",
+      "version": "A04 run 20261218T002825Z-ca73e62-track-c (prior, read-only)",
+      "phases": ["failure", "recovery", "regrasp"],
+      "first_column": "boundary_first",
+      "last_column": "boundary_last"
+    },
+    "normal": {
+      "path": "~/humanoid-motion-lab/g1-failure-analysis/outputs/A04/20261218T002825Z-ca73e62-track-c/normal_reference_review.csv",
+      "version": "A04 run 20261218T002825Z-ca73e62-track-c (prior, read-only)",
+      "phases": ["pick"],
+      "first_column": "first_frame",
+      "last_column": "last_frame"
+    }
+  },
+  "checks": {
+    "quaternion_norm_tolerance": 0.001,
+    "urdf_tolerance_rad": 0.0,
+    "tracking_gap_threshold_rad": 0.1,
+    "hand_extreme_tolerance": 0.001,
+    "operator_lower_body": {
+      "stream_mode": 1,
+      "smpl_pose_joints": [0, 1, 3, 4, 6, 7],
+      "smpl_order_assumption": "teleop.smpl_pose = 21 body joints x 3 axis-angle, standard SMPL order without pelvis: 0 L_hip, 1 R_hip, 3 L_knee, 4 R_knee, 6 L_ankle, 7 R_ankle. Not confirmed by the publisher.",
+      "wbc_leg_slice": [0, 12],
+      "block_frames": 10,
+      "min_run_frames": 50,
+      "min_blocks": 10,
+      "min_median_activity": 0.0001,
+      "match_rho": 0.5,
+      "mismatch_rho": 0.2,
+      "episode_fraction": 0.8,
+      "min_evaluated_fraction": 0.5
+    }
+  }
+}

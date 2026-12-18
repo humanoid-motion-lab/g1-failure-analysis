@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -15,6 +16,8 @@ from uuid import uuid4
 import networkx as nx
 
 from g1_failure.graph.export import export_graph
+from g1_failure.preprocessing import t1_0
+from g1_failure.reference import calibrate, calibrate_v2
 from g1_failure.validation import validate
 
 
@@ -133,6 +136,9 @@ def main(argv=None):
             "joint-graph-config",
             "joint-graph",
             "run",
+            "frame-channels-config",
+            "reference-split",
+            "envelope-config",
         ),
     )
     checker.add_argument("path", type=Path)
@@ -146,10 +152,48 @@ def main(argv=None):
     fixture.add_argument("--profile", type=Path, default=Path("configs/joint_graph.draft.json"))
     fixture.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     fixture.add_argument("--output-root", type=Path, default=Path("outputs"))
+    channels = commands.add_parser(
+        "frame-channels",
+        help="T1-0: extract frame channels from the release at $G1_DATA_ROOT",
+    )
+    channels.add_argument("--config", type=Path, default=Path("configs/t1_0_frame_channels.json"))
+    channels.add_argument("--output-root", type=Path, default=Path("outputs"))
+    channels.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    envelope = commands.add_parser(
+        "envelope-calibrate",
+        help="T1-1/T1-2 calibration on the normal reference split (no failure episodes)",
+    )
+    envelope.add_argument("--config", type=Path, default=Path("configs/t1_1_envelope.json"))
+    envelope.add_argument("--output-root", type=Path, default=Path("outputs"))
+    envelope.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    freeze = commands.add_parser(
+        "envelope-freeze", help="Fix calibrated c into a confirmation config"
+    )
+    freeze.add_argument("calibration_run", type=Path)
+    freeze.add_argument("--config", type=Path, default=Path("configs/t1_1_envelope_v3.json"))
+    freeze.add_argument("--out", type=Path, default=Path("configs/t1_1_envelope_v3_frozen.json"))
     args = parser.parse_args(command)
+    if args.operation == "envelope-freeze":
+        selected = calibrate_v2.freeze(args.calibration_run, args.config, args.out)
+        print(f"{args.out}: {selected}")
+        return
+    if args.operation == "envelope-calibrate":
+        rule = json.loads(args.config.read_text(encoding="utf-8")).get("rule_version", "v1")
+        runner = calibrate_v2 if rule in ("v2", "v3") else calibrate
+        print(runner.run(args.config, args.output_root, command, args.lockfile))
+        return
     if args.operation == "validate":
         validate(args.contract, read_json(args.path))
         print(f"PASS {args.contract}: {args.path}")
+    elif args.operation == "frame-channels":
+        data_root = os.environ.get("G1_DATA_ROOT")
+        if not data_root:
+            parser.error("G1_DATA_ROOT must point to the raw release directory")
+        derived_root = os.environ.get("G1_DERIVED_ROOT", t1_0.DEFAULT_DERIVED_ROOT)
+        out = t1_0.run(
+            args.config, data_root, args.output_root, derived_root, command, args.lockfile
+        )
+        print(out)
     else:
         print(smoke(args, command))
 
