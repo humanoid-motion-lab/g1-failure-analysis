@@ -53,6 +53,11 @@ def folder(tmp_path, monkeypatch):
         (judge / "clips" / f"{clip}.mp4").write_bytes(b"0123456789" * 10)
     (judge / "replays" / f"{CLIPS[0]}_replay.mp4").write_bytes(b"replay" * 10)
     (judge / "replays" / f"{CLIPS[0]}_replay_layout.json").write_text(json.dumps(LAYOUT))
+    examples = judge / "reference_examples"
+    examples.mkdir()
+    (examples / "episode_000001_ego.mp4").write_bytes(b"ego" * 10)
+    (examples / "episode_000001_replay.mp4").write_bytes(b"rep" * 10)
+    (examples / "episode_000001_replay_layout.json").write_text(json.dumps(LAYOUT))
     review.write_csv(
         judge / "judge_sheet.csv", review.SHEET_COLUMNS, clip_tools.blank_sheet_rows(CLIPS, sha)
     )
@@ -263,3 +268,19 @@ def test_page_has_clip_list_next_pending_and_view_keys():
     for marker in ('id="clipList"', 'id="nextPending"', 'id="views"', "function nextPending"):
         assert marker in page
     assert "clipSelect" not in page
+
+
+def test_normal_example_is_listed_apart_from_judge_clips(folder):
+    session = gui.Session(folder, GUI_CONFIG)
+    payload = session.payload()
+    assert [c["clip_id"] for c in payload["clips"]] == CLIPS  # examples are never judge clips
+    assert [e["clip_id"] for e in payload["examples"]] == ["episode_000001"]
+    example = payload["examples"][0]
+    assert example["video"] == "reference_examples/episode_000001_ego.mp4"
+    assert example["layout"] == LAYOUT
+    assert "reference_examples/episode_000001_replay.mp4" in session.media
+    assert "판정 대상이 아니다" in payload["labels"]["example_notice"]
+    with pytest.raises(gui.FolderRefused):
+        session.save("episode_000001", [valid_attempt()], "a", True)
+    page = gui.STATIC.read_text(encoding="utf-8")
+    assert 'id="exampleBtn"' in page and "function enterExample" in page

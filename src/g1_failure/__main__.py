@@ -145,6 +145,7 @@ def main(argv=None):
             "signal-consistency",
             "failure-application-config",
             "replay-config",
+            "replay-judge-config",
             "reference-split",
             "envelope-config",
         ),
@@ -241,8 +242,13 @@ def main(argv=None):
         "review-replay",
         help="Kinematic MuJoCo replay for judging support (needs: uv run --group replay)",
     )
-    replayer.add_argument("--config", type=Path, default=Path("configs/taxonomy/replay.json"))
-    replayer.add_argument("--mode", choices=("trial",), default="trial")
+    replayer.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="trial: configs/taxonomy/replay.json; judge: configs/taxonomy/replay_judge.json",
+    )
+    replayer.add_argument("--mode", choices=("trial", "judge"), default="trial")
     replayer.add_argument("--output-root", type=Path, default=Path("outputs"))
     replayer.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     gui_parser = commands.add_parser(
@@ -260,9 +266,17 @@ def main(argv=None):
         gui.serve(args.folder, args.port, args.gui_config)
         return
     if args.operation == "review-replay":
+        if args.mode == "judge":
+            from g1_failure.replay import judge as replay_judge
+
+            config = args.config or Path("configs/taxonomy/replay_judge.json")
+            out, folder = replay_judge.judge(config, args.output_root, command, args.lockfile)
+            print(f"{out}\n{folder}")
+            return
         from g1_failure.replay import run as replay_run
 
-        out, videos = replay_run.trial(args.config, args.output_root, command, args.lockfile)
+        config = args.config or Path("configs/taxonomy/replay.json")
+        out, videos = replay_run.trial(config, args.output_root, command, args.lockfile)
         print(f"{out}\n{videos}")
         return
     if args.operation == "l1-reference":

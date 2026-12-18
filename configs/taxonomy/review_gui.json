@@ -18,7 +18,8 @@
     "readme": "README_JUDGE.md",
     "drafts": "gui_drafts.json",
     "backups_dir": "backups",
-    "replay_layout_suffix": "_replay_layout.json"
+    "replay_layout_suffix": "_replay_layout.json",
+    "examples_dir": "reference_examples"
   },
   "axes": {
     "stage": {
@@ -54,7 +55,10 @@
     "video": "주 근거",
     "replay": "보조: 골반 높이 추정(발·무릎 접지) · 수평 위치 고정 · 물체 없음 · 물리 없음",
     "no_replay": "재생 없음",
-    "trial_status": "시험"
+    "trial_status": "시험",
+    "example_button": "정상 예시",
+    "example_notice": "정상 예시: 참조 구축용 정상 에피소드이며 판정 대상이 아니다. 재생과 실제 영상의 대응을 익히는 용도로만 본다.",
+    "example_back": "판정으로 돌아가기"
   },
   "extra_rules": [
     "가능하면 순서대로 판정한다. '다음 미판정 클립'은 판정자 폴더의 정해진 순서(시트 순서)를 따른다.",

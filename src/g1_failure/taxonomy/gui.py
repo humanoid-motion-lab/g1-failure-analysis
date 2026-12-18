@@ -4,9 +4,9 @@ The judge sees the real clip (primary evidence) next to the kinematic replay (su
 and writes judgements that pass the same checks as review-validate.
 
 Blinding and independence:
-- Only files inside the judge folder (clips, replays and their tile-layout sidecars,
-  judge_sheet.csv, README_JUDGE.md, the GUI's own drafts and backups) and the taxonomy file
-  are read. The browser receives only the
+- Only files inside the judge folder (clips, replays and their tile-layout sidecars, the
+  normal reference examples, judge_sheet.csv, README_JUDGE.md, the GUI's own drafts and
+  backups) and the taxonomy file are read. The browser receives only the
   taxonomy parts needed for judging (axes, categories, video criteria, reason codes, operating
   rules); signal descriptions (auxiliary_event), the blinding episode list and the scope text
   are never sent. Clip maps, rerate lists, episode numbers and signals are never read.
@@ -171,29 +171,34 @@ class Session:
         else:
             self._trial_mode()
 
-    def _trial_mode(self):
-        """Replay-trial folder: every episode_*_ego.mp4 with its episode_*_replay.mp4."""
+    def _pairs(self, folder, prefix):
+        """episode_*_ego.mp4 with its episode_*_replay.mp4 (and layout) in one folder."""
         suffix = self.gui["layout"]["replay_layout_suffix"]
-        self.mode = "trial"
-        self.clips = []
-        for ego in sorted(self.folder.glob("episode_*_ego.mp4")):
+        entries = []
+        for ego in sorted(folder.glob("episode_*_ego.mp4")):
             stem = ego.name.removesuffix("_ego.mp4")
-            replay = self.folder / f"{stem}_replay.mp4"
+            replay = folder / f"{stem}_replay.mp4"
             if not replay.exists():
                 continue
-            self.media[ego.name] = ego
-            self.media[replay.name] = replay
-            self.clips.append(
+            self.media[f"{prefix}{ego.name}"] = ego
+            self.media[f"{prefix}{replay.name}"] = replay
+            entries.append(
                 {
                     "clip_id": stem,
-                    "video": ego.name,
-                    "replay": replay.name,
-                    "layout": read_layout(self.folder / f"{stem}{suffix}"),
+                    "video": f"{prefix}{ego.name}",
+                    "replay": f"{prefix}{replay.name}",
+                    "layout": read_layout(folder / f"{stem}{suffix}"),
                     "frames": clip_tools.frame_count(ego),
                     "replay_frames": clip_tools.frame_count(replay),
                     "status": "trial",
                 }
             )
+        return entries
+
+    def _trial_mode(self):
+        """Replay-trial folder: every episode_*_ego.mp4 with its episode_*_replay.mp4."""
+        self.mode = "trial"
+        self.clips = self._pairs(self.folder, "")
         if not self.clips:
             raise FolderRefused("neither a judge folder nor a replay-trial folder")
 
@@ -237,6 +242,10 @@ class Session:
                 entry["layout"] = read_layout(sidecar)
             self.clips.append(entry)
         self.frames = {c["clip_id"]: c["frames"] for c in self.clips}
+        examples = self.folder / layout["examples_dir"]
+        self.examples = (
+            self._pairs(examples, f"{layout['examples_dir']}/") if examples.is_dir() else []
+        )
         drafts = self.folder / layout["drafts"]
         if drafts.exists():
             self.drafts = json.loads(drafts.read_text(encoding="utf-8"))
@@ -272,6 +281,7 @@ class Session:
             "rater": self.drafts.get("rater", ""),
             "drafts": self.drafts["clips"],
             "not_representable": self.not_representable(),
+            "examples": self.examples,
         }
 
     def not_representable(self):

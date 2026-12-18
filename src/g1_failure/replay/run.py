@@ -68,6 +68,16 @@ def find_video(raw_root, extra_roots, video_key, episode):
     raise FileNotFoundError(f"{relative} not found in the raw archive or extra video roots")
 
 
+def video_tags(path):
+    """Container and stream tags (ffprobe) for the metadata leak check."""
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format_tags:stream_tags", "-of", "json",
+         str(path)],
+        capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    return json.loads(result.stdout)
+
+
 def pinned(entry, label):
     if sha256(entry["path"]) != entry["sha256"]:
         raise ValueError(f"{label} differs from the pinned SHA-256")
@@ -104,6 +114,53 @@ def prepare(episode, start, end):
     return positions, km.heading_relative(quats), filled, gravity
 
 
+def render_replay(config, clip_config, layout, joints, positions, quats, fps, target, layout_path):
+    """Render one replay video and its tile-layout sidecar (shared by trial and judge modes).
+
+    Pelvis height: lowest foot/knee mesh point on the floor, then the configured moving
+    median (display only). Returns the frame count, renderer and height arrays."""
+    names = config["layouts"][layout]["cameras"]
+    columns = config["layouts"][layout]["columns"]
+    scene = km.Scene(config["model"], config["render"], config["cameras"], names)
+    renderer = scene.gl_renderer()
+    height_config = config["pelvis_height"]
+    at_zero = km.qpos_frames(scene.qposadr, scene.model.nq, joints, positions, quats, 0.0)
+    lowest = scene.lowest_points(at_zero, height_config["contact_bodies"])
+    heights, raw_heights = km.ground_heights(lowest, height_config["smoothing"]["frames"])
+    qpos = km.qpos_frames(scene.qposadr, scene.model.nq, joints, positions, quats, heights)
+    overlay = {"frame_font": clip_config["overlay"]["font"], "text_font": config["banner"]["font"]}
+    with tempfile.TemporaryDirectory() as folder:
+        written = km.render_video(
+            scene,
+            qpos,
+            target,
+            columns,
+            fps,
+            overlay,
+            clip_config["encoder"],
+            labels(config, names, columns, Path(folder)),
+        )
+    scene.close()
+    sidecar = km.layout_sidecar(
+        names,
+        {name: config["cameras"][name]["label"] for name in names},
+        columns,
+        config["render"]["tile_width"],
+        config["render"]["tile_height"],
+    )
+    Path(layout_path).write_text(
+        json.dumps(sidecar, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return {
+        "written": written,
+        "renderer": renderer,
+        "heights": heights,
+        "raw_heights": raw_heights,
+        # After smoothing the lowest contact point sits at lowest + height (0 before smoothing).
+        "contact_gap": lowest + heights,
+    }
+
+
 def trial(config_path, output_root, command, lockfile):
     config = json.loads(Path(config_path).read_text(encoding="utf-8"))
     validate("replay-config", config)
@@ -138,52 +195,16 @@ def trial(config_path, output_root, command, lockfile):
     out.mkdir(parents=True)
     video_dir = Path(config["trial"]["output_root"]).expanduser() / run_id
     video_dir.mkdir(parents=True)
-    names = config["layouts"]["trial"]["cameras"]
-    columns = config["layouts"]["trial"]["columns"]
-    scene = km.Scene(config["model"], config["render"], config["cameras"], names)
-    renderer = scene.gl_renderer()
-    height_config = config["pelvis_height"]
-    at_zero = km.qpos_frames(
-        scene.qposadr, scene.model.nq, envelope["joints"], positions, quats, 0.0
-    )
-    lowest = scene.lowest_points(at_zero, height_config["contact_bodies"])
-    heights, raw_heights = km.ground_heights(lowest, height_config["smoothing"]["frames"])
-    qpos = km.qpos_frames(
-        scene.qposadr, scene.model.nq, envelope["joints"], positions, quats, heights
-    )
-    # After smoothing the lowest contact point sits at lowest + height (0 before smoothing).
-    contact_gap = lowest + heights
-    overlay = {"frame_font": clip_config["overlay"]["font"], "text_font": config["banner"]["font"]}
     replay = video_dir / f"episode_{episode_id:06d}_replay.mp4"
     ego = video_dir / f"episode_{episode_id:06d}_ego.mp4"
-    with tempfile.TemporaryDirectory() as folder:
-        written = km.render_video(
-            scene,
-            qpos,
-            replay,
-            columns,
-            fps,
-            overlay,
-            clip_config["encoder"],
-            labels(config, names, columns, Path(folder)),
-        )
-    scene.close()
     layout_path = video_dir / f"episode_{episode_id:06d}_replay_layout.json"
-    layout_path.write_text(
-        json.dumps(
-            km.layout_sidecar(
-                names,
-                {name: config["cameras"][name]["label"] for name in names},
-                columns,
-                config["render"]["tile_width"],
-                config["render"]["tile_height"],
-            ),
-            indent=2,
-            ensure_ascii=False,
-        )
-        + "\n",
-        encoding="utf-8",
+    rendered = render_replay(
+        config, clip_config, "trial", envelope["joints"], positions, quats, fps, replay, layout_path
     )
+    written, renderer = rendered["written"], rendered["renderer"]
+    heights, raw_heights = rendered["heights"], rendered["raw_heights"]
+    contact_gap = rendered["contact_gap"]
+    height_config = config["pelvis_height"]
     subprocess.run(
         clips.ffmpeg_command(
             source, ego, start, end, fps, clip_config["overlay"], clip_config["encoder"]

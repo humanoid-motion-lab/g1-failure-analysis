@@ -17,6 +17,8 @@
   .chip { border:1px solid var(--line); border-radius:14px; padding:2px 10px; background:#fff;
           font-size:13px; flex:0 0 auto; }
   .chip .st { margin-left:6px; font-size:12px; }
+  .examplebar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:6px; padding:6px 10px;
+                border-radius:6px; background:#eef3fd; color:#1f4f9e; font-weight:600; }
   .chip.current { border-color:var(--accent); box-shadow:0 0 0 2px #2457c533; font-weight:600; }
   select, input, textarea, button { font:inherit; }
   button { padding:4px 10px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
@@ -75,10 +77,14 @@
     <span class="title" id="title">판정 GUI</span>
     <span class="progress" id="progress"></span>
     <button id="nextPending" hidden>다음 미판정 클립 ▶</button>
+    <button id="exampleBtn" hidden></button>
     <span id="raterBox" hidden>판정자 <input id="rater" size="10" placeholder="이름"></span>
     <span class="warnbar" id="nrWarn"></span>
   </div>
   <nav class="cliplist" id="clipList"></nav>
+  <div class="examplebar" id="exampleBar" hidden>
+    <span id="exampleNotice"></span><span id="exampleList"></span><button id="exampleBack"></button>
+  </div>
 </header>
 <main id="main">
   <section>
@@ -130,7 +136,7 @@ const el = (tag, props = {}, ...kids) => {
 };
 const STATUS = { pending: "미판정", draft: "작성 중", done: "완료", trial: "시험" };
 let S = null, clip = null, attempts = [], active = 0, dirty = false, errors = [];
-let view = "all";
+let view = "all", exampleMode = false, judgeClipId = null;
 try { view = localStorage.getItem("g1-review-view") || "all"; } catch (e) { view = "all"; }
 const v = $("v"), r = $("r");
 
@@ -240,8 +246,8 @@ function setupControls() {
     else if (!e.ctrlKey && !e.metaKey && !e.altKey && S.replay_views.some((b) => b.key === e.key)) {
       setView(S.replay_views.find((b) => b.key === e.key).id);
     }
-    else if (S.mode === "judge" && e.key === "[") recordFrame("clip_frame_first");
-    else if (S.mode === "judge" && e.key === "]") recordFrame("clip_frame_last");
+    else if (S.mode === "judge" && !exampleMode && e.key === "[") recordFrame("clip_frame_first");
+    else if (S.mode === "judge" && !exampleMode && e.key === "]") recordFrame("clip_frame_last");
   });
   requestAnimationFrame(tick);
 }
@@ -418,6 +424,29 @@ function nextPending() {
   setMsg("미판정 클립이 없습니다.", true);
 }
 
+// ---- normal reference example (not a judging target; judging inputs hidden) ----------------
+function showExample(ex) {
+  clip = ex; loadVideos(ex);
+  $("title").textContent = `${S.labels.example_button} · ${ex.clip_id} · 영상 ${ex.frames}프레임 / 재생 ${ex.replay_frames}프레임`;
+  for (const b of $("exampleList").children) b.disabled = b.dataset.id === ex.clip_id;
+}
+async function enterExample() {
+  // 작성 중인 내용을 먼저 자동 저장한다. 저장이 거부되면 이동하지 않는다.
+  if (clip && dirty && !(await save(false))) return;
+  exampleMode = true; judgeClipId = clip && clip.clip_id;
+  for (const id of ["judgeArea", "rulesPanel", "clipList", "nextPending", "exampleBtn", "raterBox", "recordKeys"]) $(id).hidden = true;
+  $("progress").hidden = true; $("nrWarn").hidden = true;
+  $("main").classList.add("trial"); $("exampleBar").hidden = false;
+  showExample(S.examples[0]);
+}
+function leaveExample() {
+  exampleMode = false;
+  for (const id of ["judgeArea", "rulesPanel", "clipList", "nextPending", "exampleBtn", "raterBox", "recordKeys", "progress", "nrWarn"]) $(id).hidden = false;
+  $("main").classList.remove("trial"); $("exampleBar").hidden = true;
+  $("title").textContent = `판정 GUI · taxonomy ${S.taxonomy.version}`;
+  clip = null; openClip(judgeClipId || S.clips[0].clip_id);
+}
+
 function setupJudge() {
   $("raterBox").hidden = false; $("nextPending").hidden = false;
   $("judgeArea").hidden = false; $("rulesPanel").hidden = false;
@@ -428,6 +457,16 @@ function setupJudge() {
   for (const rule of S.extra_rules) $("extraRules").append(el("li", { text: rule }));
   for (const ax of S.taxonomy.axes) $("evidenceRules").append(el("li", {}, `${ax.label_ko}: `, el("span", { class: `badge ${ax.evidence_kind}`, text: ax.evidence })));
   $("nextPending").onclick = nextPending;
+  if (S.examples && S.examples.length) {
+    $("exampleBtn").hidden = false; $("exampleBtn").textContent = S.labels.example_button;
+    $("exampleBtn").onclick = enterExample;
+    $("exampleNotice").textContent = S.labels.example_notice;
+    $("exampleBack").textContent = S.labels.example_back; $("exampleBack").onclick = leaveExample;
+    for (const ex of S.examples) {
+      const b = el("button", { text: ex.clip_id, onclick: () => showExample(ex) });
+      b.dataset.id = ex.clip_id; $("exampleList").append(b);
+    }
+  }
   $("addAttempt").onclick = () => { attempts.push(blankAttempt(attempts.length + 1)); active = attempts.length - 1; dirty = true; renderAttempts(); };
   $("save").onclick = () => save(false);
   $("done").onclick = () => save(true);
