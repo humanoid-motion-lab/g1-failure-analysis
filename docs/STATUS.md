@@ -23,6 +23,8 @@
 | 보정 v3 / 고정 | run `20261218T072532Z-…-v3-06312a6e`, config `e2349b1c…`, v3-frozen `0cd66535…` |
 | 보정 v4 / 고정 | run `20261218T073936Z-…-v4-b50632df`, config `34249a28…`, **v4-frozen `de920f6c8775ce1e99b7f6c066a9259208def3bb4b1c078c384889e7836f0eb5`** (A-nobase + B-nobase, B 판정 불가 0.3 s) |
 | 확인 run | `20261218T074103Z-t1-1-envelope-confirmation-v4-e98b20ef` → PASS (부위별 중단 규칙 미발동) |
+| L1 정상 기준 | run `20261218T092556Z-l1-normal-reference-f482a9b7` (PASS, 커밋 `264fb88`, 정상 0–80만 읽음) → `configs/l1_normal_reference.json` SHA-256 `2a5f711e17c84c8dbad0acdfce6fb6990bf1ccc54504d124c0b70ecf937a9bd5`. 첫 실행 `20261218T092431Z-l1-normal-reference-e6acfce2`은 FAIL(VR 지표 정상 범위 없음)로 보존 |
+| 실패 적용 config | `configs/failure_application.json` SHA-256 `042451151affcb9d71b52d71f9b577a8ce869476132c099f1e98aaf20a5f1d6c` (Holm 묶음·L1 정상 기준 사전 등록 반영) |
 | 신호 일치도 config | `configs/taxonomy/signal_consistency.json` `ca51f97c…` — 브랜치 `docs/judging-reliability`(PR 미생성, main 미병합) |
 
 ## 병합된 PR
@@ -43,8 +45,8 @@
 ## 아직 정하지 않은 결정
 - `docs/judging-reliability` PR 생성 여부와 신호 일치도 점검 코드의 구현 시점
 - ~~기준 B 판정 불가 구간~~ → **결정됨(2026-12-18):** 실패 적용에서 판정 불가 0.3 s는 실제 평가 시작 기준(주 결과)으로 하고, 명목 시작(−1.0 s) 기준을 민감도로 함께 계산한다(`configs/failure_application.json` `unjudgeable_window`, SHA `5abb300b…`). v4 보정·확인 run의 코드는 명목 기준이었지만, 정상 참조 72건과 확인 9건 모두 평가가 늦게 시작된 경우가 0건이라 두 기준이 같았다. v4-frozen의 c는 바꾸지 않는다. 적용 결과 보고에는 late_eval_start 시도 수를 항상 넣는다.
-- Holm 보정의 검정 묶음: 현재 기준(A/B) × 병합 수준별로 묶는다. 팀 합의 필요.
-- L1 정상 기준: 정상 참조의 기준별 창 전체에서의 활동량 중앙값. 정의 검토 필요.
+- ~~Holm 보정의 검정 묶음~~ → **결정됨(2026-12-18, 실패 데이터 열람 전 사전 등록):** 표 하나(기준 A/B × 병합 단계 L0–L3 × 주 결과/민감도의 조합 하나)를 한 묶음으로 한다. 회복 표는 판정 불가 기준별로 한 묶음. 주 결과와 민감도 표는 따로 보정하고, 모든 행에 `table`(주 결과/민감도), `holm_family`, `holm_family_tests`(묶음 안 검정 수)를 남긴다(`failure_application.json` `holm`).
+- ~~L1 정상 기준~~ → **결정됨(2026-12-18, 실패 데이터 열람 전 사전 등록):** 관절 기준과 같은 참조 분할(72 / 확인 9)과 같은 정렬 시점(기준 A·B). 정상값은 참조 중앙값, 정상 범위는 참조 LOO |log(값 / 나머지 중앙값)|의 95퍼센타일. 임계값(c) 보정 없이 기술 통계로만 보고하고 표기는 "조작자 행동 차이". 확인 9건에서 범위 밖 0건(기술 점검만). VR 왼손목 경로는 정상 81건 전부에서 VR 3점 위치가 0이라 정상 범위가 없고, 실패 적용에서는 값만 내고 비율·범위 표시는 하지 않는다.
 - `analyses/registry.toml` 상태 갱신(현재 A01 READY, 나머지 NOT_STARTED) 시점과 근거
 - 병합이 끝난 원격 브랜치 삭제(승인 대기)
 - CI에 ffmpeg가 없어 클립 추출 테스트는 CI에서 건너뜀

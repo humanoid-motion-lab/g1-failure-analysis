@@ -68,5 +68,11 @@
       "sensitivity": "민감도"
     },
     "rationale": "Pre-registered before failure data are read. One Holm family is one table: one criterion (A or B) x one merge level (L0-L3) x primary or sensitivity (unjudgeable-window basis); the recovery table is one family per basis. Primary and sensitivity tables are corrected separately; sensitivity tables carry the label 민감도. Every row records the number of tests in its family (holm_family_tests) and the family id (holm_family)."
+  },
+  "l1_normal_reference": {
+    "path": "configs/l1_normal_reference.json",
+    "sha256": "2a5f711e17c84c8dbad0acdfce6fb6990bf1ccc54504d124c0b70ecf937a9bd5",
+    "run_id": "20261218T092556Z-l1-normal-reference-f482a9b7",
+    "rule": "Pre-registered before failure data are read. Same split as the joint criteria (reference 72 / confirm 9) and the same alignment (criterion A pick start, criterion B longest-closure edge). Normal value = reference median; normal range = reference leave-one-out 95th percentile of |log(value / median of the others)|. No threshold (c) calibration; reported descriptively as 조작자 행동 차이 (operator behaviour difference). Computed from normal episodes 0-80 only. vr_left_wrist_path has no normal range (VR 3-point position is zero in all 81 normal episodes) and is reported without ratio or flag."
   }
 }
