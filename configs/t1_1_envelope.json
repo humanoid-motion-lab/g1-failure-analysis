@@ -1,0 +1,206 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A03",
+  "run_label": "t1-1-envelope-calibration",
+  "stage": "calibration",
+  "data_category": "UNKNOWN",
+  "description": "T1-1/T1-2 calibration: normal envelopes for criterion A (pick start) and B (hand-close edge), leave-one-out k calibration on the 72 reference episodes, and L3 tracking reference. Failure episodes 81-117 and the confirm set are not read. Criteria fixed before the first real-data run.",
+  "split_path": "configs/reference_split.json",
+  "inputs": {
+    "a02_parquet": {
+      "path": "~/humanoid-motion-lab/g1-failure-analysis/outputs/A02/20261218T000332Z-e1ffa8b5-full/standardized_joint_series.parquet",
+      "version": "A02 run 20261218T000332Z-e1ffa8b5-full (prior, read-only)"
+    },
+    "frame_channels": {
+      "path": "~/.local/share/humanoid-motion-lab/derived/A02/20261218T043558Z-t1-0-frame-channels-8c832c42/frame_channels.parquet",
+      "version": "T1-0 run 20261218T043558Z-t1-0-frame-channels-8c832c42"
+    },
+    "episodes_jsonl": {
+      "path": "~/.local/share/humanoid-motion-lab/raw/353a0bf/meta/episodes.jsonl",
+      "version": "353a0bfd9c375685de3076f60012db5425779005"
+    }
+  },
+  "fps": 50,
+  "joints": [
+    "left_hip_pitch_joint",
+    "left_hip_roll_joint",
+    "left_hip_yaw_joint",
+    "left_knee_joint",
+    "left_ankle_pitch_joint",
+    "left_ankle_roll_joint",
+    "right_hip_pitch_joint",
+    "right_hip_roll_joint",
+    "right_hip_yaw_joint",
+    "right_knee_joint",
+    "right_ankle_pitch_joint",
+    "right_ankle_roll_joint",
+    "waist_yaw_joint",
+    "waist_roll_joint",
+    "waist_pitch_joint",
+    "left_shoulder_pitch_joint",
+    "left_shoulder_roll_joint",
+    "left_shoulder_yaw_joint",
+    "left_elbow_joint",
+    "left_wrist_roll_joint",
+    "left_wrist_pitch_joint",
+    "left_wrist_yaw_joint",
+    "left_hand_index_0_joint",
+    "left_hand_index_1_joint",
+    "left_hand_middle_0_joint",
+    "left_hand_middle_1_joint",
+    "left_hand_thumb_0_joint",
+    "left_hand_thumb_1_joint",
+    "left_hand_thumb_2_joint",
+    "right_shoulder_pitch_joint",
+    "right_shoulder_roll_joint",
+    "right_shoulder_yaw_joint",
+    "right_elbow_joint",
+    "right_wrist_roll_joint",
+    "right_wrist_pitch_joint",
+    "right_wrist_yaw_joint",
+    "right_hand_index_0_joint",
+    "right_hand_index_1_joint",
+    "right_hand_middle_0_joint",
+    "right_hand_middle_1_joint",
+    "right_hand_thumb_0_joint",
+    "right_hand_thumb_1_joint",
+    "right_hand_thumb_2_joint"
+  ],
+  "parts": {
+    "left_leg": [
+      "left_hip_pitch_joint",
+      "left_hip_roll_joint",
+      "left_hip_yaw_joint",
+      "left_knee_joint",
+      "left_ankle_pitch_joint",
+      "left_ankle_roll_joint"
+    ],
+    "right_leg": [
+      "right_hip_pitch_joint",
+      "right_hip_roll_joint",
+      "right_hip_yaw_joint",
+      "right_knee_joint",
+      "right_ankle_pitch_joint",
+      "right_ankle_roll_joint"
+    ],
+    "waist": [
+      "waist_yaw_joint",
+      "waist_roll_joint",
+      "waist_pitch_joint"
+    ],
+    "left_arm": [
+      "left_shoulder_pitch_joint",
+      "left_shoulder_roll_joint",
+      "left_shoulder_yaw_joint",
+      "left_elbow_joint",
+      "left_wrist_roll_joint",
+      "left_wrist_pitch_joint",
+      "left_wrist_yaw_joint"
+    ],
+    "right_arm": [
+      "right_shoulder_pitch_joint",
+      "right_shoulder_roll_joint",
+      "right_shoulder_yaw_joint",
+      "right_elbow_joint",
+      "right_wrist_roll_joint",
+      "right_wrist_pitch_joint",
+      "right_wrist_yaw_joint"
+    ]
+  },
+  "excluded_joints": [
+    "left_hand_index_0_joint",
+    "left_hand_index_1_joint",
+    "left_hand_middle_0_joint",
+    "left_hand_middle_1_joint",
+    "left_hand_thumb_0_joint",
+    "left_hand_thumb_1_joint",
+    "left_hand_thumb_2_joint",
+    "right_hand_index_0_joint",
+    "right_hand_index_1_joint",
+    "right_hand_middle_0_joint",
+    "right_hand_middle_1_joint",
+    "right_hand_thumb_0_joint",
+    "right_hand_thumb_1_joint",
+    "right_hand_thumb_2_joint"
+  ],
+  "separated_joints": [
+    "waist_pitch_joint",
+    "left_ankle_pitch_joint",
+    "right_ankle_pitch_joint"
+  ],
+  "criteria": {
+    "A": {
+      "label": "기준 A: pick 시작 정렬",
+      "use": "실패 에피소드의 첫 시도 비교 전용",
+      "anchor": "pick_start",
+      "window_s": [
+        0.0,
+        12.0
+      ],
+      "bin_frames": 10,
+      "coverage_min": 0.8,
+      "min_reference": 30,
+      "quantiles": [
+        0.05,
+        0.95
+      ],
+      "smoothing": "none",
+      "k_candidates": [
+        5,
+        10,
+        15,
+        25,
+        50
+      ],
+      "k": null
+    },
+    "B": {
+      "label": "기준 B: 파지 시도 정렬",
+      "use": "닫힘이 있는 실패 시도와 모든 재파지 비교",
+      "anchor": "close_edge",
+      "edge_rule": "longest",
+      "debounce_frames": 5,
+      "signal_role": "alignment_only",
+      "signal_role_note": "손 닫힘 에지는 정렬 시점과 post_release 표시에만 쓰고 비교 특징으로 쓰지 않는다 (taxonomy v1 판정·비교 신호 분리).",
+      "window_s": [
+        1.0,
+        3.0
+      ],
+      "bin_frames": 10,
+      "coverage_min": 0.8,
+      "min_reference": 30,
+      "quantiles": [
+        0.05,
+        0.95
+      ],
+      "smoothing": "none",
+      "k_candidates": [
+        5,
+        10,
+        15,
+        25,
+        50
+      ],
+      "k": null
+    }
+  },
+  "calibration": {
+    "alpha": 0.1,
+    "stability_threshold": 0.2,
+    "confirm_stop_count": 3
+  },
+  "tracking": {
+    "stream_mode": 1,
+    "mad_floor_rad": 0.001,
+    "normal_range_percentile": 95
+  },
+  "sensitivity": {
+    "exclude_flag": {
+      "B": "multi_close_edge"
+    },
+    "deferred": [
+      "criterion A progress alignment (phase progress 0-100%)",
+      "criterion B first-edge rule"
+    ]
+  }
+}
