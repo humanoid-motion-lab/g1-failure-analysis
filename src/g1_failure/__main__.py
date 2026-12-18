@@ -18,7 +18,7 @@ import networkx as nx
 from g1_failure.graph.export import export_graph
 from g1_failure.preprocessing import t1_0
 from g1_failure.reference import calibrate, calibrate_v2, confirm
-from g1_failure.taxonomy import clips, review
+from g1_failure.taxonomy import clips, consistency, review
 from g1_failure.validation import validate
 
 
@@ -140,6 +140,7 @@ def main(argv=None):
             "frame-channels-config",
             "failure-taxonomy",
             "review-clips-config",
+            "signal-consistency",
             "reference-split",
             "envelope-config",
         ),
@@ -208,7 +209,31 @@ def main(argv=None):
     )
     confirm_parser.add_argument("--output-root", type=Path, default=Path("outputs"))
     confirm_parser.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    checker_signals = commands.add_parser(
+        "review-consistency", help="List judgement-signal mismatches (list only, no changes)"
+    )
+    checker_signals.add_argument("--judgements", type=Path, required=True)
+    checker_signals.add_argument(
+        "--config", type=Path, default=Path("configs/taxonomy/signal_consistency.json")
+    )
+    checker_signals.add_argument(
+        "--envelope-config", type=Path, default=Path("configs/t1_1_envelope_v4_frozen.json")
+    )
+    checker_signals.add_argument("--output-root", type=Path, default=Path("outputs"))
+    checker_signals.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     args = parser.parse_args(command)
+    if args.operation == "review-consistency":
+        print(
+            consistency.run(
+                args.config,
+                args.judgements,
+                args.envelope_config,
+                args.output_root,
+                command,
+                args.lockfile,
+            )
+        )
+        return
     if args.operation == "envelope-confirm":
         print(confirm.run(args.config, args.output_root, command, args.lockfile))
         return
