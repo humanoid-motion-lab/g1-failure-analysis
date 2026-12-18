@@ -42,13 +42,16 @@ def git(*args):
 
 def assign_clip_ids(episodes, seed):
     """Seeded random IDs R-xxxxxx, unrelated to episode numbers or order."""
+    # Keep IDs in a list: iterating a set of strings follows the per-process string
+    # hash order, which would make the mapping depend on PYTHONHASHSEED.
     rng = np.random.default_rng(seed)
-    ids = set()
+    ids = []
     while len(ids) < len(episodes):
-        ids.add(f"R-{int(rng.integers(0, 16**6)):06x}")
-    ordered = list(ids)
-    rng.shuffle(ordered)
-    return dict(zip(sorted(episodes), ordered, strict=True))
+        candidate = f"R-{int(rng.integers(0, 16**6)):06x}"
+        if candidate not in ids:
+            ids.append(candidate)
+    rng.shuffle(ids)
+    return dict(zip(sorted(episodes), ids, strict=True))
 
 
 def select_rerate(episodes, seed, count):
