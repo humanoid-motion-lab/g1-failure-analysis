@@ -30,6 +30,7 @@ EXPECTED = sorted(
         "envelope-confirm",
         "review-consistency",
         "failure-apply",
+        "l1-reference",
     ]
 )
 
@@ -59,7 +60,7 @@ def test_single_parse_args_call():
 def test_registered_commands_match_expected_and_handlers(monkeypatch):
     registered = registered_commands(monkeypatch)
     assert registered == EXPECTED
-    handled = set(re.findall(r'args\.operation == "([a-z-]+)"', inspect.getsource(cli.main)))
+    handled = set(re.findall(r'args\.operation == "([a-z0-9-]+)"', inspect.getsource(cli.main)))
     assert handled | {"smoke"} == set(registered)  # smoke is the final else branch
 
 
@@ -74,6 +75,7 @@ def test_failure_apply_reaches_the_judgement_gate(tmp_path):
     config = json.loads((ROOT / "configs" / "failure_application.json").read_text())
     config["frozen_config"]["path"] = str(ROOT / config["frozen_config"]["path"])
     config["taxonomy"]["path"] = str(ROOT / config["taxonomy"]["path"])
+    config["l1_normal_reference"]["path"] = str(ROOT / config["l1_normal_reference"]["path"])
     config["judgements"]["path"] = str(tmp_path / "missing.csv")
     path = tmp_path / "config.json"
     path.write_text(json.dumps(config))
@@ -87,6 +89,7 @@ def test_failure_apply_reaches_the_judgement_gate(tmp_path):
         (["envelope-freeze-merge", "run"], cli.calibrate_v2, "freeze_merge"),
         (["review-consistency", "--judgements", "j.csv"], cli.consistency, "run"),
         (["failure-apply"], cli.failure_apply, "run"),
+        (["l1-reference"], cli.l1_reference, "run"),
         (["envelope-confirm"], cli.confirm, "run"),
     ],
 )

@@ -23,6 +23,8 @@
 | 보정 v3 / 고정 | run `20261218T072532Z-…-v3-06312a6e`, config `e2349b1c…`, v3-frozen `0cd66535…` |
 | 보정 v4 / 고정 | run `20261218T073936Z-…-v4-b50632df`, config `34249a28…`, **v4-frozen `de920f6c8775ce1e99b7f6c066a9259208def3bb4b1c078c384889e7836f0eb5`** (A-nobase + B-nobase, B 판정 불가 0.3 s) |
 | 확인 run | `20261218T074103Z-t1-1-envelope-confirmation-v4-e98b20ef` → PASS (부위별 중단 규칙 미발동) |
+| L1 정상 기준 | run `20261218T093744Z-l1-normal-reference-b31a752d` (PASS, 커밋 `33f833d`, 정상 0–80만 읽음, 정상 채널 점검 포함) → `configs/l1_normal_reference.json` SHA-256 `4de9749b5ae39cf06ea6f665eef4b83f27d31b1df2fcac327c2a00d285ecb048`. 이전 run `…-e6acfce2`(FAIL), `…-f482a9b7`(PASS, VR 지표 포함 정의)은 대체됨 |
+| 실패 적용 config | `configs/failure_application.json` SHA-256 `7f4f8500a8333a248096c65f5795adaa4cf68b84d91c33727e519a99f1ba08db` (Holm·L1·채널 제외·세션 혼재 사전 등록) |
 | 신호 일치도 config | `configs/taxonomy/signal_consistency.json` `ca51f97c…` — 브랜치 `docs/judging-reliability`(PR 미생성, main 미병합) |
 
 ## 병합된 PR
@@ -43,8 +45,11 @@
 ## 아직 정하지 않은 결정
 - `docs/judging-reliability` PR 생성 여부와 신호 일치도 점검 코드의 구현 시점
 - ~~기준 B 판정 불가 구간~~ → **결정됨(2026-12-18):** 실패 적용에서 판정 불가 0.3 s는 실제 평가 시작 기준(주 결과)으로 하고, 명목 시작(−1.0 s) 기준을 민감도로 함께 계산한다(`configs/failure_application.json` `unjudgeable_window`, SHA `5abb300b…`). v4 보정·확인 run의 코드는 명목 기준이었지만, 정상 참조 72건과 확인 9건 모두 평가가 늦게 시작된 경우가 0건이라 두 기준이 같았다. v4-frozen의 c는 바꾸지 않는다. 적용 결과 보고에는 late_eval_start 시도 수를 항상 넣는다.
-- Holm 보정의 검정 묶음: 현재 기준(A/B) × 병합 수준별로 묶는다. 팀 합의 필요.
-- L1 정상 기준: 정상 참조의 기준별 창 전체에서의 활동량 중앙값. 정의 검토 필요.
+- ~~Holm 보정의 검정 묶음~~ → **결정됨(2026-12-18, 실패 데이터 열람 전 사전 등록):** 표 하나(기준 A/B × 병합 단계 L0–L3 × 주 결과/민감도의 조합 하나)를 한 묶음으로 한다. 회복 표는 판정 불가 기준별로 한 묶음. 주 결과와 민감도 표는 따로 보정하고, 모든 행에 `table`(주 결과/민감도), `holm_family`, `holm_family_tests`(묶음 안 검정 수)를 남긴다(`failure_application.json` `holm`).
+- ~~L1 정상 기준~~ → **결정됨(2026-12-18, 실패 데이터 열람 전 사전 등록):** 관절 기준과 같은 참조 분할(72 / 확인 9)과 같은 정렬 시점(기준 A·B). 정상값은 참조 중앙값, 정상 범위는 참조 LOO |log(값 / 나머지 중앙값)|의 95퍼센타일. 임계값(c) 보정 없이 기술 통계로만 보고하고 표기는 "조작자 행동 차이". 지표는 SMPL 하체·상체 활동량 2개. 확인 9건에서 범위 밖 0건(기술 점검만).
+- **VR 왼손목 지표 제외(2026-12-18, 사전 등록):** 정상 81건 전 프레임에서 `teleop.vr_3pt_position`이 0이다. 기록 누락으로 보이며, 실패 세션에 값이 있으면 그 차이는 조작자 행동이 아니라 녹화 설정 차이다. L1 정의에서 빼고 실패 적용에서 값도 내지 않는다(`failure_application.json` `l1.excluded_metrics`).
+- **신호 없는 채널 제외(2026-12-18, 사전 등록):** 정상 81건 원본에서 전부 상수(0 포함)이거나 전부 결측인 요소는 분석 지표에 쓰지 않는다. 점검은 L1 run에 포함(`normal_channel_audit.csv`). 목록: `action.wbc`[26, 40](양손 thumb_0 목표, 손 관절은 이미 관절 기준·L3에서 제외), `observation.cpp_rotation_offset` 4개, `teleop.left_hand_joints`[0], `teleop.right_hand_joints`[0], `teleop.planner_mode`, `planner_movement` 3개, `planner_facing` 3개, `planner_speed`, `planner_height`, `teleop.vr_3pt_position` 9개, `teleop.vr_3pt_orientation` 18개. 분석에 쓰이던 것은 `left_hand_joints`[0](손 닫힘 신호, 정상에선 항상 0이라 정렬 결과 동일)과 VR 위치뿐이다. 신호 일치도 점검(고정 config, 목록 보고 전용)은 바꾸지 않았다.
+- **세션 혼재 처리(2026-12-18, 사전 등록):** 정상 0–80은 `trash_5phase`, 실패 81–93 `recover_trash_walk_5p`, 94–107 `recover_trash_1_5p`, 108–117 `recover_trash_2_5p`(info.json `merged_from`, 실행 시 대조). 주 결과는 실패 세션 안의 비교(유형 간 비교, 같은 에피소드 첫 시도 대 첫 재파지)이고, 정상 기준(envelope·L3·L1)은 공통 자로만 쓴다. 유형 대 정상 비교는 보조 결과이며 모든 행에 "세션 차이 혼재 가능"을 붙인다. 모든 출력 행에 `source_dataset`. 판정 병합 직후 유형 × source_dataset 교차표(`type_by_source_dataset.csv`)를 먼저 보고하고, 한 세션에만 있거나 한 세션 에피소드의 80% 이상을 차지하거나 에피소드의 80% 이상이 한 세션에서 온 유형에 "세션과 구분 불가"를 붙인다. 유형 간 검정은 에피소드 단위 라벨 순열(통계량 Σ n_g(p_g − p)², 10000회, seed 20261218), 세션 층화 순열을 민감도로. 첫 시도 대 재파지는 쌍 부호 뒤집기 순열(양측). 각 표가 Holm 한 묶음.
 - `analyses/registry.toml` 상태 갱신(현재 A01 READY, 나머지 NOT_STARTED) 시점과 근거
 - 병합이 끝난 원격 브랜치 삭제(승인 대기)
 - CI에 ffmpeg가 없어 클립 추출 테스트는 CI에서 건너뜀

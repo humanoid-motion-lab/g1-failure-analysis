@@ -36,8 +36,14 @@ def read_meta(episodes_jsonl):
     return {m["episode_index"]: m for m in map(json.loads, lines)}
 
 
-def load_episodes(a02_path, channels_path, meta, episodes, joint_names, fps, extra=()):
-    """Return {episode: Episode} for exactly the requested (already allowed) episodes."""
+def load_episodes(
+    a02_path, channels_path, meta, episodes, joint_names, fps, extra=(), hand_elements=None
+):
+    """Return {episode: Episode} for exactly the requested (already allowed) episodes.
+
+    hand_elements: teleop.left_hand_joints elements used for the hand-closed signal
+    (None = all seven, as in the v4 calibration and confirmation).
+    """
     wanted = sorted(int(e) for e in episodes)
     series = pq.read_table(
         a02_path,
@@ -84,6 +90,8 @@ def load_episodes(a02_path, channels_path, meta, episodes, joint_names, fps, ext
         if not np.array_equal(ch["frame_index"].to_numpy(), frames):
             raise ValueError(f"episode {episode}: frame index mismatch between inputs")
         hand = np.stack(ch["left_hand_command"].to_numpy())
+        if hand_elements is not None:
+            hand = hand[:, list(hand_elements)]
         boundaries = meta[episode]["phase_boundaries_s"]
         out[episode] = Episode(
             episode=episode,
