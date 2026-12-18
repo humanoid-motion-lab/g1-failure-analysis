@@ -159,10 +159,22 @@ def evaluate(episode, alignment, model, frozen, layout, config, first_frame=None
     for j, part in enumerate(parts):
         flagged, start, _ = dp.departure(score[:, j], spec["c"][part], spec["k_frames"])
         time = None if start is None else round(float(alignment.rel_frames[start]) / fps, 3)
-        hidden = bool(flagged and unjudgeable is not None and time - eval_start <= unjudgeable)
-        row[f"{part}_departed"] = bool(flagged and not hidden)
-        row[f"{part}_unjudgeable"] = hidden
-        row[f"{part}_departure_s"] = time if flagged and not hidden else None
+        window = config["unjudgeable_window"]
+        starts = {"actual_start": first_s, "nominal_start": eval_start}
+        for basis, suffix in (
+            (window["primary"], ""),
+            (window["sensitivity"], f"_{window['sensitivity']}"),
+        ):
+            start_s = starts[basis]
+            hidden = bool(
+                flagged
+                and unjudgeable is not None
+                and start_s is not None
+                and time - start_s <= unjudgeable
+            )
+            row[f"{part}_departed{suffix}"] = bool(flagged and not hidden)
+            row[f"{part}_unjudgeable{suffix}"] = hidden
+            row[f"{part}_departure_s{suffix}"] = time if flagged and not hidden else None
     mode = frozen["tracking"]["stream_mode"]
     tbins = np.where(episode.stream_mode == mode, eval_bins, -1)
     gap = (episode.target - episode.position)[:, tracking_columns]
@@ -311,49 +323,76 @@ def run(config_path, output_root, command, lockfile):
 
     min_n = taxonomy["sample_rules"]["min_n_for_inference"]
     boot = config["bootstrap"]
-    rng = np.random.default_rng(boot["seed"])
     robot_eps = [e for e in failure_eps if codes_by_episode[e]["manner"] != st.INDUCED]
-    tables = []
-    for criterion, reps in (("A", rep_a), ("B", rep_b)):
-        loo = frozen["criteria"][
-            config["roles"]["first_attempt" if criterion == "A" else "closure"]
+    window = config["unjudgeable_window"]
+    bases = (
+        ("primary", window["primary"], ""),
+        ("sensitivity", window["sensitivity"], f"_{window['sensitivity']}"),
+    )
+    tables, recovery = {}, {}
+    loo_b = spec_b.get("loo_reference", {}).get("part_false_alarm", {})
+    for role, basis, suffix in bases:
+        rng = np.random.default_rng(boot["seed"])
+        rows_out = []
+        for criterion, reps in (("A", rep_a), ("B", rep_b)):
+            role_key = "first_attempt" if criterion == "A" else "closure"
+            loo = frozen["criteria"][config["roles"][role_key]]
+            loo = loo.get("loo_reference", {}).get("part_false_alarm", {})
+            eligible = [
+                e for e in robot_eps if e in reps and reps[e].get("evaluated_frames", 0) > 0
+            ]
+            flags = {e: {p: reps[e][f"{p}_departed{suffix}"] for p in parts} for e in eligible}
+            for level, fn in st.LEVELS.items():
+                for r in st.group_rates(
+                    eligible,
+                    flags,
+                    codes_by_episode,
+                    parts,
+                    loo,
+                    fn,
+                    min_n,
+                    rng,
+                    boot["resamples"],
+                    boot["level"],
+                ):
+                    rows_out.append(
+                        {
+                            "unjudgeable_basis": basis,
+                            "role": role,
+                            "criterion": criterion,
+                            "level": level,
+                            "layer": "robot_side",
+                            **r,
+                        }
+                    )
+        tables[role] = rows_out
+        eligible = [
+            e for e in failure_eps if e in regrasp_b and regrasp_b[e].get("evaluated_frames", 0) > 0
         ]
-        loo = loo.get("loo_reference", {}).get("part_false_alarm", {})
-        eligible = [e for e in robot_eps if e in reps and reps[e].get("evaluated_frames", 0) > 0]
-        flags = {e: {p: reps[e][f"{p}_departed"] for p in parts} for e in eligible}
-        for level, fn in st.LEVELS.items():
+        flags = {e: {p: regrasp_b[e][f"{p}_departed{suffix}"] for p in parts} for e in eligible}
+        recovery[role] = [
+            {
+                "unjudgeable_basis": basis,
+                "role": role,
+                "criterion": "B",
+                "segment": "regrasp1",
+                "grouping": "failure_state",
+                **r,
+            }
             for r in st.group_rates(
                 eligible,
                 flags,
-                codes_by_episode,
+                state_by_episode,
                 parts,
-                loo,
-                fn,
+                loo_b,
+                st.failure_state_key,
                 min_n,
                 rng,
                 boot["resamples"],
                 boot["level"],
-            ):
-                tables.append({"criterion": criterion, "level": level, "layer": "robot_side", **r})
-    recovery = []
-    loo_b = spec_b.get("loo_reference", {}).get("part_false_alarm", {})
-    eligible = [
-        e for e in failure_eps if e in regrasp_b and regrasp_b[e].get("evaluated_frames", 0) > 0
-    ]
-    flags = {e: {p: regrasp_b[e][f"{p}_departed"] for p in parts} for e in eligible}
-    for r in st.group_rates(
-        eligible,
-        flags,
-        state_by_episode,
-        parts,
-        loo_b,
-        st.failure_state_key,
-        min_n,
-        rng,
-        boot["resamples"],
-        boot["level"],
-    ):
-        recovery.append({"criterion": "B", "segment": "regrasp1", "grouping": "failure_state", **r})
+            )
+        ]
+    late_b = [r for r in segment_rows if r["criterion"] == "B" and r.get("late_eval_start")]
 
     executed_at = datetime.now(UTC)
     run_id = f"{executed_at:%Y%m%dT%H%M%SZ}-{config['run_label']}-{uuid4().hex[:8]}"
@@ -363,8 +402,26 @@ def run(config_path, output_root, command, lockfile):
     segments_frame.to_csv(out / "segments.csv", index=False)
     pd.DataFrame(transition_rows).to_csv(out / "transitions.csv", index=False)
     pd.DataFrame(episode_rows).to_csv(out / "episodes.csv", index=False)
-    pd.DataFrame(tables).to_csv(out / "type_table_robot_side.csv", index=False)
-    pd.DataFrame(recovery).to_csv(out / "recovery_by_failure_state.csv", index=False)
+    sens = window["sensitivity"]
+    pd.DataFrame(tables["primary"]).to_csv(out / "type_table_robot_side.csv", index=False)
+    pd.DataFrame(tables["sensitivity"]).to_csv(
+        out / f"type_table_robot_side_{sens}.csv", index=False
+    )
+    pd.DataFrame(recovery["primary"]).to_csv(out / "recovery_by_failure_state.csv", index=False)
+    pd.DataFrame(recovery["sensitivity"]).to_csv(
+        out / f"recovery_by_failure_state_{sens}.csv", index=False
+    )
+    summary = {
+        "failure_episodes": len(failure_eps),
+        "segment_evaluations": len(segment_rows),
+        "unjudgeable_window": window,
+        "late_eval_start_attempts_criterion_B": len(late_b),
+        "late_eval_start_segments": [f"{r['episode']}:{r['segment']}" for r in late_b],
+        "induced_release_episodes": [r["episode"] for r in episode_rows if r["induced_release"]],
+    }
+    (out / "application_summary.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     l1_cols = (
         [c for c in segments_frame.columns if c.startswith("l1_")] if len(segments_frame) else []
     )
@@ -387,7 +444,8 @@ def run(config_path, output_root, command, lockfile):
             "induced-release-excluded-from-robot-side",
             not any(
                 codes_by_episode[int(e)]["manner"] == st.INDUCED
-                for t in tables
+                for role in tables
+                for t in tables[role]
                 for e in t["episodes"].split(",")
                 if e
             ),
@@ -425,6 +483,8 @@ def run(config_path, output_root, command, lockfile):
         "INDUCED_RELEASE is excluded from robot-side tables; recovery is grouped by failure state.",
         "L1 operator metrics describe operator behaviour and are not robot-side results.",
         f"Groups with fewer than {min_n} episodes are case descriptions only.",
+        f"Criterion B unjudgeable window: primary {window['primary']}, sensitivity "
+        f"{window['sensitivity']}; late evaluation start in {len(late_b)} criterion-B segments.",
     ]
     if v1.git("status", "--porcelain"):
         limitations.append(
@@ -448,7 +508,8 @@ def run(config_path, output_root, command, lockfile):
         "results": {
             "status": "PASS" if all(ok for _, ok, _ in tests) else "FAIL",
             "summary": (
-                f"{len(failure_eps)} failure episodes, {len(segment_rows)} segment evaluations"
+                f"{len(failure_eps)} failure episodes, {len(segment_rows)} segment evaluations,"
+                f" late evaluation start (criterion B) {len(late_b)}"
             ),
         },
         "generated_files": [

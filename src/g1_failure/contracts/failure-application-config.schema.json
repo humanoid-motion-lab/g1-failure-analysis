@@ -3,51 +3,222 @@
   "title": "Failure application config",
   "type": "object",
   "required": [
-    "schema_version", "analysis_id", "run_label", "data_category", "frozen_config", "taxonomy",
-    "judgements", "failure_range", "require_all_episodes", "roles", "bootstrap", "l1"
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "data_category",
+    "frozen_config",
+    "taxonomy",
+    "judgements",
+    "failure_range",
+    "require_all_episodes",
+    "roles",
+    "bootstrap",
+    "l1",
+    "unjudgeable_window"
   ],
   "additionalProperties": false,
   "properties": {
-    "schema_version": {"const": "0.1.0"},
-    "analysis_id": {"const": "A03"},
-    "run_label": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
-    "data_category": {"enum": ["REAL_G1_FAILURE", "SYNTHETIC_FIXTURE"]},
-    "description": {"type": "string"},
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "analysis_id": {
+      "const": "A03"
+    },
+    "run_label": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "data_category": {
+      "enum": [
+        "REAL_G1_FAILURE",
+        "SYNTHETIC_FIXTURE"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
     "frozen_config": {
-      "type": "object", "required": ["path", "sha256"], "additionalProperties": false,
-      "properties": {"path": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
     },
     "taxonomy": {
-      "type": "object", "required": ["path", "sha256"], "additionalProperties": false,
-      "properties": {"path": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
     },
     "judgements": {
-      "type": "object", "required": ["path", "produced_by"], "additionalProperties": false,
-      "properties": {"path": {"type": "string"}, "produced_by": {"type": "string"}}
-    },
-    "failure_range": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2, "maxItems": 2},
-    "require_all_episodes": {"type": "boolean"},
-    "roles": {
-      "type": "object", "required": ["first_attempt", "closure"], "additionalProperties": false,
-      "properties": {"first_attempt": {"type": "string"}, "closure": {"type": "string"}}
-    },
-    "debounce_frames": {"type": "integer", "minimum": 0},
-    "bootstrap": {
-      "type": "object", "required": ["resamples", "seed", "level"], "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "path",
+        "produced_by"
+      ],
+      "additionalProperties": false,
       "properties": {
-        "resamples": {"type": "integer", "minimum": 100},
-        "seed": {"type": "integer", "minimum": 0},
-        "level": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}
+        "path": {
+          "type": "string"
+        },
+        "produced_by": {
+          "type": "string"
+        }
+      }
+    },
+    "failure_range": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "require_all_episodes": {
+      "type": "boolean"
+    },
+    "roles": {
+      "type": "object",
+      "required": [
+        "first_attempt",
+        "closure"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "first_attempt": {
+          "type": "string"
+        },
+        "closure": {
+          "type": "string"
+        }
+      }
+    },
+    "debounce_frames": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "bootstrap": {
+      "type": "object",
+      "required": [
+        "resamples",
+        "seed",
+        "level"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "resamples": {
+          "type": "integer",
+          "minimum": 100
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "level": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        }
       }
     },
     "l1": {
-      "type": "object", "required": ["smpl_lower_joints", "smpl_upper_joints", "vr_left_wrist_columns", "label"],
+      "type": "object",
+      "required": [
+        "smpl_lower_joints",
+        "smpl_upper_joints",
+        "vr_left_wrist_columns",
+        "label"
+      ],
       "additionalProperties": false,
       "properties": {
-        "smpl_lower_joints": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 20}},
-        "smpl_upper_joints": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 20}},
-        "vr_left_wrist_columns": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2, "maxItems": 2},
-        "label": {"type": "string"}
+        "smpl_lower_joints": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          }
+        },
+        "smpl_upper_joints": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          }
+        },
+        "vr_left_wrist_columns": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "unjudgeable_window": {
+      "type": "object",
+      "required": [
+        "primary",
+        "sensitivity",
+        "rationale"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "primary": {
+          "enum": [
+            "actual_start",
+            "nominal_start"
+          ]
+        },
+        "sensitivity": {
+          "enum": [
+            "actual_start",
+            "nominal_start"
+          ]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "not": {
+        "properties": {
+          "primary": {
+            "const": "actual_start"
+          },
+          "sensitivity": {
+            "const": "actual_start"
+          }
+        }
       }
     }
   }

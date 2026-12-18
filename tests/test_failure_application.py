@@ -135,6 +135,11 @@ def setup(tmp_path):
         "roles": {"first_attempt": "A-nobase", "closure": "B-nobase"},
         "debounce_frames": 5,
         "bootstrap": {"resamples": 200, "seed": 1, "level": 0.95},
+        "unjudgeable_window": {
+            "primary": "actual_start",
+            "sensitivity": "nominal_start",
+            "rationale": "fixture",
+        },
         "l1": {
             "smpl_lower_joints": [0, 1],
             "smpl_upper_joints": [2, 3],
@@ -302,17 +307,21 @@ def test_unjudgeable_window_hides_immediate_departures(setup):
     out = fa.run(setup / "config.json", setup / "out", ["failure-apply"], ROOT / "uv.lock")
     rows = list(csv.DictReader((out / "segments.csv").open()))
     b_rows = [r for r in rows if r["criterion"] == "B"]
-    # regrasp anchors (frame 200) have the full pre-window: departure at -1.0 s is hidden
+    # regrasp anchors (frame 200) have the full pre-window: hidden under both bases
     full = [r for r in b_rows if r["late_eval_start"] == "False"]
     assert full and all(
-        r["legs_unjudgeable"] == "True" and r["legs_departed"] == "False" for r in full
+        r["legs_unjudgeable"] == "True" and r["legs_unjudgeable_nominal_start"] == "True"
+        for r in full
     )
-    # attempt anchors (frame 130) start 0.6 s after pick start: evaluation begins at -0.6 s,
-    # outside the frozen window measured from the nominal -1.0 s start, and is flagged late
+    # attempt anchors (frame 130): evaluation actually starts at -0.6 s. The primary basis
+    # (actual start) hides the immediate departure; the nominal basis (-1.0 s) does not.
     late = [r for r in b_rows if r["late_eval_start"] == "True"]
-    assert late and all(
-        r["actual_eval_start_s"] == "-0.6" and r["legs_departed"] == "True" for r in late
-    )
+    assert late and all(r["actual_eval_start_s"] == "-0.6" for r in late)
+    assert all(r["legs_departed"] == "False" and r["legs_unjudgeable"] == "True" for r in late)
+    assert all(r["legs_departed_nominal_start"] == "True" for r in late)
+    summary = json.loads((out / "application_summary.json").read_text())
+    assert summary["late_eval_start_attempts_criterion_B"] == len(late)
+    assert (out / "type_table_robot_side_nominal_start.csv").exists()
     a_rows = [r for r in rows if r["criterion"] == "A"]
     assert all(r["legs_departed"] == "True" for r in a_rows)
 

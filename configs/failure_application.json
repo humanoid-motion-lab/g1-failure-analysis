@@ -16,15 +16,49 @@
     "path": "outputs/A01/20261218T053415Z-taxonomy-v1-clips-446e80db/merged_judgements.csv",
     "produced_by": "review-validate --require-complete --clip-map outputs/A01/20261218T053415Z-taxonomy-v1-clips-446e80db/admin/clip_map.csv --merged-out (judge folder 446e80db)"
   },
-  "failure_range": [81, 117],
+  "failure_range": [
+    81,
+    117
+  ],
   "require_all_episodes": true,
-  "roles": {"first_attempt": "A-nobase", "closure": "B-nobase"},
+  "roles": {
+    "first_attempt": "A-nobase",
+    "closure": "B-nobase"
+  },
   "debounce_frames": 5,
-  "bootstrap": {"resamples": 10000, "seed": 20261218, "level": 0.95},
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 20261218,
+    "level": 0.95
+  },
   "l1": {
-    "smpl_lower_joints": [0, 1, 3, 4, 6, 7],
-    "smpl_upper_joints": [12, 13, 15, 16, 17, 18, 19, 20],
-    "vr_left_wrist_columns": [0, 3],
+    "smpl_lower_joints": [
+      0,
+      1,
+      3,
+      4,
+      6,
+      7
+    ],
+    "smpl_upper_joints": [
+      12,
+      13,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "vr_left_wrist_columns": [
+      0,
+      3
+    ],
     "label": "L1 operator behaviour (not robot-side)"
+  },
+  "unjudgeable_window": {
+    "primary": "actual_start",
+    "sensitivity": "nominal_start",
+    "rationale": "Criterion B's 0.3 s unjudgeable window starts at the first actually evaluated frame (primary). The v4 calibration and confirmation code measured it from the nominal start (-1.0 s); in all 72 reference and 9 confirm episodes the actual start equalled the nominal start (no window was clipped by the pick phase), so both bases agree on the normal data. Failure attempts can start late, so the nominal basis is reported as a sensitivity. v4-frozen c values are unchanged."
   }
 }
