@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Failure mode review sheet row (one judged attempt)",
+  "description": "Category codes are checked against the taxonomy file by the review validator; this schema fixes types and formats.",
+  "type": "object",
+  "required": [
+    "clip_id",
+    "attempt",
+    "clip_frame_first",
+    "clip_frame_last",
+    "stage",
+    "manner",
+    "bag_position",
+    "hand_state",
+    "posture",
+    "recovery",
+    "unresolved_codes",
+    "evidence",
+    "confidence",
+    "rater",
+    "occlusion",
+    "reviewed_at",
+    "taxonomy_sha256"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "clip_id": {"type": "string", "pattern": "^R-[0-9a-f]{6}$"},
+    "attempt": {"type": "integer", "minimum": 1},
+    "clip_frame_first": {"type": "integer", "minimum": 0},
+    "clip_frame_last": {"type": "integer", "minimum": 0},
+    "stage": {"type": "string", "pattern": "^[A-Z][A-Z_]*$"},
+    "manner": {"type": "string", "pattern": "^[A-Z][A-Z_]*$"},
+    "bag_position": {"type": "string", "pattern": "^[A-Z][A-Z_]*$"},
+    "hand_state": {"type": "string", "pattern": "^[A-Z][A-Z_]*$"},
+    "posture": {"type": "string", "pattern": "^[A-Z][A-Z_]*$"},
+    "recovery": {"type": "string", "pattern": "^[A-Z][A-Z_]*$"},
+    "unresolved_codes": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[A-Z][A-Z_]*$"},
+      "uniqueItems": true
+    },
+    "evidence": {"type": "string", "minLength": 1},
+    "confidence": {"enum": ["H", "M", "L"]},
+    "rater": {"type": "string", "minLength": 1},
+    "occlusion": {"enum": ["Y", "N"]},
+    "reviewed_at": {"type": "string", "format": "date"},
+    "taxonomy_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  }
+}

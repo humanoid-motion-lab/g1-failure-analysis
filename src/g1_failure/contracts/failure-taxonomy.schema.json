@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Failure mode taxonomy",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "taxonomy_id",
+    "version",
+    "scope",
+    "terminology",
+    "primary_evidence",
+    "axes",
+    "unresolved_codes",
+    "attempt_rule",
+    "analysis_rules",
+    "signals",
+    "time_axis",
+    "merge_order",
+    "sample_rules",
+    "review_operations",
+    "blinding",
+    "rerating"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z_]*$"
+    },
+    "category": {
+      "type": "object",
+      "required": [
+        "code",
+        "label_ko",
+        "video_criterion"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/code"
+        },
+        "label_ko": {
+          "type": "string",
+          "minLength": 1
+        },
+        "video_criterion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "auxiliary_event": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flags": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "INDUCED_SPECIFIC"
+            ]
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/category"
+      },
+      "minItems": 2
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "taxonomy_id": {
+      "const": "failure_mode"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^v[0-9]+$"
+    },
+    "scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "terminology": {
+      "type": "object"
+    },
+    "primary_evidence": {
+      "const": "video"
+    },
+    "axes": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label_ko",
+          "judged_from"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "stage",
+              "manner",
+              "failure_state",
+              "recovery"
+            ]
+          },
+          "label_ko": {
+            "type": "string",
+            "minLength": 1
+          },
+          "judged_from": {
+            "enum": [
+              "video",
+              "video_only"
+            ]
+          },
+          "observed_at": {
+            "type": "string"
+          },
+          "categories": {
+            "$ref": "#/$defs/categories"
+          },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "label_ko",
+                "categories"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "enum": [
+                    "bag_position",
+                    "hand_state",
+                    "posture"
+                  ]
+                },
+                "label_ko": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "categories": {
+                  "$ref": "#/$defs/categories"
+                }
+              }
+            }
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "categories"
+            ]
+          },
+          {
+            "required": [
+              "fields"
+            ]
+          }
+        ]
+      }
+    },
+    "unresolved_codes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "label_ko"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/$defs/code"
+          },
+          "label_ko": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "attempt_rule": {
+      "type": "object",
+      "required": [
+        "judging_unit",
+        "statistical_unit",
+        "episode_representative"
+      ],
+      "properties": {
+        "judging_unit": {
+          "const": "attempt"
+        },
+        "statistical_unit": {
+          "const": "episode"
+        },
+        "episode_representative": {
+          "const": "first_failed_attempt"
+        }
+      }
+    },
+    "analysis_rules": {
+      "type": "object",
+      "required": [
+        "failure_mode_comparison_excludes",
+        "recovery_comparison_grouping"
+      ]
+    },
+    "signals": {
+      "type": "object",
+      "required": [
+        "judging_only",
+        "comparison_excluded",
+        "saturation_tracking_excluded_joints"
+      ]
+    },
+    "time_axis": {
+      "type": "object",
+      "required": [
+        "primary",
+        "sensitivity"
+      ]
+    },
+    "merge_order": {
+      "type": "array",
+      "minItems": 1
+    },
+    "sample_rules": {
+      "type": "object",
+      "required": [
+        "min_n_for_inference"
+      ],
+      "properties": {
+        "min_n_for_inference": {
+          "type": "integer",
+          "minimum": 2
+        }
+      }
+    },
+    "blinding": {
+      "type": "object",
+      "required": [
+        "non_blind_episodes"
+      ],
+      "properties": {
+        "non_blind_episodes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "rerating": {
+      "type": "object",
+      "required": [
+        "min_episodes",
+        "metric"
+      ],
+      "properties": {
+        "min_episodes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "review_operations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    }
+  }
+}
