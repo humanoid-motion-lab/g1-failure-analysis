@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>판정 GUI</title>
+<style>
+  :root { --bg:#f6f6f4; --panel:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#d9d9de;
+          --accent:#2457c5; --ok:#1d7a3a; --warn:#b35c00; --err:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, "Malgun Gothic", "Noto Sans KR", sans-serif;
+         background:var(--bg); color:var(--ink); }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:8px 14px;
+           background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  header .title { font-weight:600; }
+  select, input, textarea, button { font:inherit; }
+  button { padding:4px 10px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .progress { color:var(--muted); }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:12px; padding:12px 14px; }
+  main.trial { grid-template-columns:minmax(0,1fr); }
+  .videos { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .vbox { background:#111; border-radius:8px; padding:6px; color:#eee; }
+  .vbox .label { font-size:13px; margin-bottom:4px; }
+  .vbox .label.primary { color:#9fd29f; font-weight:600; }
+  .vbox .label.aux { color:#f2c46d; }
+  video { width:100%; max-height:58vh; object-fit:contain; display:block; background:#000; }
+  .noreplay { display:flex; align-items:center; justify-content:center; height:240px; color:#aaa; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+  .frame { font:600 16px ui-monospace, monospace; min-width:150px; }
+  .attempt { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px; margin:10px 0; }
+  .attempt.active { border-color:var(--accent); box-shadow:0 0 0 2px #2457c533; }
+  .attempt h3 { margin:0 0 6px; font-size:15px; display:flex; gap:8px; align-items:center; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:6px 0; }
+  .axis { border-top:1px solid var(--line); padding:8px 0; }
+  .axis .head { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .axis .name { font-weight:600; min-width:90px; }
+  .axis .q { color:var(--muted); }
+  .badge { font-size:12px; padding:1px 7px; border-radius:10px; border:1px solid; }
+  .badge.video_only { color:#7a2e00; border-color:#d9a27a; background:#fff3e8; }
+  .badge.video_and_replay { color:#1f4f9e; border-color:#9bb6e6; background:#eef3fd; }
+  details { margin-top:4px; }
+  details li.sel { font-weight:600; }
+  .err { color:var(--err); font-size:12px; }
+  .bad { outline:2px solid var(--err); }
+  aside { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px;
+          align-self:start; position:sticky; top:60px; max-height:calc(100vh - 80px); overflow:auto; }
+  aside h2 { font-size:14px; margin:0 0 6px; }
+  aside li { margin-bottom:6px; }
+  .status-pending { color:var(--muted); } .status-draft { color:var(--warn); } .status-done { color:var(--ok); }
+  .msg { padding:6px 10px; border-radius:6px; margin:6px 0; display:none; }
+  .msg.show { display:block; } .msg.ok { background:#e8f5ec; } .msg.bad { background:#fdecea; outline:none; }
+  .warnbar { background:#fdecea; color:var(--err); padding:6px 10px; border-radius:6px; display:none; }
+  textarea { width:100%; min-height:44px; }
+  .codes label { margin-right:10px; white-space:nowrap; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="title" id="title">판정 GUI</span>
+  <span id="judgeHeader" hidden>
+    클립 <select id="clipSelect"></select>
+    <span class="progress" id="progress"></span>
+    판정자 <input id="rater" size="10" placeholder="이름">
+  </span>
+  <span class="warnbar" id="nrWarn"></span>
+</header>
+<main id="main">
+  <section>
+    <div class="videos">
+      <div class="vbox"><div class="label primary" id="videoLabel"></div><video id="v" preload="auto" muted playsinline></video></div>
+      <div class="vbox"><div class="label aux" id="replayLabel"></div><video id="r" preload="auto" muted playsinline></video>
+        <div class="noreplay" id="noReplay" hidden></div></div>
+    </div>
+    <div class="controls">
+      <button id="play">재생 ▶</button>
+      <button id="back10">−10</button><button id="back1">−1</button>
+      <button id="fwd1">+1</button><button id="fwd10">+10</button>
+      속도 <select id="speed"></select>
+      <span class="frame" id="frame">프레임 –</span>
+      <span class="progress"><kbd>Space</kbd> 재생/정지 · <kbd>←</kbd><kbd>→</kbd> 1프레임 · <kbd>Shift</kbd>+화살표 10프레임 · <kbd>[</kbd><kbd>]</kbd> 시작/끝 기록</span>
+    </div>
+    <div id="judgeArea" hidden>
+      <div class="row">
+        <button id="addAttempt">시도 추가</button>
+        <button id="save">저장</button>
+        <button class="primary" id="done">완료 표시</button>
+        <span id="clipStatus"></span>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div id="attempts"></div>
+    </div>
+  </section>
+  <aside id="rulesPanel" hidden>
+    <h2>운영 규칙 (README_JUDGE.md)</h2><ul id="rules"></ul>
+    <h2>판정 보조 규칙</h2><ul id="extraRules"></ul>
+    <h2>근거 규칙</h2><ul id="evidenceRules"></ul>
+  </aside>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const node = document.createElement(tag);
+  for (const [k, val] of Object.entries(props)) {
+    if (k === "class") node.className = val;
+    else if (k === "text") node.textContent = val;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), val);
+    else node.setAttribute(k, val);
+  }
+  for (const kid of kids) if (kid != null) node.append(kid);
+  return node;
+};
+const STATUS = { pending: "미판정", draft: "작성 중", done: "완료" };
+let S = null, clip = null, attempts = [], active = 0, dirty = false, errors = [];
+const v = $("v"), r = $("r");
+
+function fps() { return S.fps; }
+function frameOf(t) { return Math.floor(t * fps() + 1e-6); }
+function current() { return Math.min(frameOf(v.currentTime), (clip?.frames || 1) - 1); }
+function seekFrame(n) {
+  n = Math.max(0, Math.min((clip?.frames || 1) - 1, n));
+  const t = (n + 0.5) / fps();
+  v.currentTime = t;
+  if (clip?.replay) r.currentTime = t;
+  showFrame(n);
+}
+function showFrame(n) { $("frame").textContent = `프레임 ${n} / ${clip ? clip.frames - 1 : "–"}`; }
+function togglePlay() {
+  if (v.paused) { v.play(); if (clip?.replay) r.play(); $("play").textContent = "정지 ❚❚"; }
+  else { v.pause(); r.pause(); seekFrame(current()); $("play").textContent = "재생 ▶"; }
+}
+function tick() {
+  if (clip) {
+    showFrame(current());
+    if (clip.replay && !v.paused && Math.abs(r.currentTime - v.currentTime) > 1.5 / fps()) {
+      r.currentTime = v.currentTime;
+    }
+  }
+  requestAnimationFrame(tick);
+}
+v.addEventListener("ended", () => { r.pause(); $("play").textContent = "재생 ▶"; });
+
+function loadVideos(c) {
+  clip = c;
+  v.pause(); r.pause(); $("play").textContent = "재생 ▶";
+  v.src = "/media/" + encodeURI(c.video);
+  if (c.replay) {
+    r.hidden = false; $("noReplay").hidden = true; r.src = "/media/" + encodeURI(c.replay);
+  } else {
+    r.removeAttribute("src"); r.load(); r.hidden = true;
+    $("noReplay").hidden = false; $("noReplay").textContent = S.labels.no_replay;
+  }
+  const rate = Number($("speed").value);
+  v.playbackRate = rate; r.playbackRate = rate;
+  const start = Number(new URLSearchParams(location.search).get("frame")) || 0;
+  const ready = [v, ...(c.replay ? [r] : [])].map((x) => new Promise((ok) => {
+    if (x.readyState >= 2) ok(); else x.addEventListener("loadeddata", ok, { once: true });
+  }));
+  Promise.all(ready).then(() => seekFrame(start));
+}
+
+function setupControls() {
+  for (const s of S.speeds) $("speed").append(el("option", { value: s, text: `${s}배` }));
+  $("speed").value = String(S.speeds[S.speeds.length - 1]);
+  $("speed").onchange = () => { v.playbackRate = r.playbackRate = Number($("speed").value); };
+  $("play").onclick = togglePlay;
+  $("back1").onclick = () => seekFrame(current() - 1);
+  $("fwd1").onclick = () => seekFrame(current() + 1);
+  $("back10").onclick = () => seekFrame(current() - 10);
+  $("fwd10").onclick = () => seekFrame(current() + 10);
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target.tagName || "").toLowerCase();
+    if (["input", "textarea", "select"].includes(tag)) return;
+    const step = e.shiftKey ? 10 : 1;
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); if (!v.paused) togglePlay(); seekFrame(current() - step); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); if (!v.paused) togglePlay(); seekFrame(current() + step); }
+    else if (S.mode === "judge" && e.key === "[") recordFrame("clip_frame_first");
+    else if (S.mode === "judge" && e.key === "]") recordFrame("clip_frame_last");
+  });
+  requestAnimationFrame(tick);
+}
+
+// ---- judging -------------------------------------------------------------------------
+function blankAttempt(n) {
+  const a = { attempt: n, clip_frame_first: null, clip_frame_last: null, unresolved_codes: [],
+              confidence: "", occlusion: "", evidence: "", replay_used: false, nr_memo: "", reviewed_at: "" };
+  for (const ax of S.taxonomy.axes) a[ax.id] = "";
+  return a;
+}
+function recordFrame(key) {
+  if (!attempts.length) { attempts.push(blankAttempt(1)); active = 0; }
+  attempts[active][key] = current();
+  dirty = true; renderAttempts();
+}
+function setMsg(text, ok) {
+  const m = $("msg"); m.textContent = text; m.className = "msg show " + (ok ? "ok" : "bad");
+}
+function fieldErr(i, key) {
+  const msg = errors[i] && errors[i][key];
+  return msg ? el("div", { class: "err", text: msg }) : null;
+}
+function mark(node, i, key) { if (errors[i] && errors[i][key]) node.classList.add("bad"); return node; }
+
+function axisBlock(a, i, ax) {
+  const sel = mark(el("select", { onchange: (e) => { a[ax.id] = e.target.value; dirty = true; renderAttempts(); } }), i, ax.id);
+  sel.append(el("option", { value: "", text: "— 선택 —" }));
+  for (const c of ax.categories) sel.append(el("option", { value: c.code, text: `${c.code} · ${c.label_ko}` }));
+  sel.value = a[ax.id] || "";
+  const list = el("ul");
+  for (const c of ax.categories) {
+    list.append(el("li", { class: a[ax.id] === c.code ? "sel" : "", text: `${c.code} ${c.label_ko}: ${c.video_criterion}` }));
+  }
+  const name = ax.group_ko ? `${ax.group_ko} · ${ax.label_ko}` : ax.label_ko;
+  return el("div", { class: "axis" },
+    el("div", { class: "head" },
+      el("span", { class: "name", text: name }),
+      el("span", { class: `badge ${ax.evidence_kind}`, text: ax.evidence }),
+      sel),
+    el("div", { class: "q", text: "질문: " + ax.question + (ax.observed_at ? ` (관찰 시점: ${ax.observed_at})` : "") }),
+    fieldErr(i, ax.id),
+    el("details", {}, el("summary", { text: "범주별 판정 기준" }), list));
+}
+
+function choice(a, i, key, options, label) {
+  const box = mark(el("span", {}), i, key);
+  box.append(label + " ");
+  for (const o of options) {
+    const input = el("input", { type: "radio", name: `${key}-${i}`, value: o,
+      onchange: () => { a[key] = o; dirty = true; } });
+    input.checked = a[key] === o;
+    box.append(el("label", {}, input, " " + o + " "));
+  }
+  return el("span", {}, box, fieldErr(i, key));
+}
+
+function attemptCard(a, i) {
+  const undetermined = S.taxonomy.axes.filter((ax) => a[ax.id] === "UNDETERMINED").map((ax) => ax.label_ko);
+  const codes = el("div", { class: "codes" });
+  for (const c of S.taxonomy.unresolved_codes) {
+    const input = el("input", { type: "checkbox", onchange: (e) => {
+      const set = new Set(a.unresolved_codes);
+      e.target.checked ? set.add(c.code) : set.delete(c.code);
+      a.unresolved_codes = S.taxonomy.unresolved_codes.map((x) => x.code).filter((x) => set.has(x));
+      dirty = true; renderAttempts();
+    } });
+    input.checked = a.unresolved_codes.includes(c.code);
+    codes.append(el("label", { title: c.label_ko }, input, " " + c.code));
+  }
+  const nr = a.unresolved_codes.includes("NOT_REPRESENTABLE");
+  const frameBtn = (key, text) => el("span", {},
+    mark(el("button", { onclick: () => { active = i; recordFrame(key); }, text: `${text}: ${a[key] ?? "–"}` }), i, key),
+    el("button", { title: "이 프레임으로 이동", text: "↦", onclick: () => a[key] != null && seekFrame(a[key]) }),
+    fieldErr(i, key));
+  const replayBox = el("input", { type: "checkbox", onchange: (e) => { a.replay_used = e.target.checked; dirty = true; } });
+  replayBox.checked = !!a.replay_used;
+  const evidence = mark(el("textarea", { placeholder: "근거 메모", oninput: (e) => { a.evidence = e.target.value; dirty = true; } }), i, "evidence");
+  evidence.value = a.evidence || "";
+  const card = el("div", { class: "attempt" + (i === active ? " active" : ""), onclick: () => {
+    if (active !== i) { active = i; renderAttempts(); } } },
+    el("h3", {}, `시도 ${a.attempt}`,
+      el("button", { text: "삭제", onclick: (e) => { e.stopPropagation(); attempts.splice(i, 1);
+        attempts.forEach((x, k) => (x.attempt = k + 1)); active = 0; dirty = true; renderAttempts(); } })),
+    fieldErr(i, "attempt"),
+    el("div", { class: "row" }, frameBtn("clip_frame_first", "시작 프레임 기록 [ "), frameBtn("clip_frame_last", "끝 프레임 기록 ] ")),
+    ...S.taxonomy.axes.map((ax) => axisBlock(a, i, ax)),
+    el("div", { class: "axis" },
+      el("div", { class: "head" }, el("span", { class: "name", text: "판정 불가 사유" }),
+        el("span", { class: "q", text: undetermined.length ? `필수: ${undetermined.join(", ")} 축이 UNDETERMINED` : "UNDETERMINED 축이 있을 때만" })),
+      mark(codes, i, "unresolved_codes"), fieldErr(i, "unresolved_codes"),
+      nr ? el("div", {}, el("div", { class: "q", text: "NOT_REPRESENTABLE 메모(필수)" }),
+        (() => { const t = mark(el("textarea", { oninput: (e) => { a.nr_memo = e.target.value; dirty = true; } }), i, "nr_memo");
+                 t.value = a.nr_memo || ""; return t; })(), fieldErr(i, "nr_memo")) : null),
+    el("div", { class: "row" }, choice(a, i, "confidence", ["H", "M", "L"], "확신도"),
+      choice(a, i, "occlusion", ["Y", "N"], "가림")),
+    el("label", {}, replayBox, " 재생 참고함 (evidence 앞에 replay 표기)"),
+    evidence, fieldErr(i, "evidence"));
+  return card;
+}
+
+function renderAttempts() {
+  const box = $("attempts"); box.replaceChildren();
+  attempts.forEach((a, i) => box.append(attemptCard(a, i)));
+  if (!attempts.length) box.append(el("div", { class: "q", text: "시도를 추가하거나 [ ] 키로 프레임을 기록하면 시도 1이 생깁니다." }));
+  const status = S.clips.find((c) => c.clip_id === clip.clip_id).status;
+  $("clipStatus").textContent = `상태: ${STATUS[status]}` + (dirty ? " (저장 안 됨)" : "");
+  $("clipStatus").className = "status-" + status;
+}
+
+function renderHeader() {
+  const select = $("clipSelect"); const keep = select.value; select.replaceChildren();
+  S.clips.forEach((c, k) => select.append(el("option", { value: c.clip_id, text: `${k + 1}. ${c.clip_id} — ${STATUS[c.status]}` })));
+  select.value = keep || (clip && clip.clip_id) || S.clips[0].clip_id;
+  const done = S.clips.filter((c) => c.status === "done").length;
+  $("progress").textContent = `완료 ${done} / ${S.clips.length}`;
+  const nr = S.not_representable;
+  $("nrWarn").style.display = nr >= 3 ? "block" : "none";
+  $("nrWarn").textContent = `NOT_REPRESENTABLE ${nr}건: 판정을 멈추고 taxonomy v2를 검토하세요`;
+}
+
+async function save(markDone) {
+  const res = await fetch("/api/save", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ clip_id: clip.clip_id, attempts, rater: $("rater").value, mark_done: markDone }) });
+  const out = await res.json();
+  if (!res.ok) { setMsg("저장 실패: " + out.error, false); return false; }
+  errors = out.errors; dirty = false;
+  S.drafts[clip.clip_id] = { status: out.status, attempts: JSON.parse(JSON.stringify(attempts)) };
+  for (const c of out.clips) S.clips.find((x) => x.clip_id === c.clip_id).status = c.status;
+  S.not_representable = out.not_representable;
+  const raterErr = errors.some((e) => e.rater);
+  if (out.mark_done_refused) setMsg("완료 표시 불가: 빨간 칸을 고치세요." + (raterErr ? " (판정자 이름 필요)" : ""), false);
+  else if (errors.some((e) => Object.keys(e).length)) setMsg("저장됨(작성 중). 빨간 칸은 완료 전에 고쳐야 합니다." + (raterErr ? " 판정자 이름 필요." : ""), false);
+  else setMsg(out.status === "done" ? "저장됨 · 완료" : "저장됨 · 모든 칸 유효(완료 표시 가능)", true);
+  renderHeader(); renderAttempts();
+  return true;
+}
+
+async function openClip(id) {
+  if (clip && dirty) await save(false);
+  const c = S.clips.find((x) => x.clip_id === id);
+  attempts = JSON.parse(JSON.stringify((S.drafts[id] || {}).attempts || []));
+  active = 0; errors = []; dirty = false; $("msg").className = "msg";
+  loadVideos(c); renderHeader(); renderAttempts();
+}
+
+function setupJudge() {
+  $("judgeHeader").hidden = false; $("judgeArea").hidden = false; $("rulesPanel").hidden = false;
+  $("title").textContent = `판정 GUI · taxonomy ${S.taxonomy.version}`;
+  $("rater").value = S.rater || "";
+  $("rater").oninput = () => { dirty = true; };
+  for (const rule of S.rules) $("rules").append(el("li", { text: rule }));
+  for (const rule of S.extra_rules) $("extraRules").append(el("li", { text: rule }));
+  for (const ax of S.taxonomy.axes) $("evidenceRules").append(el("li", {}, `${ax.label_ko}: `, el("span", { class: `badge ${ax.evidence_kind}`, text: ax.evidence })));
+  $("clipSelect").onchange = (e) => openClip(e.target.value);
+  $("addAttempt").onclick = () => { attempts.push(blankAttempt(attempts.length + 1)); active = attempts.length - 1; dirty = true; renderAttempts(); };
+  $("save").onclick = () => save(false);
+  $("done").onclick = () => save(true);
+  window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+  openClip(S.clips[0].clip_id);
+}
+
+function setupTrial() {
+  $("main").classList.add("trial");
+  const c = S.clips[0];
+  $("title").textContent = `시험 재생 비교 · ${S.folder} · 영상 ${c.frames}프레임 / 재생 ${c.replay_frames}프레임`;
+  loadVideos(c);
+}
+
+(async () => {
+  S = await (await fetch("/api/session")).json();
+  $("videoLabel").textContent = "실제 영상 — " + S.labels.video;
+  $("replayLabel").textContent = "MuJoCo 재생 — " + S.labels.replay;
+  setupControls();
+  if (S.mode === "judge") setupJudge(); else setupTrial();
+})();
+</script>
+</body>
+</html>

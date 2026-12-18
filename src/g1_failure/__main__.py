@@ -245,7 +245,20 @@ def main(argv=None):
     replayer.add_argument("--mode", choices=("trial",), default="trial")
     replayer.add_argument("--output-root", type=Path, default=Path("outputs"))
     replayer.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    gui_parser = commands.add_parser(
+        "review-gui", help="Local judging GUI on 127.0.0.1 (judge folder or replay-trial folder)"
+    )
+    gui_parser.add_argument("folder", type=Path)
+    gui_parser.add_argument("--port", type=int, default=8765)
+    gui_parser.add_argument(
+        "--gui-config", type=Path, default=Path("configs/taxonomy/review_gui.json")
+    )
     args = parser.parse_args(command)
+    if args.operation == "review-gui":
+        from g1_failure.taxonomy import gui
+
+        gui.serve(args.folder, args.port, args.gui_config)
+        return
     if args.operation == "review-replay":
         from g1_failure.replay import run as replay_run
 

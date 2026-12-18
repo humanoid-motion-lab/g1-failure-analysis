@@ -32,6 +32,7 @@ EXPECTED = sorted(
         "failure-apply",
         "l1-reference",
         "review-replay",
+        "review-gui",
     ]
 )
 
