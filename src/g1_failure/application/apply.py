@@ -10,6 +10,10 @@
   ("조작자 행동 차이") against the frozen L1 normal reference; descriptive only.
 - Holm correction: one family per table (criterion x merge level x primary/sensitivity);
   the number of tests in the family is written on every row.
+- Sessions: normal 0-80 and the failure episodes come from different source datasets
+  (info.json merged_from). Primary results compare within the failure sessions (type vs type,
+  first attempt vs regrasp in the same episode); type-vs-normal tables are secondary and every
+  row carries "세션 차이 혼재 가능". Every output row carries source_dataset.
 """
 
 import json
@@ -33,6 +37,7 @@ from g1_failure.phase import departure as dp
 from g1_failure.phase import envelope as ev
 from g1_failure.reference import calibrate as v1
 from g1_failure.reference import calibrate_v2 as v2
+from g1_failure.reference import channel_audit as ca
 from g1_failure.reference import confirm as cf
 from g1_failure.reference import data
 from g1_failure.reference import split as sp
@@ -189,6 +194,23 @@ def transition_row(episode, transition, layout, config, fps):
     return row
 
 
+def source_datasets(config, episodes_jsonl, episodes):
+    """{episode: source dataset} from the config, checked against info.json merged_from."""
+    ranges = config["source_datasets"]["ranges"]
+    info = ca.raw_root_for(episodes_jsonl) / "meta" / "info.json"
+    merged = json.loads(info.read_text(encoding="utf-8")).get("merged_from")
+    expected = [{"dataset": r["dataset"], "new_range": [r["first"], r["last"]]} for r in ranges]
+    if [{"dataset": m["dataset"], "new_range": m["new_range"]} for m in merged] != expected:
+        raise ValueError("source_datasets differ from info.json merged_from")
+    out = {}
+    for e in episodes:
+        names = [r["dataset"] for r in ranges if r["first"] <= e <= r["last"]]
+        if len(names) != 1:
+            raise ValueError(f"episode {e}: no unique source dataset")
+        out[e] = names[0]
+    return out
+
+
 def run(config_path, output_root, command, lockfile):
     config = json.loads(Path(config_path).read_text(encoding="utf-8"))
     validate("failure-application-config", config)
@@ -200,6 +222,8 @@ def run(config_path, output_root, command, lockfile):
     if "l1_normal_reference" not in config:
         raise ValueError("failure application requires the frozen L1 normal reference")
     l1_frozen = lr.load_frozen(config["l1_normal_reference"], config["l1"])
+    lr.check_exclusions(l1_frozen, config["channel_exclusions"])
+    hand_elements = config["channel_exclusions"]["hand_command_elements"]
     rows, failure_eps, taxonomy = gate.load_judgements(
         config["judgements"]["path"],
         config["taxonomy"]["path"],
@@ -221,6 +245,7 @@ def run(config_path, output_root, command, lockfile):
         frozen["joints"],
         fps,
         L1_CHANNELS,
+        hand_elements,
     )
     failures = data.load_episodes(
         paths["a02_parquet"],
@@ -230,7 +255,9 @@ def run(config_path, output_root, command, lockfile):
         frozen["joints"],
         fps,
         L1_CHANNELS,
+        hand_elements,
     )
+    source_by_episode = source_datasets(config, paths["episodes_jsonl"], failure_eps)
     spec_a = frozen["criteria"][config["roles"]["first_attempt"]]
     spec_b = frozen["criteria"][config["roles"]["closure"]]
     models = {
@@ -269,6 +296,7 @@ def run(config_path, output_root, command, lockfile):
                 segment_rows.append(
                     {
                         "episode": e,
+                        "source_dataset": source_by_episode[e],
                         "segment": seg.segment_id,
                         "kind": seg.kind,
                         "attempt": seg.attempt,
@@ -286,10 +314,17 @@ def run(config_path, output_root, command, lockfile):
                     rep_b[e] = result
                 if seg.kind == "regrasp" and seg.segment_id == "regrasp1":
                     regrasp_b[e] = result
-        transition_rows += [transition_row(episode, t, layout, config, fps) for t in transitions]
+        transition_rows += [
+            {
+                "source_dataset": source_by_episode[e],
+                **transition_row(episode, t, layout, config, fps),
+            }
+            for t in transitions
+        ]
         episode_rows.append(
             {
                 "episode": e,
+                "source_dataset": source_by_episode[e],
                 **first.codes,
                 "attempts": sum(s.kind == "failure_attempt" for s in segs),
                 "regrasps": sum(s.kind == "regrasp" for s in segs),
@@ -309,12 +344,58 @@ def run(config_path, output_root, command, lockfile):
         ("primary", window["primary"], ""),
         ("sensitivity", window["sensitivity"], f"_{window['sensitivity']}"),
     )
-    labels = config["holm"]["table_labels"]
-    tables, recovery = {}, {}
+    design = config["analysis_design"]
+    suffix_label = design["sensitivity_suffix"]
+    primary_tier, secondary_tier = design["primary"]["label"], design["secondary"]["label"]
+    session_note = design["secondary"]["session_note"]
+    confound_label = design["session_confound"]["label"]
+    groupings = {**st.LEVELS, "failure_state": st.failure_state_key}
+    crosstab = []
+    for level, fn in groupings.items():
+        by = state_by_episode if level == "failure_state" else codes_by_episode
+        for r in st.session_crosstab(
+            failure_eps,
+            by,
+            fn,
+            source_by_episode,
+            design["session_confound"],
+        ):
+            crosstab.append(
+                {
+                    "level": level,
+                    **r,
+                    "label": confound_label if r["session_indistinguishable"] else "",
+                }
+            )
+    indistinguishable = {
+        level: {r["group"]: r["session_indistinguishable"] for r in crosstab if r["level"] == level}
+        for level in groupings
+    }
+
+    def secondary(rows, role, family, level):
+        flags = indistinguishable[level]
+        return [
+            {
+                "tier": secondary_tier,
+                "table": secondary_tier + (suffix_label if role == "sensitivity" else ""),
+                "session_note": session_note,
+                "holm_family": family,
+                "session_indistinguishable": flags.get(r["group"], False),
+                "session_label": confound_label if flags.get(r["group"]) else "",
+                "source_dataset": st.composition(
+                    [int(e) for e in r["episodes"].split(",") if e], source_by_episode
+                ),
+                **r,
+            }
+            for r in rows
+        ]
+
+    tables, recovery, comparisons, paired = {}, {}, {}, {}
     loo_b = spec_b.get("loo_reference", {}).get("part_false_alarm", {})
+    tc, fr = config["type_comparison"], config["first_vs_regrasp"]
     for role, basis, suffix in bases:
         rng = np.random.default_rng(boot["seed"])
-        rows_out = []
+        rows_out, compare_out = [], []
         for criterion, reps in (("A", rep_a), ("B", rep_b)):
             role_key = "first_attempt" if criterion == "A" else "closure"
             loo = frozen["criteria"][config["roles"][role_key]]
@@ -324,7 +405,7 @@ def run(config_path, output_root, command, lockfile):
             ]
             flags = {e: {p: reps[e][f"{p}_departed{suffix}"] for p in parts} for e in eligible}
             for level, fn in st.LEVELS.items():
-                for r in st.group_rates(
+                rates = st.group_rates(
                     eligible,
                     flags,
                     codes_by_episode,
@@ -335,28 +416,70 @@ def run(config_path, output_root, command, lockfile):
                     rng,
                     boot["resamples"],
                     boot["level"],
-                ):
-                    rows_out.append(
+                )
+                rows_out += [
+                    {
+                        "unjudgeable_basis": basis,
+                        "role": role,
+                        "criterion": criterion,
+                        "level": level,
+                        "layer": "robot_side",
+                        **r,
+                    }
+                    for r in secondary(rates, role, f"{role}|{criterion}|{level}|vs_normal", level)
+                ]
+                for stratified in (False, True):
+                    scheme = "session_stratified" if stratified else "unstratified"
+                    sensitivity = role == "sensitivity" or stratified
+                    compare_out += [
                         {
-                            "table": labels[role],
-                            "holm_family": f"{role}|{criterion}|{level}",
+                            "tier": primary_tier,
+                            "table": primary_tier + (suffix_label if sensitivity else ""),
+                            "holm_family": f"{role}|{criterion}|{level}|type_vs_type|{scheme}",
                             "unjudgeable_basis": basis,
                             "role": role,
                             "criterion": criterion,
                             "level": level,
                             "layer": "robot_side",
+                            "session_label": confound_label
+                            if r["session_indistinguishable_groups"]
+                            else "",
                             **r,
                         }
-                    )
-        tables[role] = rows_out
+                        for r in st.type_comparison(
+                            eligible,
+                            flags,
+                            codes_by_episode,
+                            parts,
+                            fn,
+                            min_n,
+                            source_by_episode,
+                            indistinguishable[level],
+                            np.random.default_rng(tc["seed"]),
+                            tc["resamples"],
+                            stratified,
+                            tc["min_groups"],
+                        )
+                    ]
+        tables[role], comparisons[role] = rows_out, compare_out
         eligible = [
             e for e in failure_eps if e in regrasp_b and regrasp_b[e].get("evaluated_frames", 0) > 0
         ]
         flags = {e: {p: regrasp_b[e][f"{p}_departed{suffix}"] for p in parts} for e in eligible}
+        rates = st.group_rates(
+            eligible,
+            flags,
+            state_by_episode,
+            parts,
+            loo_b,
+            st.failure_state_key,
+            min_n,
+            rng,
+            boot["resamples"],
+            boot["level"],
+        )
         recovery[role] = [
             {
-                "table": labels[role],
-                "holm_family": f"{role}|recovery|B|regrasp1",
                 "unjudgeable_basis": basis,
                 "role": role,
                 "criterion": "B",
@@ -364,17 +487,40 @@ def run(config_path, output_root, command, lockfile):
                 "grouping": "failure_state",
                 **r,
             }
-            for r in st.group_rates(
-                eligible,
-                flags,
-                state_by_episode,
+            for r in secondary(
+                rates,
+                role,
+                f"{role}|recovery|B|regrasp1|vs_normal",
+                "failure_state",
+            )
+        ]
+        pairs = {
+            e: (
+                {p: rep_b[e][f"{p}_departed{suffix}"] for p in parts},
+                {p: regrasp_b[e][f"{p}_departed{suffix}"] for p in parts},
+            )
+            for e in robot_eps
+            if rep_b.get(e, {}).get("evaluated_frames", 0) > 0
+            and regrasp_b.get(e, {}).get("evaluated_frames", 0) > 0
+        }
+        paired[role] = [
+            {
+                "tier": primary_tier,
+                "table": primary_tier + (suffix_label if role == "sensitivity" else ""),
+                "holm_family": f"{role}|B|first_vs_regrasp1",
+                "unjudgeable_basis": basis,
+                "role": role,
+                "criterion": fr["criterion"],
+                "layer": "robot_side",
+                **r,
+            }
+            for r in st.first_vs_regrasp(
+                pairs,
                 parts,
-                loo_b,
-                st.failure_state_key,
                 min_n,
-                rng,
-                boot["resamples"],
-                boot["level"],
+                source_by_episode,
+                np.random.default_rng(fr["seed"]),
+                fr["resamples"],
             )
         ]
     late_b = [r for r in segment_rows if r["criterion"] == "B" and r.get("late_eval_start")]
@@ -383,6 +529,8 @@ def run(config_path, output_root, command, lockfile):
     run_id = f"{executed_at:%Y%m%dT%H%M%SZ}-{config['run_label']}-{uuid4().hex[:8]}"
     out = Path(output_root) / config["analysis_id"] / run_id
     out.mkdir(parents=True)
+    # Reported first, right after the judgement merge: type x source_dataset.
+    pd.DataFrame(crosstab).to_csv(out / "type_by_source_dataset.csv", index=False)
     segments_frame = pd.DataFrame(segment_rows)
     segments_frame.to_csv(out / "segments.csv", index=False)
     pd.DataFrame(transition_rows).to_csv(out / "transitions.csv", index=False)
@@ -396,27 +544,33 @@ def run(config_path, output_root, command, lockfile):
     pd.DataFrame(recovery["sensitivity"]).to_csv(
         out / f"recovery_by_failure_state_{sens}.csv", index=False
     )
+    pd.DataFrame(comparisons["primary"]).to_csv(out / "type_comparison.csv", index=False)
+    pd.DataFrame(comparisons["sensitivity"]).to_csv(
+        out / f"type_comparison_{sens}.csv", index=False
+    )
+    pd.DataFrame(paired["primary"]).to_csv(out / "first_vs_regrasp.csv", index=False)
+    pd.DataFrame(paired["sensitivity"]).to_csv(out / f"first_vs_regrasp_{sens}.csv", index=False)
+    all_tables = {
+        "type_vs_normal": tables["primary"] + tables["sensitivity"],
+        "recovery_vs_normal": recovery["primary"] + recovery["sensitivity"],
+        "type_vs_type": comparisons["primary"] + comparisons["sensitivity"],
+        "first_vs_regrasp": paired["primary"] + paired["sensitivity"],
+    }
     summary = {
         "failure_episodes": len(failure_eps),
         "segment_evaluations": len(segment_rows),
         "unjudgeable_window": window,
         "holm": config["holm"],
+        "analysis_design": design,
+        "source_datasets": {
+            "episodes": {str(e): source_by_episode[e] for e in failure_eps},
+            "session_indistinguishable": sorted(
+                f"{r['level']}:{r['group']}" for r in crosstab if r["session_indistinguishable"]
+            ),
+        },
         "holm_families": {
-            name: {
-                "table": label,
-                "families": {
-                    f: n
-                    for f, n in sorted(
-                        {r["holm_family"]: r["holm_family_tests"] for r in rows}.items()
-                    )
-                },
-            }
-            for name, label, rows in (
-                ("type_table_primary", labels["primary"], tables["primary"]),
-                ("type_table_sensitivity", labels["sensitivity"], tables["sensitivity"]),
-                ("recovery_primary", labels["primary"], recovery["primary"]),
-                ("recovery_sensitivity", labels["sensitivity"], recovery["sensitivity"]),
-            )
+            name: {f"{r['holm_family']} [{r['table']}]": r["holm_family_tests"] for r in rows}
+            for name, rows in all_tables.items()
         },
         "l1_normal_reference": config["l1_normal_reference"],
         "late_eval_start_attempts_criterion_B": len(late_b),
@@ -436,6 +590,7 @@ def run(config_path, output_root, command, lockfile):
     )
     if len(l1):
         l1.insert(0, "layer", lr.LABEL)
+        l1.insert(1, "source_dataset", segments_frame["source_dataset"])
     l1.to_csv(out / "l1_operator_behaviour.csv", index=False)
     induced = [r for r in episode_rows if r["induced_release"]]
     pd.DataFrame(induced).to_csv(out / "induced_release_cases.csv", index=False)
@@ -494,6 +649,13 @@ def run(config_path, output_root, command, lockfile):
         "INDUCED_RELEASE is excluded from robot-side tables; recovery is grouped by failure state.",
         "L1 operator metrics are operator behaviour differences (descriptive, no threshold c,"
         " no inference) against the frozen L1 normal reference; not robot-side results.",
+        "Primary results compare within the failure sessions (type vs type, first attempt vs"
+        " regrasp); type-vs-normal and recovery-vs-normal tables are secondary and may mix"
+        " session differences (세션 차이 혼재 가능).",
+        "Types confined to or dominating one session are marked 세션과 구분 불가"
+        " (type_by_source_dataset.csv).",
+        "Channels without signal in the normal data (channel_exclusions) are not used:"
+        " no VR metric, hand-closed signal without teleop.left_hand_joints[0].",
         "Holm families are per table (criterion x merge level x primary/sensitivity);"
         " sensitivity tables are labelled and corrected separately.",
         f"Groups with fewer than {min_n} episodes are case descriptions only.",

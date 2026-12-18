@@ -16,7 +16,12 @@
     "bootstrap",
     "l1",
     "unjudgeable_window",
-    "holm"
+    "holm",
+    "channel_exclusions",
+    "source_datasets",
+    "analysis_design",
+    "type_comparison",
+    "first_vs_regrasp"
   ],
   "additionalProperties": false,
   "properties": {
@@ -150,7 +155,6 @@
       "required": [
         "smpl_lower_joints",
         "smpl_upper_joints",
-        "vr_left_wrist_columns",
         "label"
       ],
       "additionalProperties": false,
@@ -171,17 +175,28 @@
             "maximum": 20
           }
         },
-        "vr_left_wrist_columns": {
-          "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "minItems": 2,
-          "maxItems": 2
-        },
         "label": {
           "type": "string"
+        },
+        "excluded_metrics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "metric",
+              "reason"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "metric": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
         }
       }
     },
@@ -226,31 +241,12 @@
       "type": "object",
       "required": [
         "family",
-        "table_labels",
         "rationale"
       ],
       "additionalProperties": false,
       "properties": {
         "family": {
           "const": "one_table"
-        },
-        "table_labels": {
-          "type": "object",
-          "required": [
-            "primary",
-            "sensitivity"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "primary": {
-              "type": "string",
-              "minLength": 1
-            },
-            "sensitivity": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
         },
         "rationale": {
           "type": "string",
@@ -282,6 +278,293 @@
         "rule": {
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "channel_exclusions": {
+      "type": "object",
+      "required": [
+        "no_signal_in_normal",
+        "hand_command_elements",
+        "used_by_analysis",
+        "rationale"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "no_signal_in_normal": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "hand_command_elements": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "minItems": 1
+        },
+        "used_by_analysis": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "channel",
+              "elements",
+              "use",
+              "action"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "channel": {
+                "type": "string"
+              },
+              "elements": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "use": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "source_datasets": {
+      "type": "object",
+      "required": [
+        "source",
+        "ranges"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "ranges": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "dataset",
+              "first",
+              "last"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "dataset": {
+                "type": "string",
+                "minLength": 1
+              },
+              "first": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "last": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "analysis_design": {
+      "type": "object",
+      "required": [
+        "primary",
+        "secondary",
+        "sensitivity_suffix",
+        "session_confound"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "primary": {
+          "type": "object",
+          "required": [
+            "label",
+            "comparisons",
+            "description"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": {
+              "type": "string"
+            },
+            "session_note": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "secondary": {
+          "type": "object",
+          "required": [
+            "label",
+            "comparisons",
+            "description",
+            "session_note"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": {
+              "type": "string"
+            },
+            "session_note": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "sensitivity_suffix": {
+          "type": "string",
+          "minLength": 1
+        },
+        "session_confound": {
+          "type": "object",
+          "required": [
+            "label",
+            "single_session",
+            "type_share_of_session_min",
+            "session_share_of_type_min",
+            "rationale"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "single_session": {
+              "const": true
+            },
+            "type_share_of_session_min": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "session_share_of_type_min": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "rationale": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "type_comparison": {
+      "type": "object",
+      "required": [
+        "statistic",
+        "test",
+        "sensitivity",
+        "resamples",
+        "seed",
+        "min_groups",
+        "group_min_n"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "statistic": {
+          "const": "between_group_dispersion"
+        },
+        "test": {
+          "const": "episode_label_permutation"
+        },
+        "sensitivity": {
+          "const": "session_stratified_permutation"
+        },
+        "min_groups": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "group_min_n": {
+          "const": "taxonomy_min_n_for_inference"
+        },
+        "resamples": {
+          "type": "integer",
+          "minimum": 100
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rationale": {
+          "type": "string"
+        }
+      }
+    },
+    "first_vs_regrasp": {
+      "type": "object",
+      "required": [
+        "criterion",
+        "segment",
+        "test",
+        "resamples",
+        "seed"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "criterion": {
+          "const": "B"
+        },
+        "segment": {
+          "const": "regrasp1"
+        },
+        "test": {
+          "const": "paired_sign_flip_two_sided"
+        },
+        "resamples": {
+          "type": "integer",
+          "minimum": 100
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rationale": {
+          "type": "string"
         }
       }
     }

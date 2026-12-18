@@ -6,8 +6,13 @@ spec). For each operator metric the normal value is the reference median; the no
 the 95th percentile of the leave-one-out |log(value / median of the other reference episodes)|.
 No threshold (c) is calibrated: L1 is reported descriptively as "조작자 행동 차이"
 (operator behaviour difference), never as a robot-side result.
+
+The same run audits every teleop / observation / action channel over the normal episodes
+(channel_audit); elements without signal there are excluded from analysis metrics, and the
+config's channel_exclusions must list exactly those elements.
 """
 
+import hashlib
 import json
 import platform
 import shutil
@@ -22,21 +27,20 @@ import pandas as pd
 from g1_failure.application import gate
 from g1_failure.phase import align as al
 from g1_failure.reference import calibrate as v1
+from g1_failure.reference import channel_audit as ca
 from g1_failure.reference import data
 from g1_failure.reference import split as sp
 from g1_failure.validation import validate
 
-L1_CHANNELS = ("smpl_pose", "vr_3pt_position")
+L1_CHANNELS = ("smpl_pose",)
 ROLES = {"A": "first_attempt", "B": "closure"}
 LABEL = "조작자 행동 차이"
-DEFINITION_KEYS = ("smpl_lower_joints", "smpl_upper_joints", "vr_left_wrist_columns")
+DEFINITION_KEYS = ("smpl_lower_joints", "smpl_upper_joints")
 
 
 def l1_metrics(episode, mask, l1, fps):
     """Operator-input activity over the masked frames (per second)."""
     smpl = episode.extra["smpl_pose"]
-    vr = episode.extra["vr_3pt_position"]
-    lo, hi = l1["vr_left_wrist_columns"]
     pair = mask[1:] & mask[:-1] & (np.diff(episode.frame) == 1)
     seconds = mask.sum() / fps
     out = {}
@@ -47,8 +51,6 @@ def l1_metrics(episode, mask, l1, fps):
         cols = np.concatenate([np.arange(3 * j, 3 * j + 3) for j in joints])
         step = np.linalg.norm(np.diff(smpl[:, cols], axis=0), axis=1)
         out[f"l1_{name}_activity_per_s"] = float(step[pair].sum() / seconds) if seconds else None
-    path = np.linalg.norm(np.diff(vr[:, lo:hi], axis=0), axis=1)
-    out["l1_vr_left_wrist_path_per_s"] = float(path[pair].sum() / seconds) if seconds else None
     return out
 
 
@@ -125,9 +127,18 @@ def load_frozen(entry, l1):
     frozen = json.loads(path.read_text(encoding="utf-8"))
     if frozen["run_id"] != entry["run_id"]:
         raise ValueError("L1 normal reference run_id differs from the config")
-    if any(frozen["l1_definition"][k] != l1[k] for k in DEFINITION_KEYS):
+    if frozen["l1_definition"] != {k: l1[k] for k in DEFINITION_KEYS}:
         raise ValueError("L1 metric definition differs from the frozen L1 normal reference")
     return frozen
+
+
+def check_exclusions(frozen, exclusions):
+    """The config's channel exclusions must equal the frozen normal channel audit."""
+    if frozen["channel_audit"]["no_signal_in_normal"] != exclusions["no_signal_in_normal"]:
+        raise ValueError("channel_exclusions differ from the frozen normal channel audit")
+    hand = set(exclusions["hand_command_elements"])
+    if hand & set(exclusions["no_signal_in_normal"].get("teleop.left_hand_joints", [])):
+        raise ValueError("hand_command_elements include an element without normal signal")
 
 
 def run(config_path, output_root, command, lockfile, percentile=95):
@@ -152,7 +163,14 @@ def run(config_path, output_root, command, lockfile, percentile=95):
         frozen["joints"],
         fps,
         L1_CHANNELS,
+        config["channel_exclusions"]["hand_command_elements"],
     )
+    raw_root = ca.raw_root_for(paths["episodes_jsonl"])
+    audit_rows, audit_files = ca.audit_raw(raw_root, reference + confirm)
+    no_signal = ca.no_signal(audit_rows)
+    files_digest = hashlib.sha256(
+        "".join(f"{f['path']} {f['sha256']}\n" for f in audit_files).encode()
+    ).hexdigest()
     l1 = config["l1"]
     criteria, confirm_rows = {}, []
     for letter, role in ROLES.items():
@@ -193,11 +211,20 @@ def run(config_path, output_root, command, lockfile, percentile=95):
         "reference_episodes": reference,
         "confirm_episodes": confirm,
         "criteria": criteria,
+        "channel_audit": {
+            "episodes": sorted(f["episode"] for f in audit_files),
+            "raw_files_digest_sha256": files_digest,
+            "rule": "element constant (zero included) or missing in every frame of every audited"
+            " normal episode = no signal; excluded from analysis metrics",
+            "no_signal_in_normal": no_signal,
+        },
     }
     (out / "l1_normal_reference.json").write_text(
         json.dumps(reference_record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     pd.DataFrame(confirm_rows).to_csv(out / "confirm_l1.csv", index=False)
+    pd.DataFrame(audit_rows).to_csv(out / "normal_channel_audit.csv", index=False)
+    pd.DataFrame(audit_files).to_csv(out / "normal_channel_audit_inputs.csv", index=False)
     shutil.copyfile(config_path, out / "config.json")
     low, high = split["forbidden_range"]
     outside = [r for r in confirm_rows if r["outside_normal_range"]]
@@ -223,6 +250,16 @@ def run(config_path, output_root, command, lockfile, percentile=95):
             ),
             f"{sum(len(c['metrics']) for c in criteria.values())} metric x criterion entries;"
             f" undefined: {', '.join(undefined) or 'none'}",
+        ),
+        (
+            "channel-audit-normal-only",
+            sorted(f["episode"] for f in audit_files) == sorted(reference + confirm),
+            f"{len(audit_files)} raw normal episode files, digest {files_digest[:12]}",
+        ),
+        (
+            "channel-exclusions-match-audit",
+            config["channel_exclusions"]["no_signal_in_normal"] == no_signal,
+            "no signal: " + "; ".join(f"{c}{v}" for c, v in no_signal.items()),
         ),
     ]
     limitations = [
@@ -256,6 +293,13 @@ def run(config_path, output_root, command, lockfile, percentile=95):
                 "sha256": v1.sha256(paths[k]),
             }
             for k in ("a02_parquet", "frame_channels", "episodes_jsonl")
+        ]
+        + [
+            {
+                "source": "raw data/ (normal episodes, see normal_channel_audit_inputs.csv)",
+                "version": frozen["inputs"]["episodes_jsonl"]["version"],
+                "sha256": files_digest,
+            }
         ],
         "config": {"path": str(config_path), "sha256": v1.sha256(config_path)},
         "command": [sys.executable, "-m", "g1_failure", *command],
