@@ -17,6 +17,7 @@ import networkx as nx
 
 from g1_failure.graph.export import export_graph
 from g1_failure.preprocessing import t1_0
+from g1_failure.reference import calibrate, calibrate_v2
 from g1_failure.taxonomy import clips, review
 from g1_failure.validation import validate
 
@@ -139,6 +140,8 @@ def main(argv=None):
             "frame-channels-config",
             "failure-taxonomy",
             "review-clips-config",
+            "reference-split",
+            "envelope-config",
         ),
     )
     checker.add_argument("path", type=Path)
@@ -174,6 +177,19 @@ def main(argv=None):
     sheet.add_argument("--clip-map", type=Path, help="admin clip_map.csv for clip IDs and merge")
     sheet.add_argument("--merged-out", type=Path, help="write judged rows with episode/log frames")
     sheet.add_argument("--require-complete", action="store_true")
+    envelope = commands.add_parser(
+        "envelope-calibrate",
+        help="T1-1/T1-2 calibration on the normal reference split (no failure episodes)",
+    )
+    envelope.add_argument("--config", type=Path, default=Path("configs/t1_1_envelope.json"))
+    envelope.add_argument("--output-root", type=Path, default=Path("outputs"))
+    envelope.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    freeze = commands.add_parser(
+        "envelope-freeze", help="Fix calibrated c into a confirmation config"
+    )
+    freeze.add_argument("calibration_run", type=Path)
+    freeze.add_argument("--config", type=Path, default=Path("configs/t1_1_envelope_v3.json"))
+    freeze.add_argument("--out", type=Path, default=Path("configs/t1_1_envelope_v3_frozen.json"))
     args = parser.parse_args(command)
     if args.operation == "review-clips":
         data_root = os.environ.get("G1_DATA_ROOT")
@@ -215,6 +231,15 @@ def main(argv=None):
             merged = review.merge_with_clip_map(rows, clip_map)
             review.write_csv(args.merged_out, review.MERGED_COLUMNS, merged)
         print(f"PASS review sheet: {args.sheet}")
+        return
+    if args.operation == "envelope-freeze":
+        selected = calibrate_v2.freeze(args.calibration_run, args.config, args.out)
+        print(f"{args.out}: {selected}")
+        return
+    if args.operation == "envelope-calibrate":
+        rule = json.loads(args.config.read_text(encoding="utf-8")).get("rule_version", "v1")
+        runner = calibrate_v2 if rule in ("v2", "v3") else calibrate
+        print(runner.run(args.config, args.output_root, command, args.lockfile))
         return
     if args.operation == "validate":
         validate(args.contract, read_json(args.path))
