@@ -1,0 +1,252 @@
+{
+  "schema_version": "0.1.0",
+  "config_id": "signal-consistency",
+  "version": "v1",
+  "description": "Signal patterns expected for each taxonomy v1 category, fixed on 2026-12-18 before any judgement was entered. Used only to list judgement-signal mismatches.",
+  "taxonomy": {
+    "path": "configs/taxonomy/failure_mode.json",
+    "sha256": "52dcf7fc7e3350e0922f198aaaf8831979e8be888b12d1ac7933f343fe347e48"
+  },
+  "rules": {
+    "fixed_before_viewing_judgements": true,
+    "mismatch_action": "list_only",
+    "modify_judgements": false,
+    "use_in_analysis": false,
+    "undetermined": "skip",
+    "note": "불일치는 목록으로만 보고한다. 판정을 고치지 않고, 불일치 목록을 분석 입력으로 쓰지 않는다. UNDETERMINED 칸은 점검하지 않는다."
+  },
+  "signals": {
+    "close_edges_in_attempt": {
+      "definition": "debounced(5 frames) rising edges of teleop.left_hand_joints (closed = any non-zero) with log frame in [log_frame_first, log_frame_last] of the attempt"
+    },
+    "open_edges_in_attempt": {
+      "definition": "debounced falling edges (closed -> open) with log frame in (log_frame_first, log_frame_last]"
+    },
+    "hand_closed_at_attempt_end": {
+      "definition": "debounced hand-close state at log_frame_last"
+    },
+    "finger_gap_while_closed": {
+      "definition": "median over closed frames inside the attempt window of the mean |action.wbc - observation.state| over the joints listed",
+      "joints": [
+        "left_hand_index_0_joint",
+        "left_hand_index_1_joint",
+        "left_hand_middle_0_joint",
+        "left_hand_middle_1_joint"
+      ],
+      "unit": "rad"
+    },
+    "max_task_index_in_attempt": {
+      "definition": "maximum publisher task_index over frames in [log_frame_first, log_frame_last]"
+    },
+    "next_close_edge_after_attempt_s": {
+      "definition": "seconds from log_frame_last to the next debounced rising edge; null if none"
+    }
+  },
+  "reference_thresholds": {
+    "finger_gap_while_closed_q25": {
+      "source": "reference split (configs/reference_split.json, 72 episodes)",
+      "window": "first 1.0 s after the rising edge of the longest closure in the pick phase (criterion B anchor rule)",
+      "statistic": "per-episode median of the finger gap, then the 0.25 quantile across episodes",
+      "computed_at": "check time, from the fixed inputs; recorded in the check output"
+    }
+  },
+  "separation_frame_proxy": "The sheet has no separate bag-separation frame; log_frame_last of the attempt (end of the judged attempt) is used as the separation proxy.",
+  "expectations": [
+    {
+      "field": "stage",
+      "code": "APPROACH",
+      "strength": "expected",
+      "all_of": [
+        {
+          "signal": "close_edges_in_attempt",
+          "op": "==",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "field": "stage",
+      "code": "CLOSING",
+      "strength": "expected",
+      "all_of": [
+        {
+          "signal": "close_edges_in_attempt",
+          "op": ">=",
+          "value": 1
+        },
+        {
+          "signal": "max_task_index_in_attempt",
+          "op": "<=",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "field": "stage",
+      "code": "LIFTING",
+      "strength": "advisory",
+      "all_of": [
+        {
+          "signal": "close_edges_in_attempt",
+          "op": ">=",
+          "value": 1
+        },
+        {
+          "signal": "max_task_index_in_attempt",
+          "op": "<=",
+          "value": 1
+        }
+      ],
+      "note": "no signal separates lifting from closing; checked only for a closure inside the pick task"
+    },
+    {
+      "field": "stage",
+      "code": "AFTER_STANDING",
+      "strength": "expected",
+      "all_of": [
+        {
+          "signal": "max_task_index_in_attempt",
+          "op": ">=",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "field": "manner",
+      "code": "NO_REACH",
+      "strength": "expected",
+      "all_of": [
+        {
+          "signal": "close_edges_in_attempt",
+          "op": "==",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "field": "manner",
+      "code": "EMPTY_CLOSE",
+      "strength": "expected",
+      "all_of": [
+        {
+          "signal": "close_edges_in_attempt",
+          "op": ">=",
+          "value": 1
+        },
+        {
+          "signal": "finger_gap_while_closed",
+          "op": "<=",
+          "reference": "finger_gap_while_closed_q25"
+        }
+      ]
+    },
+    {
+      "field": "manner",
+      "code": "SLIP_OR_DROP",
+      "strength": "expected",
+      "all_of": [
+        {
+          "signal": "close_edges_in_attempt",
+          "op": ">=",
+          "value": 1
+        },
+        {
+          "signal": "finger_gap_while_closed",
+          "op": ">",
+          "reference": "finger_gap_while_closed_q25"
+        },
+        {
+          "signal": "open_edges_in_attempt",
+          "op": "==",
+          "value": 0
+        }
+      ],
+      "note": "bag leaves before the hand opens: no falling edge before the separation proxy"
+    },
+    {
+      "field": "manner",
+      "code": "INDUCED_RELEASE",
+      "strength": "expected",
+      "all_of": [
+        {
+          "signal": "open_edges_in_attempt",
+          "op": ">=",
+          "value": 1
+        }
+      ],
+      "note": "falling edge precedes the separation proxy (log_frame_last)"
+    },
+    {
+      "field": "hand_state",
+      "code": "OPEN",
+      "strength": "expected",
+      "all_of": [
+        {
+          "signal": "hand_closed_at_attempt_end",
+          "op": "is_false"
+        }
+      ]
+    },
+    {
+      "field": "hand_state",
+      "code": "CLOSED",
+      "strength": "expected",
+      "all_of": [
+        {
+          "signal": "hand_closed_at_attempt_end",
+          "op": "is_true"
+        }
+      ]
+    },
+    {
+      "field": "bag_position",
+      "code": "FLOOR",
+      "strength": "no_signal"
+    },
+    {
+      "field": "bag_position",
+      "code": "HANGING_IN_HAND",
+      "strength": "no_signal"
+    },
+    {
+      "field": "posture",
+      "code": "KNEELING",
+      "strength": "no_signal"
+    },
+    {
+      "field": "posture",
+      "code": "STANDING",
+      "strength": "no_signal"
+    },
+    {
+      "field": "recovery",
+      "code": "IN_PLACE_REGRASP",
+      "strength": "advisory",
+      "all_of": [
+        {
+          "signal": "next_close_edge_after_attempt_s",
+          "op": "<=",
+          "value": 2.0
+        }
+      ],
+      "note": "recovery is judged from video only; this is a consistency listing, not a judging input"
+    },
+    {
+      "field": "recovery",
+      "code": "REAPPROACH",
+      "strength": "advisory",
+      "all_of": [
+        {
+          "signal": "next_close_edge_after_attempt_s",
+          "op": ">",
+          "value": 2.0
+        }
+      ]
+    },
+    {
+      "field": "recovery",
+      "code": "REPOSTURE_REGRASP",
+      "strength": "no_signal"
+    }
+  ]
+}
