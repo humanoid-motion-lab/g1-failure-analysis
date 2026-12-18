@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Literature evidence record (team 4 local contract, draft)",
+  "description": "One published claim linked to an analysis axis. Literature never upgrades an observation to a cause. claim_summary is a paraphrase, never a copied sentence.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "evidence_id",
+    "source_type",
+    "source_id",
+    "version",
+    "url",
+    "location",
+    "claim_summary",
+    "relation_grade",
+    "usage_type",
+    "linked_axis",
+    "testable_with_our_data",
+    "required_channels",
+    "caveats",
+    "status",
+    "verification_level",
+    "verified_by",
+    "verified_at",
+    "report_citable"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "evidence_id": {"type": "string", "pattern": "^LIT-[0-9]{3}$"},
+    "source_type": {"enum": ["paper", "code", "docs", "model_card"]},
+    "source_id": {"type": "string", "minLength": 1},
+    "version": {"type": "string", "minLength": 1},
+    "url": {"type": "string", "pattern": "^https://"},
+    "location": {"type": "string", "minLength": 1},
+    "claim_summary": {"type": "string", "minLength": 1, "maxLength": 400},
+    "relation_grade": {"enum": ["DIRECT", "ANALOGOUS", "GENERAL"]},
+    "usage_type": {"enum": ["U1_CONTEXT", "U2_METRIC_DEFINITION", "U3_REFERENCE_VALUE", "U4_HYPOTHESIS_SOURCE"]},
+    "linked_axis": {
+      "type": "array",
+      "items": {"type": "integer", "minimum": 1, "maximum": 8},
+      "uniqueItems": true
+    },
+    "testable_with_our_data": {"enum": ["YES", "PARTIAL", "NO", "NOT_APPLICABLE"]},
+    "required_channels": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "caveats": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "status": {"enum": ["CONFIRMED", "MISMATCH", "NOT_FOUND"]},
+    "verification_level": {"enum": ["SOURCE_CHECKED", "SUMMARY_CHECKED", "UNVERIFIED"]},
+    "verified_by": {"type": "string", "minLength": 1},
+    "verified_at": {"type": "string", "format": "date"},
+    "collection_time_note": {"type": "string", "minLength": 1},
+    "report_citable": {"type": "boolean"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"report_citable": {"const": true}}},
+      "then": {
+        "properties": {
+          "verification_level": {"const": "SOURCE_CHECKED"},
+          "status": {"const": "CONFIRMED"}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"source_type": {"const": "code"}}},
+      "then": {
+        "required": ["collection_time_note"],
+        "properties": {"version": {"pattern": "^[0-9a-f]{40}$"}}
+      }
+    }
+  ]
+}
