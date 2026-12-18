@@ -42,6 +42,13 @@
 4. 판정 완료 3일 이상 뒤 자기 재판정 8건 → 축별 일치율·κ
 5. 결과 보고서 작성, A05 비교(팀원 2 정상 그래프)와 연결
 
+## S02: 자율 정책 자연 실패 (조사 단계, Trash와 분리)
+- 대상: `untuitivist/g1-*-wla-evals` 5개(상자 운반, 수건 개기, 열쇠 걸기, 접시 꽂기, 빨래 넣기). 조사 기록 `docs/s02/SURVEY.md`, 계획 초안(미실행) `docs/s02/PLAN_DRAFT.md`.
+- Trash의 고정 config·taxonomy·판정 절차는 바꾸지 않는다. S02 산출물은 Trash 산출물과 섞지 않는다.
+- **라이선스 없음 → 내부 분석만(결정 2026-12-18).** 데이터·파생 데이터·영상 캡처는 커밋하지 않고 경로와 SHA-256만 기록한다. **외부 발표 전에 이용 조건을 확인해야 한다.** 공개자에게는 아직 문의하지 않았다.
+- 원본(빨래 넣기만, 승인된 다운로드): `~/.local/share/humanoid-motion-lab/raw/s02/g1-load-clothes-washing-machine-wla-evals@2ec83b5/` (리비전 `2ec83b52be5c0af7c1f53383ea64ce786efebf75`, 109개 파일, 읽기 전용), `SHA256SUMS` SHA-256 `3a15cfa513ae3f49cc764a2becdc90ec0b729f8d0b77301794fc54446f3f88d1`, `PROVENANCE.json` SHA-256 `e751a4b1b38bf25a3e5b0d346337cae2a994c3220e2bbe9e4e2f2efa70c12ba7`. 나머지 4개는 내려받지 않았다.
+- criterion 해석("N단계까지 완료")은 팀원 2 해석이며 출처 확인 중이다.
+
 ## 아직 정하지 않은 결정
 - `docs/judging-reliability` PR 생성 여부와 신호 일치도 점검 코드의 구현 시점
 - ~~기준 B 판정 불가 구간~~ → **결정됨(2026-12-18):** 실패 적용에서 판정 불가 0.3 s는 실제 평가 시작 기준(주 결과)으로 하고, 명목 시작(−1.0 s) 기준을 민감도로 함께 계산한다(`configs/failure_application.json` `unjudgeable_window`, SHA `5abb300b…`). v4 보정·확인 run의 코드는 명목 기준이었지만, 정상 참조 72건과 확인 9건 모두 평가가 늦게 시작된 경우가 0건이라 두 기준이 같았다. v4-frozen의 c는 바꾸지 않는다. 적용 결과 보고에는 late_eval_start 시도 수를 항상 넣는다.
