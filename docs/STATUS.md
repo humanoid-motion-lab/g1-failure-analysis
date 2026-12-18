@@ -49,3 +49,15 @@
 - 병합이 끝난 원격 브랜치 삭제(승인 대기)
 - CI에 ffmpeg가 없어 클립 추출 테스트는 CI에서 건너뜀
 - `validate literature-evidence`, `validate signal-consistency` CLI 등록
+
+## 삭제한 브랜치 (2026-12-18, 사용자 승인)
+내용은 모두 main에 들어 있다(main에 없는 커밋은 기능 브랜치로의 병합 커밋뿐이며, 가상 병합 결과 main에 더해지는 내용 없음).
+
+| 브랜치 | 원격 마지막 SHA | 로컬 마지막 SHA |
+|---|---|---|
+| chore/claude-rules | 71ab494 (#3·#5 병합 커밋 포함) | 7e5bae6 |
+| feat/t1-0-frame-channels | f4fbb8b (#4 병합 커밋) | 7e568bf |
+| feat/failure-taxonomy-v1 | 8c0e28a | 8c0e28a |
+| docs/literature-evidence | 689577c | 689577c (worktree `~/humanoid-worktrees/docs-literature-evidence` 함께 정리) |
+| feat/t1-1-reference-envelope | ccf35c0 | ccf35c0 |
+| docs/verify-before-push | 0d800c4 | 0d800c4 |
