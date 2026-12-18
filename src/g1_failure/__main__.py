@@ -223,6 +223,12 @@ def main(argv=None):
     )
     checker_signals.add_argument("--output-root", type=Path, default=Path("outputs"))
     checker_signals.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    applier = commands.add_parser(
+        "failure-apply", help="Apply frozen normal criteria to judged failure episodes"
+    )
+    applier.add_argument("--config", type=Path, default=Path("configs/failure_application.json"))
+    applier.add_argument("--output-root", type=Path, default=Path("outputs"))
+    applier.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     args = parser.parse_args(command)
     if args.operation == "review-consistency":
         print(
@@ -235,13 +241,7 @@ def main(argv=None):
                 args.lockfile,
             )
         )
-    applier = commands.add_parser(
-        "failure-apply", help="Apply frozen normal criteria to judged failure episodes"
-    )
-    applier.add_argument("--config", type=Path, default=Path("configs/failure_application.json"))
-    applier.add_argument("--output-root", type=Path, default=Path("outputs"))
-    applier.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
-    args = parser.parse_args(command)
+        return
     if args.operation == "failure-apply":
         print(failure_apply.run(args.config, args.output_root, command, args.lockfile))
         return
@@ -253,6 +253,7 @@ def main(argv=None):
             args.frozen_a, args.calibration_run, args.config, args.out, args.a_calibration_run
         )
         print(f"{args.out}: {selected}")
+        return
     if args.operation == "review-clips":
         data_root = os.environ.get("G1_DATA_ROOT")
         if not data_root:
