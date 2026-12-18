@@ -1,0 +1,58 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A01",
+  "run_label": "taxonomy-v1-replay-judge",
+  "description": "Judge replays for every taxonomy-v1 clip and a new judge folder. Same replay settings as the trial (replay.json pinned by SHA-256; judge layout 2x2 front/side/top/head; pelvis height from foot/knee ground contact, display only). Clips are hard links to the final clip run (never modified); the blank sheet is a byte copy; README carries the replay rules from BLINDING_NOTES; the trial's normal reference episode is the GUI example. The clip-to-episode map is read in memory only.",
+  "replay_config": {
+    "path": "configs/taxonomy/replay.json",
+    "sha256": "5dad3fabc4a5bbb90aaf619e0fc86d2c2a9f2bdea4ebbf53da30d76817fce638"
+  },
+  "taxonomy": {
+    "path": "configs/taxonomy/failure_mode.json",
+    "sha256": "52dcf7fc7e3350e0922f198aaaf8831979e8be888b12d1ac7933f343fe347e48"
+  },
+  "readme_rules": {
+    "path": "docs/taxonomy/BLINDING_NOTES.md",
+    "sha256": "4e003eb75bddcc795cad25b384e8d81a2b458fa1bc5e00c79a62a60b75965456",
+    "heading": "## 판정 보조 자료: MuJoCo 운동학 재생"
+  },
+  "source_clips_run": {
+    "judge_folder": "~/.local/share/humanoid-motion-lab/review/taxonomy-v1/20261218T053415Z-taxonomy-v1-clips-446e80db",
+    "run_json": {
+      "path": "outputs/A01/20261218T053415Z-taxonomy-v1-clips-446e80db/run.json",
+      "sha256": "f8561c38198ed6a893ee12c6402801bff7281ff45549294a761ba8e2cf38ba2a"
+    },
+    "clip_map": {
+      "path": "outputs/A01/20261218T053415Z-taxonomy-v1-clips-446e80db/admin/clip_map.csv",
+      "sha256": "d066612bc67b3de32bc25775e00ee4003346c6dd3f515bac99b36bfad07ff03b"
+    }
+  },
+  "review_root": "~/.local/share/humanoid-motion-lab/review/taxonomy-v1",
+  "reference_example": {
+    "trial_folder": "~/.local/share/humanoid-motion-lab/review/replay-trial/20261218T103326Z-taxonomy-v1-replay-trial-9cbc3427",
+    "trial_run_json": {
+      "path": "outputs/A01/20261218T103326Z-taxonomy-v1-replay-trial-9cbc3427/run.json",
+      "sha256": "d0cc8012a26e76d109a7811700e29ac4bbc48912d25a515668726aea40c87a78"
+    },
+    "episode": 1
+  },
+  "parallel": {
+    "initial_workers": 4,
+    "fallback_workers": 2,
+    "probe_clips": 4,
+    "serial_reference_seconds_per_frame": 0.377,
+    "min_speedup_to_keep": 2.0,
+    "note": "Serial reference: trial runs f0cf90e7 and 9cbc3427 started 217.8 s apart for 577 frames (one whole serial run, 0.377 s/frame). If the first 4 clips with 4 workers are less than 2x faster than serial, the rest uses 2 workers. Encoding stays single-thread per clip (clips config encoder.threads = 1)."
+  },
+  "recheck": {
+    "count": 3,
+    "seed": 20261219
+  },
+  "notice": {
+    "file_name": "00_새_판정_폴더_안내.md",
+    "search_roots": [
+      "~/.local/share/humanoid-motion-lab/review/taxonomy-v1",
+      "~/.local/share/humanoid-motion-lab/review-admin/taxonomy-v1"
+    ]
+  }
+}
