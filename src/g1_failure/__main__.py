@@ -18,7 +18,6 @@ import networkx as nx
 from g1_failure.graph.export import export_graph
 from g1_failure.preprocessing import t1_0
 from g1_failure.reference import calibrate, calibrate_v2, confirm
-from g1_failure.reference import calibrate, calibrate_v2
 from g1_failure.taxonomy import clips, review
 from g1_failure.validation import validate
 
