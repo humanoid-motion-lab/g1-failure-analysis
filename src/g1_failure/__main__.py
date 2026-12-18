@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ from uuid import uuid4
 import networkx as nx
 
 from g1_failure.graph.export import export_graph
+from g1_failure.preprocessing import t1_0
 from g1_failure.validation import validate
 
 
@@ -133,6 +135,7 @@ def main(argv=None):
             "joint-graph-config",
             "joint-graph",
             "run",
+            "frame-channels-config",
         ),
     )
     checker.add_argument("path", type=Path)
@@ -146,10 +149,28 @@ def main(argv=None):
     fixture.add_argument("--profile", type=Path, default=Path("configs/joint_graph.draft.json"))
     fixture.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     fixture.add_argument("--output-root", type=Path, default=Path("outputs"))
+    channels = commands.add_parser(
+        "frame-channels",
+        help="T1-0: extract frame channels from the release at $G1_DATA_ROOT",
+    )
+    channels.add_argument(
+        "--config", type=Path, default=Path("configs/t1_0_frame_channels.json")
+    )
+    channels.add_argument("--output-root", type=Path, default=Path("outputs"))
+    channels.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     args = parser.parse_args(command)
     if args.operation == "validate":
         validate(args.contract, read_json(args.path))
         print(f"PASS {args.contract}: {args.path}")
+    elif args.operation == "frame-channels":
+        data_root = os.environ.get("G1_DATA_ROOT")
+        if not data_root:
+            parser.error("G1_DATA_ROOT must point to the raw release directory")
+        derived_root = os.environ.get("G1_DERIVED_ROOT", t1_0.DEFAULT_DERIVED_ROOT)
+        out = t1_0.run(
+            args.config, data_root, args.output_root, derived_root, command, args.lockfile
+        )
+        print(out)
     else:
         print(smoke(args, command))
 

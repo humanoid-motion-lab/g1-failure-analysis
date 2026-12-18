@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "T1-0 frame channels config",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "data_category",
+    "dataset",
+    "cohorts",
+    "urdf",
+    "windows",
+    "checks"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A02"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "data_category": {"enum": ["UNKNOWN", "SYNTHETIC_FIXTURE"]},
+    "description": {"type": "string"},
+    "dataset": {
+      "type": "object",
+      "required": ["id", "revision"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "revision": {"type": "string", "minLength": 1}
+      }
+    },
+    "cohorts": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "array",
+        "prefixItems": [{"type": "integer", "minimum": 0}, {"type": "integer", "minimum": 0}],
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "urdf": {
+      "type": "object",
+      "required": ["path", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1}
+      }
+    },
+    "windows": {
+      "anyOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["path", "version", "phases", "first_column", "last_column"],
+            "additionalProperties": false,
+            "properties": {
+              "path": {"type": "string", "minLength": 1},
+              "version": {"type": "string", "minLength": 1},
+              "phases": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+              "reference_use": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+              "first_column": {"type": "string"},
+              "last_column": {"type": "string"}
+            }
+          }
+        }
+      ]
+    },
+    "checks": {
+      "type": "object",
+      "required": [
+        "quaternion_norm_tolerance",
+        "urdf_tolerance_rad",
+        "tracking_gap_threshold_rad",
+        "hand_extreme_tolerance",
+        "operator_lower_body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "quaternion_norm_tolerance": {"type": "number", "exclusiveMinimum": 0},
+        "urdf_tolerance_rad": {"type": "number", "minimum": 0},
+        "tracking_gap_threshold_rad": {"type": "number", "exclusiveMinimum": 0},
+        "hand_extreme_tolerance": {"type": "number", "minimum": 0},
+        "operator_lower_body": {
+          "type": "object",
+          "required": [
+            "stream_mode",
+            "smpl_pose_joints",
+            "smpl_order_assumption",
+            "wbc_leg_slice",
+            "block_frames",
+            "min_run_frames",
+            "min_blocks",
+            "min_median_activity",
+            "match_rho",
+            "mismatch_rho",
+            "episode_fraction",
+            "min_evaluated_fraction"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "stream_mode": {"type": "integer"},
+            "smpl_pose_joints": {
+              "type": "array",
+              "items": {"type": "integer", "minimum": 0, "maximum": 20},
+              "minItems": 1
+            },
+            "smpl_order_assumption": {"type": "string", "minLength": 1},
+            "wbc_leg_slice": {
+              "type": "array",
+              "items": {"type": "integer", "minimum": 0},
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "block_frames": {"type": "integer", "minimum": 2},
+            "min_run_frames": {"type": "integer", "minimum": 2},
+            "min_blocks": {"type": "integer", "minimum": 3},
+            "min_median_activity": {"type": "number", "minimum": 0},
+            "match_rho": {"type": "number", "minimum": -1, "maximum": 1},
+            "mismatch_rho": {"type": "number", "minimum": -1, "maximum": 1},
+            "episode_fraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+            "min_evaluated_fraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+          }
+        }
+      }
+    }
+  }
+}
