@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "T1-1/T1-2 envelope and tracking config",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "stage",
+    "data_category",
+    "split_path",
+    "inputs",
+    "fps",
+    "joints",
+    "parts",
+    "excluded_joints",
+    "separated_joints",
+    "criteria",
+    "calibration",
+    "tracking",
+    "sensitivity"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "input": {
+      "type": "object",
+      "required": ["path", "version"],
+      "additionalProperties": false,
+      "properties": {"path": {"type": "string", "minLength": 1}, "version": {"type": "string", "minLength": 1}}
+    },
+    "criterion": {
+      "type": "object",
+      "required": [
+        "label",
+        "use",
+        "anchor",
+        "window_s",
+        "bin_frames",
+        "coverage_min",
+        "min_reference",
+        "quantiles",
+        "smoothing",
+        "k_candidates",
+        "k"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {"type": "string"},
+        "use": {"type": "string"},
+        "anchor": {"enum": ["pick_start", "close_edge"]},
+        "edge_rule": {"enum": ["longest", "first"]},
+        "debounce_frames": {"type": "integer", "minimum": 0},
+        "signal_role": {"const": "alignment_only"},
+        "signal_role_note": {"type": "string"},
+        "window_s": {
+          "type": "array",
+          "items": {"type": "number", "minimum": 0},
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "bin_frames": {"type": "integer", "minimum": 1},
+        "coverage_min": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "min_reference": {"type": "integer", "minimum": 1},
+        "quantiles": {
+          "type": "array",
+          "items": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "smoothing": {"enum": ["none", "moving_median_3"]},
+        "k_candidates": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 1},
+        "k": {"type": ["integer", "null"], "minimum": 1}
+      },
+      "if": {"properties": {"anchor": {"const": "close_edge"}}},
+      "then": {"required": ["edge_rule", "debounce_frames", "signal_role", "signal_role_note"]}
+    }
+  },
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A03"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "stage": {"enum": ["calibration", "confirmation"]},
+    "data_category": {"enum": ["UNKNOWN", "SYNTHETIC_FIXTURE"]},
+    "description": {"type": "string"},
+    "split_path": {"type": "string", "minLength": 1},
+    "inputs": {
+      "type": "object",
+      "required": ["a02_parquet", "frame_channels", "episodes_jsonl"],
+      "additionalProperties": false,
+      "properties": {
+        "a02_parquet": {"$ref": "#/$defs/input"},
+        "frame_channels": {"$ref": "#/$defs/input"},
+        "episodes_jsonl": {"$ref": "#/$defs/input"}
+      }
+    },
+    "fps": {"type": "integer", "minimum": 1},
+    "joints": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
+    "parts": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+    },
+    "excluded_joints": {"type": "array", "items": {"type": "string"}},
+    "separated_joints": {"type": "array", "items": {"type": "string"}},
+    "criteria": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/criterion"}
+    },
+    "calibration": {
+      "type": "object",
+      "required": ["alpha", "stability_threshold", "confirm_stop_count"],
+      "additionalProperties": false,
+      "properties": {
+        "alpha": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "stability_threshold": {"type": "number", "exclusiveMinimum": 0},
+        "confirm_stop_count": {"type": "integer", "minimum": 1}
+      }
+    },
+    "tracking": {
+      "type": "object",
+      "required": ["stream_mode", "mad_floor_rad", "normal_range_percentile"],
+      "additionalProperties": false,
+      "properties": {
+        "stream_mode": {"type": "integer"},
+        "mad_floor_rad": {"type": "number", "exclusiveMinimum": 0},
+        "normal_range_percentile": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 100}
+      }
+    },
+    "sensitivity": {
+      "type": "object",
+      "properties": {
+        "exclude_flag": {
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        },
+        "deferred": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}
