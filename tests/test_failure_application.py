@@ -13,6 +13,7 @@ from test_reference_envelope import v3_config, v4_config, write_fixture
 
 from g1_failure.application import apply as fa
 from g1_failure.application import gate
+from g1_failure.application import l1_reference as lr
 from g1_failure.application import segments as sg
 from g1_failure.application import stats as st
 from g1_failure.phase import align as al
@@ -144,8 +145,23 @@ def setup(tmp_path):
             "smpl_lower_joints": [0, 1],
             "smpl_upper_joints": [2, 3],
             "vr_left_wrist_columns": [0, 3],
-            "label": "L1 operator behaviour (not robot-side)",
+            "label": "조작자 행동 차이",
         },
+        "holm": {
+            "family": "one_table",
+            "table_labels": {"primary": "주 결과", "sensitivity": "민감도"},
+            "rationale": "fixture",
+        },
+    }
+    (tmp_path / "config.json").write_text(json.dumps(config))
+    l1_run = lr.run(tmp_path / "config.json", tmp_path / "l1", ["l1-reference"], ROOT / "uv.lock")
+    l1_path = tmp_path / "l1_normal_reference.json"
+    l1_path.write_bytes((l1_run / "l1_normal_reference.json").read_bytes())
+    config["l1_normal_reference"] = {
+        "path": str(l1_path),
+        "sha256": sha(l1_path),
+        "run_id": l1_run.name,
+        "rule": "fixture",
     }
     (tmp_path / "config.json").write_text(json.dumps(config))
     return tmp_path
@@ -295,7 +311,26 @@ def test_end_to_end_application(setup):
     recovery = list(csv.DictReader((out / "recovery_by_failure_state.csv").open()))
     assert {"13", "14"} <= {e for r in recovery for e in r["episodes"].split(",")}
     l1 = list(csv.DictReader((out / "l1_operator_behaviour.csv").open()))
-    assert l1 and all(r["layer"].startswith("L1 operator behaviour") for r in l1)
+    assert l1 and all(r["layer"] == "조작자 행동 차이" for r in l1)
+    assert all(
+        r["l1_smpl_lower_activity_per_s_outside_normal_range"] in ("True", "False") for r in l1
+    )
+    for name, label in (
+        ("type_table_robot_side.csv", "주 결과"),
+        ("type_table_robot_side_nominal_start.csv", "민감도"),
+        ("recovery_by_failure_state.csv", "주 결과"),
+        ("recovery_by_failure_state_nominal_start.csv", "민감도"),
+    ):
+        rows = list(csv.DictReader((out / name).open()))
+        assert rows and all(r["table"] == label for r in rows)
+        families = {}
+        for r in rows:
+            families.setdefault(r["holm_family"], []).append(r)
+        for members in families.values():
+            tests = sum(r["binomial_p_greater"] != "" for r in members)
+            assert all(int(r["holm_family_tests"]) == tests for r in members)
+    summary = json.loads((out / "application_summary.json").read_text())
+    assert summary["holm_families"]["type_table_sensitivity"]["table"] == "민감도"
     assert (out / "transitions.csv").read_text().count("\n") == 3
 
 
@@ -332,3 +367,39 @@ def test_frozen_config_sha_is_enforced(setup):
     (setup / "bad.json").write_text(json.dumps(config))
     with pytest.raises(ValueError):
         fa.run(setup / "bad.json", setup / "out", ["failure-apply"], ROOT / "uv.lock")
+
+
+def test_l1_normal_range_and_compare():
+    values = {e: {"m": v} for e, v in zip(range(1, 6), [1.0, 1.0, 2.0, 1.0, 1.0], strict=True)}
+    values[9] = {"m": 50.0}  # not a reference episode: ignored
+    ranges = lr.normal_range(values, [1, 2, 3, 4, 5], 95)
+    m = ranges["m"]
+    assert m["reference_median"] == 1.0 and m["reference_episodes"] == 5
+    logs = [0.0, 0.0, np.log(2.0), 0.0, 0.0]
+    assert m["loo_abs_log_ratio_percentile"] == pytest.approx(np.percentile(logs, 95))
+    assert m["ratio_high"] == pytest.approx(1 / m["ratio_low"])
+    assert lr.compare(4.0, m) == (4.0, True)
+    assert lr.compare(1.1, m) == (pytest.approx(1.1), False)
+    assert lr.compare(None, m) == (None, None)
+
+
+def test_l1_reference_reads_normal_episodes_only(setup):
+    config = json.loads((setup / "config.json").read_text())
+    frozen = json.loads(Path(config["l1_normal_reference"]["path"]).read_text())
+    assert frozen["label"] == "조작자 행동 차이" and set(frozen["criteria"]) == {"A", "B"}
+    assert not {13, 14} & set(frozen["reference_episodes"] + frozen["confirm_episodes"])
+    run_dir = setup / "l1" / "A03" / config["l1_normal_reference"]["run_id"]
+    record = json.loads((run_dir / "run.json").read_text())
+    validate("run", record)
+    assert all(t["status"] == "PASS" for t in record["tests"])
+
+
+def test_application_requires_matching_frozen_l1(setup):
+    config = json.loads((setup / "config.json").read_text())
+    missing = {k: v for k, v in config.items() if k != "l1_normal_reference"}
+    bad_sha = config | {"l1_normal_reference": config["l1_normal_reference"] | {"sha256": "1" * 64}}
+    bad_def = config | {"l1": config["l1"] | {"smpl_lower_joints": [0]}}
+    for name, variant in (("missing", missing), ("sha", bad_sha), ("def", bad_def)):
+        (setup / f"{name}.json").write_text(json.dumps(variant))
+        with pytest.raises(ValueError):
+            fa.run(setup / f"{name}.json", setup / "out", ["failure-apply"], ROOT / "uv.lock")

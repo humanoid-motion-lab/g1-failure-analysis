@@ -6,7 +6,10 @@
 - NO_REACH attempts after the first: criterion A only, limited to the attempt window.
 - Transitions between a failed attempt and the next segment: descriptive statistics only.
 - Robot-side tables exclude INDUCED_RELEASE; recovery comparisons group by failure state.
-- L1 (operator SMPL/VR input) is reported separately as operator behaviour, not robot-side.
+- L1 (operator SMPL/VR input) is reported separately as operator behaviour difference
+  ("조작자 행동 차이") against the frozen L1 normal reference; descriptive only.
+- Holm correction: one family per table (criterion x merge level x primary/sensitivity);
+  the number of tests in the family is written on every row.
 """
 
 import json
@@ -22,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 from g1_failure.application import gate
+from g1_failure.application import l1_reference as lr
 from g1_failure.application import segments as sg
 from g1_failure.application import stats as st
 from g1_failure.phase import align as al
@@ -35,7 +39,7 @@ from g1_failure.reference import split as sp
 from g1_failure.tracking import deviation as dv
 from g1_failure.validation import validate
 
-L1_CHANNELS = ("smpl_pose", "vr_3pt_position")
+L1_CHANNELS = lr.L1_CHANNELS
 
 
 @dataclass
@@ -65,30 +69,8 @@ def _eval_bins(values, alignment, spec, fps):
     return corrected, np.where(usable & ~excluded, alignment.bins, -1)
 
 
-def l1_metrics(episode, mask, config, fps):
-    """Operator-input activity over the masked frames (per second)."""
-    smpl = episode.extra["smpl_pose"]
-    vr = episode.extra["vr_3pt_position"]
-    lo, hi = config["l1"]["vr_left_wrist_columns"]
-    frames = episode.frame
-    pair = mask[1:] & mask[:-1] & (np.diff(frames) == 1)
-    seconds = mask.sum() / fps
-    out = {}
-    for name, joints in (
-        ("smpl_lower", config["l1"]["smpl_lower_joints"]),
-        ("smpl_upper", config["l1"]["smpl_upper_joints"]),
-    ):
-        cols = np.concatenate([np.arange(3 * j, 3 * j + 3) for j in joints])
-        step = np.linalg.norm(np.diff(smpl[:, cols], axis=0), axis=1)
-        out[f"l1_{name}_activity_per_s"] = float(step[pair].sum() / seconds) if seconds else None
-    path = np.linalg.norm(np.diff(vr[:, lo:hi], axis=0), axis=1)
-    out["l1_vr_left_wrist_path_per_s"] = float(path[pair].sum() / seconds) if seconds else None
-    return out
-
-
-def build_model(spec, reference_episodes, frozen, layout, config):
+def build_model(spec, reference_episodes, frozen, layout, l1_reference):
     columns, parts, tracking_columns, tracking_parts = layout
-    fps = frozen["fps"]
     _, corrected, raw_bins, eval_bins, _, _ = v2.prepare(reference_episodes, spec, frozen, columns)
     refs = sorted(corrected)
     per_ref = {e: ev.pooled_bins(corrected[e], eval_bins[e]) for e in refs}
@@ -119,12 +101,6 @@ def build_model(spec, reference_episodes, frozen, layout, config):
         p: float(np.nanpercentile(v, pct)) if np.isfinite(v).any() else None
         for p, v in ((p, np.array(v, dtype=float)) for p, v in loo.items())
     }
-    l1_rows = [l1_metrics(reference_episodes[e], raw_bins[e] >= 0, config, fps) for e in refs]
-    l1_reference = (
-        {k: float(np.nanmedian([r[k] for r in l1_rows if r[k] is not None])) for k in l1_rows[0]}
-        if l1_rows
-        else {}
-    )
     return Model(spec, stats, usable, track_stats, track_normal, l1_reference)
 
 
@@ -187,12 +163,11 @@ def evaluate(episode, alignment, model, frozen, layout, config, first_frame=None
         row[f"l3_{p}_above_normal"] = bool(
             normal is not None and np.isfinite(s["p95"]) and s["p95"] > normal
         )
-    for key, value in l1_metrics(episode, eval_bins >= 0, config, fps).items():
-        reference = model.l1_reference.get(key)
+    for key, value in lr.l1_metrics(episode, eval_bins >= 0, config["l1"], fps).items():
+        ratio, outside = lr.compare(value, model.l1_reference.get(key, {}))
         row[key] = value
-        row[f"{key}_ratio_to_normal"] = (
-            value / reference if value is not None and reference else None
-        )
+        row[f"{key}_ratio_to_normal"] = ratio
+        row[f"{key}_outside_normal_range"] = outside
     return row
 
 
@@ -210,7 +185,7 @@ def transition_row(episode, transition, layout, config, fps):
     for part, cols in parts.items():
         speed = np.abs(np.diff(values[:, cols], axis=0)).mean(axis=1) * fps
         row[f"{part}_mean_speed_rad_s"] = float(speed[pair].mean()) if pair.any() else None
-    row.update(l1_metrics(episode, mask, config, fps))
+    row.update(lr.l1_metrics(episode, mask, config["l1"], fps))
     return row
 
 
@@ -222,6 +197,9 @@ def run(config_path, output_root, command, lockfile):
         raise ValueError("frozen envelope config differs from the pinned SHA-256")
     frozen = json.loads(frozen_path.read_text(encoding="utf-8"))
     validate("envelope-config", frozen)
+    if "l1_normal_reference" not in config:
+        raise ValueError("failure application requires the frozen L1 normal reference")
+    l1_frozen = lr.load_frozen(config["l1_normal_reference"], config["l1"])
     rows, failure_eps, taxonomy = gate.load_judgements(
         config["judgements"]["path"],
         config["taxonomy"]["path"],
@@ -256,8 +234,10 @@ def run(config_path, output_root, command, lockfile):
     spec_a = frozen["criteria"][config["roles"]["first_attempt"]]
     spec_b = frozen["criteria"][config["roles"]["closure"]]
     models = {
-        "A": build_model(spec_a, reference_episodes, frozen, layout, config),
-        "B": build_model(spec_b, reference_episodes, frozen, layout, config),
+        c: build_model(
+            spec, reference_episodes, frozen, layout, l1_frozen["criteria"][c]["metrics"]
+        )
+        for c, spec in (("A", spec_a), ("B", spec_b))
     }
     debounce = config.get("debounce_frames", spec_b.get("debounce_frames", 5))
     parts = list(layout[1])
@@ -329,6 +309,7 @@ def run(config_path, output_root, command, lockfile):
         ("primary", window["primary"], ""),
         ("sensitivity", window["sensitivity"], f"_{window['sensitivity']}"),
     )
+    labels = config["holm"]["table_labels"]
     tables, recovery = {}, {}
     loo_b = spec_b.get("loo_reference", {}).get("part_false_alarm", {})
     for role, basis, suffix in bases:
@@ -357,6 +338,8 @@ def run(config_path, output_root, command, lockfile):
                 ):
                     rows_out.append(
                         {
+                            "table": labels[role],
+                            "holm_family": f"{role}|{criterion}|{level}",
                             "unjudgeable_basis": basis,
                             "role": role,
                             "criterion": criterion,
@@ -372,6 +355,8 @@ def run(config_path, output_root, command, lockfile):
         flags = {e: {p: regrasp_b[e][f"{p}_departed{suffix}"] for p in parts} for e in eligible}
         recovery[role] = [
             {
+                "table": labels[role],
+                "holm_family": f"{role}|recovery|B|regrasp1",
                 "unjudgeable_basis": basis,
                 "role": role,
                 "criterion": "B",
@@ -415,6 +400,25 @@ def run(config_path, output_root, command, lockfile):
         "failure_episodes": len(failure_eps),
         "segment_evaluations": len(segment_rows),
         "unjudgeable_window": window,
+        "holm": config["holm"],
+        "holm_families": {
+            name: {
+                "table": label,
+                "families": {
+                    f: n
+                    for f, n in sorted(
+                        {r["holm_family"]: r["holm_family_tests"] for r in rows}.items()
+                    )
+                },
+            }
+            for name, label, rows in (
+                ("type_table_primary", labels["primary"], tables["primary"]),
+                ("type_table_sensitivity", labels["sensitivity"], tables["sensitivity"]),
+                ("recovery_primary", labels["primary"], recovery["primary"]),
+                ("recovery_sensitivity", labels["sensitivity"], recovery["sensitivity"]),
+            )
+        },
+        "l1_normal_reference": config["l1_normal_reference"],
         "late_eval_start_attempts_criterion_B": len(late_b),
         "late_eval_start_segments": [f"{r['episode']}:{r['segment']}" for r in late_b],
         "induced_release_episodes": [r["episode"] for r in episode_rows if r["induced_release"]],
@@ -431,7 +435,7 @@ def run(config_path, output_root, command, lockfile):
         else pd.DataFrame()
     )
     if len(l1):
-        l1.insert(0, "layer", config["l1"]["label"])
+        l1.insert(0, "layer", lr.LABEL)
     l1.to_csv(out / "l1_operator_behaviour.csv", index=False)
     induced = [r for r in episode_rows if r["induced_release"]]
     pd.DataFrame(induced).to_csv(out / "induced_release_cases.csv", index=False)
@@ -469,6 +473,13 @@ def run(config_path, output_root, command, lockfile):
             "sha256": config["taxonomy"]["sha256"],
         },
     ]
+    inputs.append(
+        {
+            "source": config["l1_normal_reference"]["path"],
+            "version": config["l1_normal_reference"]["run_id"],
+            "sha256": config["l1_normal_reference"]["sha256"],
+        }
+    )
     inputs += [
         {
             "source": frozen["inputs"][k]["path"],
@@ -481,7 +492,10 @@ def run(config_path, output_root, command, lockfile):
         "Departure flags describe differences from normal grasp attempts, not causes"
         " (failures are operator-induced).",
         "INDUCED_RELEASE is excluded from robot-side tables; recovery is grouped by failure state.",
-        "L1 operator metrics describe operator behaviour and are not robot-side results.",
+        "L1 operator metrics are operator behaviour differences (descriptive, no threshold c,"
+        " no inference) against the frozen L1 normal reference; not robot-side results.",
+        "Holm families are per table (criterion x merge level x primary/sensitivity);"
+        " sensitivity tables are labelled and corrected separately.",
         f"Groups with fewer than {min_n} episodes are case descriptions only.",
         f"Criterion B unjudgeable window: primary {window['primary']}, sensitivity "
         f"{window['sensitivity']}; late evaluation start in {len(late_b)} criterion-B segments.",

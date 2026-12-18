@@ -54,11 +54,19 @@
       0,
       3
     ],
-    "label": "L1 operator behaviour (not robot-side)"
+    "label": "조작자 행동 차이"
   },
   "unjudgeable_window": {
     "primary": "actual_start",
     "sensitivity": "nominal_start",
     "rationale": "Criterion B's 0.3 s unjudgeable window starts at the first actually evaluated frame (primary). The v4 calibration and confirmation code measured it from the nominal start (-1.0 s); in all 72 reference and 9 confirm episodes the actual start equalled the nominal start (no window was clipped by the pick phase), so both bases agree on the normal data. Failure attempts can start late, so the nominal basis is reported as a sensitivity. v4-frozen c values are unchanged."
+  },
+  "holm": {
+    "family": "one_table",
+    "table_labels": {
+      "primary": "주 결과",
+      "sensitivity": "민감도"
+    },
+    "rationale": "Pre-registered before failure data are read. One Holm family is one table: one criterion (A or B) x one merge level (L0-L3) x primary or sensitivity (unjudgeable-window basis); the recovery table is one family per basis. Primary and sensitivity tables are corrected separately; sensitivity tables carry the label 민감도. Every row records the number of tests in its family (holm_family_tests) and the family id (holm_family)."
   }
 }

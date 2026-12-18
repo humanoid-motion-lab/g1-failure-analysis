@@ -15,7 +15,8 @@
     "roles",
     "bootstrap",
     "l1",
-    "unjudgeable_window"
+    "unjudgeable_window",
+    "holm"
   ],
   "additionalProperties": false,
   "properties": {
@@ -218,6 +219,69 @@
           "sensitivity": {
             "const": "actual_start"
           }
+        }
+      }
+    },
+    "holm": {
+      "type": "object",
+      "required": [
+        "family",
+        "table_labels",
+        "rationale"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "const": "one_table"
+        },
+        "table_labels": {
+          "type": "object",
+          "required": [
+            "primary",
+            "sensitivity"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "primary": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sensitivity": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "l1_normal_reference": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256",
+        "run_id",
+        "rule"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rule": {
+          "type": "string",
+          "minLength": 1
         }
       }
     }

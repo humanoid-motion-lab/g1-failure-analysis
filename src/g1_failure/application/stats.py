@@ -106,7 +106,10 @@ def group_rates(
                     "episodes": ",".join(str(e) for e in members),
                 }
             )
-    adjusted = holm([r["binomial_p_greater"] for r in rows])
-    for row, value in zip(rows, adjusted, strict=True):
+    # One call is one Holm family (one table: criterion x merge level x primary/sensitivity).
+    pvalues = [r["binomial_p_greater"] for r in rows]
+    tests = sum(p is not None for p in pvalues)
+    for row, value in zip(rows, holm(pvalues), strict=True):
         row["binomial_p_holm"] = value
+        row["holm_family_tests"] = tests
     return rows
