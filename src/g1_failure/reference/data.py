@@ -27,6 +27,8 @@ class Episode:
     exceeds_urdf: np.ndarray  # (n, joints) bool
     pick_start: int  # frame of publisher walk_end
     pick_end: int  # frame of publisher pick_end (exclusive)
+    task_index: np.ndarray = None  # (n,) publisher task index
+    extra: dict = None  # optional extra frame channels, e.g. smpl_pose, vr_3pt_position
 
 
 def read_meta(episodes_jsonl):
@@ -34,7 +36,7 @@ def read_meta(episodes_jsonl):
     return {m["episode_index"]: m for m in map(json.loads, lines)}
 
 
-def load_episodes(a02_path, channels_path, meta, episodes, joint_names, fps):
+def load_episodes(a02_path, channels_path, meta, episodes, joint_names, fps, extra=()):
     """Return {episode: Episode} for exactly the requested (already allowed) episodes."""
     wanted = sorted(int(e) for e in episodes)
     series = pq.read_table(
@@ -50,6 +52,8 @@ def load_episodes(a02_path, channels_path, meta, episodes, joint_names, fps):
             "stream_mode",
             "left_hand_command",
             "exceeds_urdf",
+            *(["task_index"] if "task_index" in pq.read_schema(channels_path).names else []),
+            *extra,
         ],
         filters=[("episode_index", "in", wanted)],
     )
@@ -91,5 +95,7 @@ def load_episodes(a02_path, channels_path, meta, episodes, joint_names, fps):
             exceeds_urdf=np.stack(ch["exceeds_urdf"].to_numpy()).astype(bool),
             pick_start=round(boundaries[0] * fps),
             pick_end=round(boundaries[1] * fps),
+            task_index=ch["task_index"].to_numpy() if "task_index" in ch else None,
+            extra={name: np.stack(ch[name].to_numpy()) for name in extra},
         )
     return out

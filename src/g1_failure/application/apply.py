@@ -1,0 +1,469 @@
+"""Apply the frozen normal criteria to judged failure episodes (FAILURE_APPLICATION_PLAN).
+
+- First failed attempt: criterion A (pick-start alignment), limited to the attempt window.
+- Attempts with a closure and all regrasps: criterion B at that attempt's rising edge;
+  post-release frames excluded; departures in the first unjudgeable seconds not counted.
+- NO_REACH attempts after the first: criterion A only, limited to the attempt window.
+- Transitions between a failed attempt and the next segment: descriptive statistics only.
+- Robot-side tables exclude INDUCED_RELEASE; recovery comparisons group by failure state.
+- L1 (operator SMPL/VR input) is reported separately as operator behaviour, not robot-side.
+"""
+
+import json
+import platform
+import shutil
+import sys
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import uuid4
+
+import numpy as np
+import pandas as pd
+
+from g1_failure.application import gate
+from g1_failure.application import segments as sg
+from g1_failure.application import stats as st
+from g1_failure.phase import align as al
+from g1_failure.phase import departure as dp
+from g1_failure.phase import envelope as ev
+from g1_failure.reference import calibrate as v1
+from g1_failure.reference import calibrate_v2 as v2
+from g1_failure.reference import confirm as cf
+from g1_failure.reference import data
+from g1_failure.reference import split as sp
+from g1_failure.tracking import deviation as dv
+from g1_failure.validation import validate
+
+L1_CHANNELS = ("smpl_pose", "vr_3pt_position")
+
+
+@dataclass
+class Model:
+    spec: dict
+    stats: dict
+    usable: set
+    track_stats: dict
+    track_normal: dict
+    l1_reference: dict
+
+
+def _eval_bins(values, alignment, spec, fps):
+    """Baseline/guard handling identical to the calibration (nobase variants: no change)."""
+    usable = alignment.bins >= 0
+    excluded = np.zeros(len(values), dtype=bool)
+    corrected = values
+    if spec.get("baseline_s") is not None:
+        baseline = [round(x * fps) for x in spec["baseline_s"]]
+        fixed, mask = dp.baseline_correct(values, alignment.rel_frames, usable, baseline)
+        if fixed is None:
+            return None, None
+        corrected, excluded = fixed, mask.copy()
+    if spec.get("guard_s") is not None:
+        guard = [round(x * fps) for x in spec["guard_s"]]
+        excluded |= (alignment.rel_frames >= guard[0]) & (alignment.rel_frames < guard[1])
+    return corrected, np.where(usable & ~excluded, alignment.bins, -1)
+
+
+def l1_metrics(episode, mask, config, fps):
+    """Operator-input activity over the masked frames (per second)."""
+    smpl = episode.extra["smpl_pose"]
+    vr = episode.extra["vr_3pt_position"]
+    lo, hi = config["l1"]["vr_left_wrist_columns"]
+    frames = episode.frame
+    pair = mask[1:] & mask[:-1] & (np.diff(frames) == 1)
+    seconds = mask.sum() / fps
+    out = {}
+    for name, joints in (
+        ("smpl_lower", config["l1"]["smpl_lower_joints"]),
+        ("smpl_upper", config["l1"]["smpl_upper_joints"]),
+    ):
+        cols = np.concatenate([np.arange(3 * j, 3 * j + 3) for j in joints])
+        step = np.linalg.norm(np.diff(smpl[:, cols], axis=0), axis=1)
+        out[f"l1_{name}_activity_per_s"] = float(step[pair].sum() / seconds) if seconds else None
+    path = np.linalg.norm(np.diff(vr[:, lo:hi], axis=0), axis=1)
+    out["l1_vr_left_wrist_path_per_s"] = float(path[pair].sum() / seconds) if seconds else None
+    return out
+
+
+def build_model(spec, reference_episodes, frozen, layout, config):
+    columns, parts, tracking_columns, tracking_parts = layout
+    fps = frozen["fps"]
+    _, corrected, raw_bins, eval_bins, _, _ = v2.prepare(reference_episodes, spec, frozen, columns)
+    refs = sorted(corrected)
+    per_ref = {e: ev.pooled_bins(corrected[e], eval_bins[e]) for e in refs}
+    full = ev.build(per_ref, refs, spec["quantiles"], spec["coverage_min"], spec["min_reference"])
+    usable = ev.defined_prefix(full)
+    stats = dv.reference_stats(per_ref, refs, spec["min_reference"])
+    mode = frozen["tracking"]["stream_mode"]
+    floor = frozen["tracking"]["mad_floor_rad"]
+    values, tbins = {}, {}
+    for e in refs:
+        ep = reference_episodes[e]
+        values[e] = (ep.target - ep.position)[:, tracking_columns]
+        tbins[e] = np.where(ep.stream_mode == mode, raw_bins[e], -1)
+    pooled = {e: ev.pooled_bins(values[e], tbins[e]) for e in refs}
+    track_stats = dv.reference_stats(pooled, refs, spec["min_reference"])
+    loo = {p: [] for p in tracking_parts}
+    for held in refs:
+        held_stats = dv.reference_stats(
+            pooled, [e for e in refs if e != held], spec["min_reference"]
+        )
+        summary = dv.part_summary(
+            dv.robust_z(values[held], tbins[held], held_stats, usable, floor), tracking_parts
+        )
+        for p, s in summary.items():
+            loo[p].append(s["p95"])
+    pct = frozen["tracking"]["normal_range_percentile"]
+    track_normal = {
+        p: float(np.nanpercentile(v, pct)) if np.isfinite(v).any() else None
+        for p, v in ((p, np.array(v, dtype=float)) for p, v in loo.items())
+    }
+    l1_rows = [l1_metrics(reference_episodes[e], raw_bins[e] >= 0, config, fps) for e in refs]
+    l1_reference = (
+        {k: float(np.nanmedian([r[k] for r in l1_rows if r[k] is not None])) for k in l1_rows[0]}
+        if l1_rows
+        else {}
+    )
+    return Model(spec, stats, usable, track_stats, track_normal, l1_reference)
+
+
+def evaluate(episode, alignment, model, frozen, layout, config, first_frame=None):
+    columns, parts, tracking_columns, tracking_parts = layout
+    fps = frozen["fps"]
+    spec = model.spec
+    values = episode.position[:, columns]
+    corrected, eval_bins = _eval_bins(values, alignment, spec, fps)
+    if corrected is None:
+        return {"evaluated_frames": 0}
+    if first_frame is not None:
+        eval_bins = np.where(episode.frame >= first_frame, eval_bins, -1)
+    in_reference = np.isin(eval_bins, sorted(model.usable))
+    no_reference = int(((eval_bins >= 0) & ~in_reference).sum())
+    floor = frozen["tracking"]["mad_floor_rad"]
+    z = dv.robust_z(corrected, eval_bins, model.stats, model.usable, floor)
+    score = dp.part_rms(z, parts)
+    eval_start = v2._eval_start_s(spec)
+    unjudgeable = spec.get("unjudgeable_after_start_s")
+    evaluated = np.flatnonzero(in_reference)
+    first_s = round(float(alignment.rel_frames[evaluated[0]]) / fps, 3) if len(evaluated) else None
+    row = {
+        "evaluated_frames": int(in_reference.sum()),
+        "no_reference_frames": no_reference,
+        "nominal_eval_start_s": eval_start,
+        "actual_eval_start_s": first_s,
+        # The frozen unjudgeable window is measured from the nominal start (v4 rule);
+        # when masking delays the actual start, that window may not cover it.
+        "late_eval_start": bool(first_s is not None and first_s > eval_start + 1e-9),
+    }
+    for j, part in enumerate(parts):
+        flagged, start, _ = dp.departure(score[:, j], spec["c"][part], spec["k_frames"])
+        time = None if start is None else round(float(alignment.rel_frames[start]) / fps, 3)
+        hidden = bool(flagged and unjudgeable is not None and time - eval_start <= unjudgeable)
+        row[f"{part}_departed"] = bool(flagged and not hidden)
+        row[f"{part}_unjudgeable"] = hidden
+        row[f"{part}_departure_s"] = time if flagged and not hidden else None
+    mode = frozen["tracking"]["stream_mode"]
+    tbins = np.where(episode.stream_mode == mode, eval_bins, -1)
+    gap = (episode.target - episode.position)[:, tracking_columns]
+    summary = dv.part_summary(
+        dv.robust_z(gap, tbins, model.track_stats, model.usable, floor), tracking_parts
+    )
+    for p, s in summary.items():
+        row[f"l3_{p}_p95_z"] = s["p95"]
+        normal = model.track_normal.get(p)
+        row[f"l3_{p}_above_normal"] = bool(
+            normal is not None and np.isfinite(s["p95"]) and s["p95"] > normal
+        )
+    for key, value in l1_metrics(episode, eval_bins >= 0, config, fps).items():
+        reference = model.l1_reference.get(key)
+        row[key] = value
+        row[f"{key}_ratio_to_normal"] = (
+            value / reference if value is not None and reference else None
+        )
+    return row
+
+
+def transition_row(episode, transition, layout, config, fps):
+    columns, parts, *_ = layout
+    mask = sg.frames_mask(episode.frame, transition.first_frame, transition.last_frame)
+    values = episode.position[:, columns]
+    pair = mask[1:] & mask[:-1]
+    row = {
+        "episode": episode.episode,
+        "after": transition.after,
+        "before": transition.before,
+        "duration_s": round((transition.last_frame - transition.first_frame + 1) / fps, 3),
+    }
+    for part, cols in parts.items():
+        speed = np.abs(np.diff(values[:, cols], axis=0)).mean(axis=1) * fps
+        row[f"{part}_mean_speed_rad_s"] = float(speed[pair].mean()) if pair.any() else None
+    row.update(l1_metrics(episode, mask, config, fps))
+    return row
+
+
+def run(config_path, output_root, command, lockfile):
+    config = json.loads(Path(config_path).read_text(encoding="utf-8"))
+    validate("failure-application-config", config)
+    frozen_path = Path(config["frozen_config"]["path"])
+    if gate.sha256(frozen_path) != config["frozen_config"]["sha256"]:
+        raise ValueError("frozen envelope config differs from the pinned SHA-256")
+    frozen = json.loads(frozen_path.read_text(encoding="utf-8"))
+    validate("envelope-config", frozen)
+    rows, failure_eps, taxonomy = gate.load_judgements(
+        config["judgements"]["path"],
+        config["taxonomy"]["path"],
+        config["taxonomy"]["sha256"],
+        config["failure_range"],
+        config["require_all_episodes"],
+    )
+    split = sp.load_split(frozen["split_path"])
+    reference = sp.require_allowed(split["reference"], split, ["reference"])
+    layout = cf.layout_for(frozen)
+    paths = {k: v1.expand(v["path"]) for k, v in frozen["inputs"].items()}
+    meta = data.read_meta(paths["episodes_jsonl"])
+    fps = frozen["fps"]
+    reference_episodes = data.load_episodes(
+        paths["a02_parquet"],
+        paths["frame_channels"],
+        meta,
+        reference,
+        frozen["joints"],
+        fps,
+        L1_CHANNELS,
+    )
+    failures = data.load_episodes(
+        paths["a02_parquet"],
+        paths["frame_channels"],
+        meta,
+        failure_eps,
+        frozen["joints"],
+        fps,
+        L1_CHANNELS,
+    )
+    spec_a = frozen["criteria"][config["roles"]["first_attempt"]]
+    spec_b = frozen["criteria"][config["roles"]["closure"]]
+    models = {
+        "A": build_model(spec_a, reference_episodes, frozen, layout, config),
+        "B": build_model(spec_b, reference_episodes, frozen, layout, config),
+    }
+    debounce = config.get("debounce_frames", spec_b.get("debounce_frames", 5))
+    parts = list(layout[1])
+
+    segment_rows, transition_rows, episode_rows = [], [], []
+    codes_by_episode, state_by_episode = {}, {}
+    rep_a, rep_b, regrasp_b = {}, {}, {}
+    for e in failure_eps:
+        episode = failures[e]
+        episode_judgements = [r for r in rows if r["episode_index"] == e]
+        segs, transitions = sg.segment_episode(episode, episode_judgements, debounce)
+        first = sg.representative(segs)
+        codes_by_episode[e] = first.codes
+        state_by_episode[e] = sg.state_before_recovery(segs)
+        for seg in segs:
+            evaluations = []
+            if seg.kind == "failure_attempt" and (seg is first or not seg.has_closure):
+                alignment = al.align_at(
+                    episode, spec_a, episode.pick_start, None, fps, seg.last_frame
+                )
+                evaluations.append(("A", alignment, seg.first_frame if seg is not first else None))
+            if seg.has_closure:
+                alignment = al.align_at(episode, spec_b, seg.anchor_frame, seg.release_frame, fps)
+                evaluations.append(("B", alignment, None))
+            for criterion, alignment, first_frame in evaluations:
+                result = evaluate(
+                    episode, alignment, models[criterion], frozen, layout, config, first_frame
+                )
+                segment_rows.append(
+                    {
+                        "episode": e,
+                        "segment": seg.segment_id,
+                        "kind": seg.kind,
+                        "attempt": seg.attempt,
+                        "criterion": criterion,
+                        "first_frame": seg.first_frame,
+                        "last_frame": seg.last_frame,
+                        "anchor_frame": seg.anchor_frame,
+                        **seg.codes,
+                        **result,
+                    }
+                )
+                if seg is first and criterion == "A":
+                    rep_a[e] = result
+                if seg is first and criterion == "B":
+                    rep_b[e] = result
+                if seg.kind == "regrasp" and seg.segment_id == "regrasp1":
+                    regrasp_b[e] = result
+        transition_rows += [transition_row(episode, t, layout, config, fps) for t in transitions]
+        episode_rows.append(
+            {
+                "episode": e,
+                **first.codes,
+                "attempts": sum(s.kind == "failure_attempt" for s in segs),
+                "regrasps": sum(s.kind == "regrasp" for s in segs),
+                "first_attempt_has_closure": first.has_closure,
+                **{f"A_{p}_departed": rep_a.get(e, {}).get(f"{p}_departed") for p in parts},
+                **{f"A_{p}_departure_s": rep_a.get(e, {}).get(f"{p}_departure_s") for p in parts},
+                **{f"B_{p}_departed": rep_b.get(e, {}).get(f"{p}_departed") for p in parts},
+                "induced_release": first.codes["manner"] == st.INDUCED,
+            }
+        )
+
+    min_n = taxonomy["sample_rules"]["min_n_for_inference"]
+    boot = config["bootstrap"]
+    rng = np.random.default_rng(boot["seed"])
+    robot_eps = [e for e in failure_eps if codes_by_episode[e]["manner"] != st.INDUCED]
+    tables = []
+    for criterion, reps in (("A", rep_a), ("B", rep_b)):
+        loo = frozen["criteria"][
+            config["roles"]["first_attempt" if criterion == "A" else "closure"]
+        ]
+        loo = loo.get("loo_reference", {}).get("part_false_alarm", {})
+        eligible = [e for e in robot_eps if e in reps and reps[e].get("evaluated_frames", 0) > 0]
+        flags = {e: {p: reps[e][f"{p}_departed"] for p in parts} for e in eligible}
+        for level, fn in st.LEVELS.items():
+            for r in st.group_rates(
+                eligible,
+                flags,
+                codes_by_episode,
+                parts,
+                loo,
+                fn,
+                min_n,
+                rng,
+                boot["resamples"],
+                boot["level"],
+            ):
+                tables.append({"criterion": criterion, "level": level, "layer": "robot_side", **r})
+    recovery = []
+    loo_b = spec_b.get("loo_reference", {}).get("part_false_alarm", {})
+    eligible = [
+        e for e in failure_eps if e in regrasp_b and regrasp_b[e].get("evaluated_frames", 0) > 0
+    ]
+    flags = {e: {p: regrasp_b[e][f"{p}_departed"] for p in parts} for e in eligible}
+    for r in st.group_rates(
+        eligible,
+        flags,
+        state_by_episode,
+        parts,
+        loo_b,
+        st.failure_state_key,
+        min_n,
+        rng,
+        boot["resamples"],
+        boot["level"],
+    ):
+        recovery.append({"criterion": "B", "segment": "regrasp1", "grouping": "failure_state", **r})
+
+    executed_at = datetime.now(UTC)
+    run_id = f"{executed_at:%Y%m%dT%H%M%SZ}-{config['run_label']}-{uuid4().hex[:8]}"
+    out = Path(output_root) / config["analysis_id"] / run_id
+    out.mkdir(parents=True)
+    segments_frame = pd.DataFrame(segment_rows)
+    segments_frame.to_csv(out / "segments.csv", index=False)
+    pd.DataFrame(transition_rows).to_csv(out / "transitions.csv", index=False)
+    pd.DataFrame(episode_rows).to_csv(out / "episodes.csv", index=False)
+    pd.DataFrame(tables).to_csv(out / "type_table_robot_side.csv", index=False)
+    pd.DataFrame(recovery).to_csv(out / "recovery_by_failure_state.csv", index=False)
+    l1_cols = (
+        [c for c in segments_frame.columns if c.startswith("l1_")] if len(segments_frame) else []
+    )
+    l1 = (
+        segments_frame[["episode", "segment", "criterion", "stage", "manner", *l1_cols]].copy()
+        if l1_cols
+        else pd.DataFrame()
+    )
+    if len(l1):
+        l1.insert(0, "layer", config["l1"]["label"])
+    l1.to_csv(out / "l1_operator_behaviour.csv", index=False)
+    induced = [r for r in episode_rows if r["induced_release"]]
+    pd.DataFrame(induced).to_csv(out / "induced_release_cases.csv", index=False)
+    shutil.copyfile(config_path, out / "config.json")
+
+    tests = [
+        ("judgement-gate", True, f"{len(rows)} judged rows, episodes {failure_eps}"),
+        ("frozen-config-sha", True, config["frozen_config"]["sha256"]),
+        (
+            "induced-release-excluded-from-robot-side",
+            not any(
+                codes_by_episode[int(e)]["manner"] == st.INDUCED
+                for t in tables
+                for e in t["episodes"].split(",")
+                if e
+            ),
+            f"{len(induced)} INDUCED_RELEASE episodes listed separately",
+        ),
+    ]
+    inputs = [
+        {
+            "source": config["judgements"]["path"],
+            "version": config["judgements"]["produced_by"],
+            "sha256": gate.sha256(config["judgements"]["path"]),
+        },
+        {
+            "source": str(frozen_path),
+            "version": frozen.get("config_version", "v4"),
+            "sha256": config["frozen_config"]["sha256"],
+        },
+        {
+            "source": config["taxonomy"]["path"],
+            "version": taxonomy["version"],
+            "sha256": config["taxonomy"]["sha256"],
+        },
+    ]
+    inputs += [
+        {
+            "source": frozen["inputs"][k]["path"],
+            "version": frozen["inputs"][k]["version"],
+            "sha256": v1.sha256(paths[k]),
+        }
+        for k in ("a02_parquet", "frame_channels", "episodes_jsonl")
+    ]
+    limitations = [
+        "Departure flags describe differences from normal grasp attempts, not causes"
+        " (failures are operator-induced).",
+        "INDUCED_RELEASE is excluded from robot-side tables; recovery is grouped by failure state.",
+        "L1 operator metrics describe operator behaviour and are not robot-side results.",
+        f"Groups with fewer than {min_n} episodes are case descriptions only.",
+    ]
+    if v1.git("status", "--porcelain"):
+        limitations.append(
+            "Working tree had uncommitted changes; git_commit_sha is the base commit."
+        )
+    record = {
+        "schema_version": "0.1.0",
+        "analysis_id": config["analysis_id"],
+        "run_id": run_id,
+        "executed_at": executed_at.isoformat(),
+        "git_commit_sha": v1.git("rev-parse", "--verify", "HEAD"),
+        "data_category": config["data_category"],
+        "inputs": inputs,
+        "config": {"path": str(config_path), "sha256": v1.sha256(config_path)},
+        "command": [sys.executable, "-m", "g1_failure", *command],
+        "environment": {
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "dependencies": {"path": str(lockfile), "sha256": v1.sha256(lockfile)},
+        },
+        "results": {
+            "status": "PASS" if all(ok for _, ok, _ in tests) else "FAIL",
+            "summary": (
+                f"{len(failure_eps)} failure episodes, {len(segment_rows)} segment evaluations"
+            ),
+        },
+        "generated_files": [
+            {"path": str(p.relative_to(out)), "sha256": v1.sha256(p)}
+            for p in sorted(out.rglob("*"))
+            if p.is_file()
+        ],
+        "tests": [
+            {"name": n, "status": "PASS" if ok else "FAIL", "evidence": e} for n, ok, e in tests
+        ],
+        "limitations": limitations,
+        "next_stage_ready": False,
+    }
+    validate("run", record)
+    (out / "run.json").write_text(
+        json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return out

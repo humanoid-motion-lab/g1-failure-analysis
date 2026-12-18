@@ -1,0 +1,30 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A03",
+  "run_label": "failure-application",
+  "data_category": "REAL_G1_FAILURE",
+  "description": "Apply the frozen normal criteria (v4-frozen: A-nobase for the first attempt, B-nobase for attempts with a closure and regrasps) to the judged operator-induced failure episodes 81-117. Reads failure episodes only through the merged judgement file.",
+  "frozen_config": {
+    "path": "configs/t1_1_envelope_v4_frozen.json",
+    "sha256": "de920f6c8775ce1e99b7f6c066a9259208def3bb4b1c078c384889e7836f0eb5"
+  },
+  "taxonomy": {
+    "path": "configs/taxonomy/failure_mode.json",
+    "sha256": "52dcf7fc7e3350e0922f198aaaf8831979e8be888b12d1ac7933f343fe347e48"
+  },
+  "judgements": {
+    "path": "outputs/A01/20261218T053415Z-taxonomy-v1-clips-446e80db/merged_judgements.csv",
+    "produced_by": "review-validate --require-complete --clip-map outputs/A01/20261218T053415Z-taxonomy-v1-clips-446e80db/admin/clip_map.csv --merged-out (judge folder 446e80db)"
+  },
+  "failure_range": [81, 117],
+  "require_all_episodes": true,
+  "roles": {"first_attempt": "A-nobase", "closure": "B-nobase"},
+  "debounce_frames": 5,
+  "bootstrap": {"resamples": 10000, "seed": 20261218, "level": 0.95},
+  "l1": {
+    "smpl_lower_joints": [0, 1, 3, 4, 6, 7],
+    "smpl_upper_joints": [12, 13, 15, 16, 17, 18, 19, 20],
+    "vr_left_wrist_columns": [0, 3],
+    "label": "L1 operator behaviour (not robot-side)"
+  }
+}
