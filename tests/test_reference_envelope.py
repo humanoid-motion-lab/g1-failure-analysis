@@ -326,3 +326,126 @@ def test_calibration_does_not_depend_on_hash_seed(fixture, tmp_path):
         )
         outputs.append(result.stdout)
     assert outputs[0] == outputs[1] and outputs[0].count("\n") > 10
+
+
+# --- departure rule v2 -------------------------------------------------------------
+
+from g1_failure.phase import departure as dp  # noqa: E402
+from g1_failure.reference import calibrate_v2  # noqa: E402
+
+
+def v2_config(root):
+    config = fixture_config(root)
+    config |= {"rule_version": "v2", "config_version": "v2", "run_label": "fixture-v2"}
+    config["departure_time"] = "first run of >= k frames above c"
+    for name, baseline in (("A", [0.0, 0.5]), ("B", [-1.0, -0.5])):
+        spec = config["criteria"][name]
+        spec.pop("k_candidates")
+        spec.pop("k")
+        spec |= {
+            "rule": "v2_baseline_part_rms",
+            "baseline_s": baseline,
+            "k_frames": 10,
+            "c_grid": [round(1 + 0.5 * i, 1) for i in range(40)],
+            "c": None,
+        }
+    return config
+
+
+def test_baseline_correction_removes_offset_and_marks_frames():
+    rel = np.arange(-50, 150)
+    values = np.column_stack([np.full(200, 0.7), np.linspace(0, 1, 200)])
+    usable = np.ones(200, dtype=bool)
+    corrected, mask = dp.baseline_correct(values, rel, usable, (-50, -25))
+    assert mask.sum() == 25 and mask[:25].all()
+    np.testing.assert_allclose(corrected[mask].mean(axis=0), 0.0, atol=1e-12)
+    np.testing.assert_allclose(corrected[:, 0], 0.0, atol=1e-12)
+    assert dp.baseline_correct(values, rel, np.zeros(200, dtype=bool), (-50, -25))[0] is None
+
+
+def test_part_rms_combines_joints_and_ignores_nan():
+    z = np.array([[3.0, 4.0, 1.0], [np.nan, np.nan, 2.0]])
+    rms = dp.part_rms(z, {"two": [0, 1], "one": [2]})
+    np.testing.assert_allclose(rms[0], [np.sqrt(12.5), 1.0])
+    assert np.isnan(rms[1, 0]) and rms[1, 1] == 2.0
+
+
+def test_departure_requires_k_consecutive_frames():
+    score = np.array([0, 5, 5, 0, 5, 5, 5, 5, np.nan, 5, 5, 5], dtype=float)
+    assert dp.runs_above(score, 4) == [(1, 2), (4, 4), (9, 3)]
+    assert dp.departure(score, 4, 4) == (True, 4, 1)
+    assert dp.departure(score, 4, 5) == (False, None, 1)
+
+
+def test_threshold_calibration_picks_smallest_c_per_part():
+    scores = {}
+    for e in range(10):
+        series = np.zeros((60, 2))
+        series[20:40, 0] = e + 1  # part 0: 20-frame run at level e+1
+        series[20:25, 1] = 100  # part 1: run too short to count
+        scores[e] = series
+    table, chosen = dp.calibrate_thresholds(scores, ["p0", "p1"], [1, 5, 9, 10], 10, 0.1)
+    assert chosen == {"p0": 9, "p1": 1}
+    assert next(r for r in table if r["c"] == 5)["p0_false_alarm"] == 0.5
+    assert dp.any_part_false_alarm(scores, ["p0", "p1"], chosen, 10) == 0.1
+    assert dp.calibrate_thresholds(scores, ["p0"], [1, 5], 10, 0.1)[1] == {"p0": None}
+
+
+def test_v2_calibration_run_end_to_end(fixture):
+    (fixture / "config_v2.json").write_text(json.dumps(v2_config(fixture)))
+    validate("envelope-config", json.loads((ROOT / "configs/t1_1_envelope_v2.json").read_text()))
+    out = calibrate_v2.run(
+        fixture / "config_v2.json", fixture / "out", ["envelope-calibrate"], ROOT / "uv.lock"
+    )
+    record = json.loads((out / "run.json").read_text())
+    validate("run", record)
+    tests = {t["name"]: t["status"] for t in record["tests"]}
+    assert tests["loaded-episodes-within-split"] == "PASS"
+    assert tests["no-hand-signal-in-comparison-outputs"] == "PASS"
+    assert tests["criterion-B-anchors-and-baseline"] == "PASS"
+    for name in ("A", "B"):
+        folder = out / f"criterion_{name}"
+        for file in (
+            "c_candidates.csv",
+            "loo_departures.csv",
+            "longest_run_before_after.csv",
+            "stability.csv",
+        ):
+            assert (folder / file).exists(), file
+        assert (folder / "preserved" / "tracking_normal_range.csv").exists()
+        assert (
+            "joint_out_rate:leg_a"
+            in (folder / "preserved" / "loo_runs.csv").read_text().splitlines()[0]
+        )
+    top = (out / "criterion_B" / "multi_edge_top_diff.csv").read_text()
+    assert "baseline_corrected" in top and "raw" in top
+
+
+def test_v2_calibration_does_not_depend_on_hash_seed(fixture, tmp_path):
+    (fixture / "config_v2.json").write_text(json.dumps(v2_config(fixture)))
+    code = textwrap.dedent(
+        f"""
+        import hashlib
+        from pathlib import Path
+        from g1_failure.reference import calibrate_v2
+        out = calibrate_v2.run(Path({str(fixture / "config_v2.json")!r}), Path.cwd() / "out",
+                               ["envelope-calibrate"], Path({str(ROOT / "uv.lock")!r}))
+        for p in sorted(out.rglob("*")):
+            if p.is_file() and p.name != "run.json":
+                print(p.relative_to(out), hashlib.sha256(p.read_bytes()).hexdigest())
+        """
+    )
+    outputs = []
+    for seed in ("0", "31337"):
+        work = tmp_path / f"v2-{seed}"
+        work.mkdir()
+        result = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=work,
+            env=os.environ | {"PYTHONHASHSEED": seed},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        outputs.append(result.stdout)
+    assert outputs[0] == outputs[1] and outputs[0].count("\n") > 20

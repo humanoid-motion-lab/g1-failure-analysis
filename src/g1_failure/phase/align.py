@@ -54,6 +54,7 @@ class Alignment:
     bins: np.ndarray  # per frame bin index, -1 when not used
     post_release: np.ndarray  # per frame bool (criterion B only)
     n_edges: int  # alignment metadata only
+    rel_frames: np.ndarray = None  # per frame offset from the anchor in frames
 
 
 def align(episode, spec, fps):
@@ -81,7 +82,9 @@ def align(episode, spec, fps):
     offset = frame - start
     usable = in_pick & (frame >= start) & (frame < end) & ~post_release
     bins = np.where(usable, offset // bin_frames, -1)
-    return Alignment(anchor, bins.astype(int), post_release & (frame < end), n_edges)
+    return Alignment(
+        anchor, bins.astype(int), post_release & (frame < end), n_edges, frame - anchor
+    )
 
 
 def progress(frame, start, end):

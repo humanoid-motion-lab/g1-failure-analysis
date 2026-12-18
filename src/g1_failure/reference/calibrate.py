@@ -85,7 +85,7 @@ def prepare(episodes, spec, config, columns, tracking_columns):
     return position, tracking, bins, tbins, anchors
 
 
-def criterion_run(name, spec, episodes, config, layout, out_dir, subset=None):
+def criterion_run(name, spec, episodes, config, layout, out_dir, subset=None, joint_rates=False):
     """Calibrate one criterion on `subset` (default: all loaded reference episodes)."""
     columns, parts, tracking_columns, tracking_parts, separated = layout
     position, tracking, bins, tbins, anchors = prepare(
@@ -100,7 +100,10 @@ def criterion_run(name, spec, episodes, config, layout, out_dir, subset=None):
     usable = ev.defined_prefix(full)
     if spec["smoothing"] == "moving_median_3":
         full = smooth(full, usable)
-    loo_rows, loo_envelopes = ev.leave_one_out(per_pos, position, bins, members, parts, spec)
+    labels = [config["joints"][c] for c in columns] if joint_rates else None
+    loo_rows, loo_envelopes = ev.leave_one_out(
+        per_pos, position, bins, members, parts, spec, labels
+    )
     table = ev.false_alarm_table(loo_rows, parts, spec["k_candidates"])
     alpha = config["calibration"]["alpha"]
     chosen = ev.choose_k(table, parts, alpha)

@@ -67,7 +67,7 @@ def longest_run(flags, evaluated):
     return best
 
 
-def leave_one_out(per_episode, values, bins, episodes, parts, spec):
+def leave_one_out(per_episode, values, bins, episodes, parts, spec, joint_labels=None):
     """Per held-out episode: longest out-of-band run per part and frame-level out rate."""
     rows, envelopes = [], {}
     for held in episodes:
@@ -84,6 +84,10 @@ def leave_one_out(per_episode, values, bins, episodes, parts, spec):
             row[f"{part}_longest_run"] = int(runs[columns].max()) if evaluated.any() else 0
             row[f"{part}_out_rate"] = (
                 float(out[evaluated][:, columns].mean()) if evaluated.any() else float("nan")
+            )
+        for j, label in enumerate(joint_labels or []):
+            row[f"joint_out_rate:{label}"] = (
+                float(out[evaluated][:, j].mean()) if evaluated.any() else float("nan")
             )
         rows.append(row)
     return rows, envelopes

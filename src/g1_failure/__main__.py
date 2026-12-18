@@ -17,7 +17,7 @@ import networkx as nx
 
 from g1_failure.graph.export import export_graph
 from g1_failure.preprocessing import t1_0
-from g1_failure.reference import calibrate
+from g1_failure.reference import calibrate, calibrate_v2
 from g1_failure.validation import validate
 
 
@@ -168,7 +168,9 @@ def main(argv=None):
     envelope.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     args = parser.parse_args(command)
     if args.operation == "envelope-calibrate":
-        print(calibrate.run(args.config, args.output_root, command, args.lockfile))
+        rule = json.loads(args.config.read_text(encoding="utf-8")).get("rule_version", "v1")
+        runner = calibrate_v2 if rule == "v2" else calibrate
+        print(runner.run(args.config, args.output_root, command, args.lockfile))
         return
     if args.operation == "validate":
         validate(args.contract, read_json(args.path))
