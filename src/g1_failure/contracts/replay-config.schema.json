@@ -1,0 +1,321 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Judging replay config",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "description",
+    "model",
+    "envelope_config",
+    "clips_config",
+    "render",
+    "pelvis_height_m",
+    "heading",
+    "cameras",
+    "layouts",
+    "banner",
+    "checks",
+    "trial"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "analysis_id": {
+      "const": "A01"
+    },
+    "run_label": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "description": {
+      "type": "string"
+    },
+    "model": {
+      "type": "object",
+      "required": [
+        "path",
+        "urdf",
+        "mesh_root",
+        "sha256sums_sha256",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "urdf": {
+          "type": "string"
+        },
+        "mesh_root": {
+          "type": "string"
+        },
+        "sha256sums_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "repository",
+            "commit",
+            "license"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{40}$"
+            },
+            "license": {
+              "type": "string"
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "envelope_config": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "clips_config": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "render": {
+      "type": "object",
+      "required": [
+        "tile_width",
+        "tile_height",
+        "fovy",
+        "mujoco_gl"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tile_width": {
+          "type": "integer",
+          "minimum": 64
+        },
+        "tile_height": {
+          "type": "integer",
+          "minimum": 64
+        },
+        "fovy": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 170
+        },
+        "mujoco_gl": {
+          "enum": [
+            "egl",
+            "osmesa",
+            "glfw"
+          ]
+        },
+        "gallium_driver": {
+          "type": "string"
+        }
+      }
+    },
+    "pelvis_height_m": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "heading": {
+      "const": "clip_start"
+    },
+    "cameras": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "frame",
+          "pos",
+          "target",
+          "label"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "frame": {
+            "enum": [
+              "world",
+              "body"
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "pos": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "target": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "up": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "fovy": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 170
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minProperties": 1
+    },
+    "layouts": {
+      "type": "object",
+      "required": [
+        "judge",
+        "trial"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "judge": {
+          "type": "object",
+          "required": [
+            "cameras",
+            "columns"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "cameras": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "columns": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "trial": {
+          "type": "object",
+          "required": [
+            "cameras",
+            "columns"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "cameras": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "columns": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "banner": {
+      "type": "object",
+      "required": [
+        "text",
+        "font"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "font": {
+          "type": "string"
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "required": [
+        "gravity_max_error"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "gravity_max_error": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "trial": {
+      "type": "object",
+      "required": [
+        "episode",
+        "output_root"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "episode": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_root": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

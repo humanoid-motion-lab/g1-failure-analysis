@@ -28,21 +28,24 @@
 | 신호 일치도 config | `configs/taxonomy/signal_consistency.json` `ca51f97c…` — 브랜치 `docs/judging-reliability`(PR 미생성, main 미병합) |
 
 ## 병합된 PR
-- main 대상: #1(온보딩), #2(CLAUDE.md 규칙), #6(T1-1 v1–v3, 리뷰 없이 병합 → #7에서 사후 검토 요청), #7(T1-1 v4), #8(taxonomy v1), #9(문헌 근거·PR 규칙), #10(병합 후 전체 검증 규칙)
+- main 대상: #1(온보딩), #2(CLAUDE.md 규칙), #6(T1-1 v1–v3, 리뷰 없이 병합 → #7에서 사후 검토 요청), #7(T1-1 v4), #8(taxonomy v1), #9(문헌 근거·PR 규칙), #10(병합 후 전체 검증 규칙), #11·#12(판정 신뢰도 점검·실패 적용 코드), #13(CLI 수정), #14(Holm·L1·채널 제외·세션 혼재 사전 등록, 병합 커밋 `15599de`)
 - 기능 브랜치 대상(내용은 이후 main 대상 PR로 다시 들어감): #3, #4, #5
 
 ## 판정 진행 상태
-- 37건 영상 판정: 판정자(팀원 4)가 진행 중. 판정 시트는 이 작업에서 열지 않았다.
+- 37건 영상 판정: **아직 시작하지 않았다**(팀원 4 확인, 2026-12-18). 판정 보조용 운동학 재생이 준비된 뒤 시작한다. 판정 시트는 이 작업에서 열지 않았다.
+- 판정 보조 단계(브랜치 `feat/judging-replay`): MuJoCo 운동학 재생. 규칙은 `docs/taxonomy/BLINDING_NOTES.md` "판정 보조 자료" 절, 설정은 `configs/taxonomy/replay.json`. 모델(xr_teleoperate `f7bdf9c`의 `assets/g1` URDF·메시 64개, Apache-2.0)은 저장소 밖 `~/.local/share/humanoid-motion-lab/models/xr_teleoperate-f7bdf9c/g1/`에 두고 `SHA256SUMS`(SHA-256 `fee1c6aa…`)만 고정한다. 정상 참조 1번 시험 재생 → 팀원 4 확인 → 37건 렌더링·새 판정자 폴더 → 단계 PR 하나.
 - 두 번째 판정자 재판정은 하지 않는다. 대신 신호 일치도 점검과, 판정 완료 3일 이상 뒤 같은 8건 자기 재판정(`docs/taxonomy/BLINDING_NOTES.md`).
 
 ## 다음 할 일 (순서)
 1. 37건 판정 완료 → `review-validate --require-complete --clip-map … --merged-out outputs/A01/20261218T053415Z-taxonomy-v1-clips-446e80db/merged_judgements.csv`
-2. 신호 일치도 점검 실행(점검 코드는 아직 없음, config만 고정됨) → 불일치 목록 보고만
+2. 신호 일치도 점검 실행(`review-consistency`) → 불일치 목록 보고만. `teleop.left_hand_joints[0]` 진단(0이 아닌 프레임 경고, 6/7요소 닫힘 검출 차이 목록)을 함께 낸다
 3. `python -m g1_failure failure-apply` (configs/failure_application.json, v4-frozen·taxonomy SHA 고정)
 4. 판정 완료 3일 이상 뒤 자기 재판정 8건 → 축별 일치율·κ
 5. 결과 보고서 작성, A05 비교(팀원 2 정상 그래프)와 연결
 
 ## 아직 정하지 않은 결정
+- ~~80% 규칙 해석~~ → **결정됨(2026-12-18):** 두 해석(한 세션 에피소드의 80% 이상 차지 / 유형 에피소드의 80% 이상이 한 세션) 모두 유지.
+- ~~신호 일치도의 손 명령 요소 0~~ → **결정됨(2026-12-18):** config(`ca51f97c…`)는 바꾸지 않고, 점검 코드에 진단만 추가.
 - `docs/judging-reliability` PR 생성 여부와 신호 일치도 점검 코드의 구현 시점
 - ~~기준 B 판정 불가 구간~~ → **결정됨(2026-12-18):** 실패 적용에서 판정 불가 0.3 s는 실제 평가 시작 기준(주 결과)으로 하고, 명목 시작(−1.0 s) 기준을 민감도로 함께 계산한다(`configs/failure_application.json` `unjudgeable_window`, SHA `5abb300b…`). v4 보정·확인 run의 코드는 명목 기준이었지만, 정상 참조 72건과 확인 9건 모두 평가가 늦게 시작된 경우가 0건이라 두 기준이 같았다. v4-frozen의 c는 바꾸지 않는다. 적용 결과 보고에는 late_eval_start 시도 수를 항상 넣는다.
 - ~~Holm 보정의 검정 묶음~~ → **결정됨(2026-12-18, 실패 데이터 열람 전 사전 등록):** 표 하나(기준 A/B × 병합 단계 L0–L3 × 주 결과/민감도의 조합 하나)를 한 묶음으로 한다. 회복 표는 판정 불가 기준별로 한 묶음. 주 결과와 민감도 표는 따로 보정하고, 모든 행에 `table`(주 결과/민감도), `holm_family`, `holm_family_tests`(묶음 안 검정 수)를 남긴다(`failure_application.json` `holm`).

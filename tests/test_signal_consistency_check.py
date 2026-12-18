@@ -161,3 +161,35 @@ def test_attempt_signals_definitions():
     assert values["finger_gap_while_closed"] == pytest.approx(0.3)
     assert values["max_task_index_in_attempt"] == 1
     assert values["next_close_edge_after_attempt_s"] == pytest.approx(2 / 50)
+
+
+def test_hand_element0_diagnostic_lists_differences_only():
+    closed7 = np.array([0, 0, 1, 1, 1, 0, 0, 0, 1, 1], dtype=bool)
+    element0 = np.zeros(10)
+    element0[6] = 1.0  # element 0 alone closes frame 6 in the 7-element signal
+    signals = {
+        5: {
+            "frame": np.arange(10),
+            "task_index": np.ones(10, dtype=int),
+            "hand_closed": closed7 | (element0 != 0),
+            "hand_closed_6": closed7,
+            "hand_element0": element0,
+            "finger_gap": np.zeros(10),
+        }
+    }
+    rows = [
+        {"episode_index": 5, "attempt": 1, "log_frame_first": 0, "log_frame_last": 4},
+        {"episode_index": 5, "attempt": 2, "log_frame_first": 5, "log_frame_last": 7},
+    ]
+    first, second = consistency.hand_element_diagnostic(rows, signals, 0, 50)
+    assert first["element0_nonzero_frames"] == 0 and not first["closure_detection_differs"]
+    assert second["element0_nonzero_frames"] == 1 and second["closure_detection_differs"]
+    assert "close_edges_in_attempt" in second["differing_signals"]
+
+
+def test_run_writes_hand_element0_diagnostic(setup):
+    out = run(setup)
+    rows = list(csv.DictReader((out / "hand_element0_diagnostic.csv").open()))
+    assert rows and {"element0_nonzero_frames", "closure_detection_differs"} <= set(rows[0])
+    record = json.loads((out / "run.json").read_text())
+    assert any("hand_element0_diagnostic.csv" in x for x in record["limitations"])

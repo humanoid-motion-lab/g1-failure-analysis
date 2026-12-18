@@ -144,6 +144,7 @@ def main(argv=None):
             "review-clips-config",
             "signal-consistency",
             "failure-application-config",
+            "replay-config",
             "reference-split",
             "envelope-config",
         ),
@@ -236,7 +237,21 @@ def main(argv=None):
     l1_builder.add_argument("--config", type=Path, default=Path("configs/failure_application.json"))
     l1_builder.add_argument("--output-root", type=Path, default=Path("outputs"))
     l1_builder.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    replayer = commands.add_parser(
+        "review-replay",
+        help="Kinematic MuJoCo replay for judging support (needs: uv run --group replay)",
+    )
+    replayer.add_argument("--config", type=Path, default=Path("configs/taxonomy/replay.json"))
+    replayer.add_argument("--mode", choices=("trial",), default="trial")
+    replayer.add_argument("--output-root", type=Path, default=Path("outputs"))
+    replayer.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     args = parser.parse_args(command)
+    if args.operation == "review-replay":
+        from g1_failure.replay import run as replay_run
+
+        out, videos = replay_run.trial(args.config, args.output_root, command, args.lockfile)
+        print(f"{out}\n{videos}")
+        return
     if args.operation == "l1-reference":
         print(l1_reference.run(args.config, args.output_root, command, args.lockfile))
         return

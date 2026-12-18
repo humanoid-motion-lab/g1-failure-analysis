@@ -1,0 +1,130 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A01",
+  "run_label": "taxonomy-v1-replay",
+  "description": "Kinematic MuJoCo replay of recorded G1 joint states for judging support. Video stays the primary evidence. Replays observation.state (43 joints, fingers included) and root orientation (wxyz, body to world); pelvis position fixed; heading relative to the first clip frame; no object, no physics, no signal overlay. Same window and clip-relative frame numbers as the taxonomy-v1 judge clips.",
+  "model": {
+    "path": "assets/g1 (g1_body29_hand14.urdf + meshes/)",
+    "urdf": "~/.local/share/humanoid-motion-lab/models/xr_teleoperate-f7bdf9c/g1/g1_body29_hand14.urdf",
+    "mesh_root": "~/.local/share/humanoid-motion-lab/models/xr_teleoperate-f7bdf9c/g1",
+    "sha256sums_sha256": "fee1c6aa54b4249746b7ac5c6b238a7309172d5350054ea6a7f52863bb00cc64",
+    "source": {
+      "repository": "https://github.com/unitreerobotics/xr_teleoperate",
+      "commit": "f7bdf9ce4819a050010ac745c720062cde9a2f63",
+      "license": "Apache-2.0 (repository LICENSE at this commit); the model is modified from unitree_ros g1_29dof_with_hand_rev_1_0 (assets/g1/README.md)",
+      "note": "Meshes and URDF are kept outside the repository; only the SHA list is pinned here. The URDF is byte-identical (git blob 156a5fd5) to the copy used in the earlier A04 work."
+    }
+  },
+  "envelope_config": {
+    "path": "configs/t1_1_envelope_v4_frozen.json",
+    "sha256": "de920f6c8775ce1e99b7f6c066a9259208def3bb4b1c078c384889e7836f0eb5"
+  },
+  "clips_config": {
+    "path": "configs/taxonomy/review_clips.json",
+    "sha256": "a25e5488e3d10badb0d5d29156cb20ec632b76f3d181f9acc8c9f84c162377b4"
+  },
+  "render": {
+    "tile_width": 640,
+    "tile_height": 480,
+    "fovy": 45,
+    "mujoco_gl": "egl",
+    "gallium_driver": "d3d12"
+  },
+  "pelvis_height_m": 0.793,
+  "heading": "clip_start",
+  "cameras": {
+    "front": {
+      "frame": "world",
+      "pos": [
+        2.6,
+        0,
+        1.0
+      ],
+      "target": [
+        0,
+        0,
+        0.6
+      ],
+      "label": "정면"
+    },
+    "side": {
+      "frame": "world",
+      "pos": [
+        0,
+        2.6,
+        1.0
+      ],
+      "target": [
+        0,
+        0,
+        0.6
+      ],
+      "label": "측면(왼쪽)"
+    },
+    "top": {
+      "frame": "world",
+      "pos": [
+        0,
+        0,
+        3.4
+      ],
+      "target": [
+        0,
+        0,
+        0.5
+      ],
+      "up": [
+        1,
+        0,
+        0
+      ],
+      "label": "위"
+    },
+    "head": {
+      "frame": "body",
+      "body": "torso_link",
+      "pos": [
+        0.0576235,
+        0.01753,
+        0.42987
+      ],
+      "target": [
+        0.7319,
+        0.01753,
+        -0.3086
+      ],
+      "fovy": 55,
+      "label": "머리 카메라 위치(근사)"
+    }
+  },
+  "layouts": {
+    "judge": {
+      "cameras": [
+        "front",
+        "side",
+        "top"
+      ],
+      "columns": 3
+    },
+    "trial": {
+      "cameras": [
+        "front",
+        "side",
+        "top",
+        "head"
+      ],
+      "columns": 2
+    }
+  },
+  "banner": {
+    "text": "골반 위치 고정 · 물체 없음 · 물리 없음 · 헤딩: 클립 시작 기준",
+    "font": "/usr/share/fonts/truetype/nanum/NanumGothic.ttf"
+  },
+  "checks": {
+    "gravity_max_error": 0.0001
+  },
+  "trial": {
+    "episode": 1,
+    "output_root": "~/.local/share/humanoid-motion-lab/review/replay-trial"
+  }
+}
