@@ -125,6 +125,9 @@
   },
   "trial": {
     "episode": 1,
-    "output_root": "~/.local/share/humanoid-motion-lab/review/replay-trial"
+    "output_root": "~/.local/share/humanoid-motion-lab/review/replay-trial",
+    "extra_video_roots": [
+      "~/.local/share/humanoid-motion-lab/raw/353a0bf-extra"
+    ]
   }
 }

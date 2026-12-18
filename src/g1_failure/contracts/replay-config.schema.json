@@ -314,6 +314,12 @@
         },
         "output_root": {
           "type": "string"
+        },
+        "extra_video_roots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     }

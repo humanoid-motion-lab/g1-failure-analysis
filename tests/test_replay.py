@@ -111,3 +111,25 @@ def test_render_smoke_when_available():
     views = next(scene.frames(qpos))
     scene.close()
     assert len(views) == 4 and all(v.shape == (120, 160, 3) and v.any() for v in views)
+
+
+def test_find_video_checks_lfs_sha(tmp_path):
+    import hashlib
+
+    raw, extra = tmp_path / "raw", tmp_path / "extra"
+    relative = "videos/chunk-000/ego/episode_000001.mp4"
+    (extra / relative).parent.mkdir(parents=True)
+    (extra / relative).write_bytes(b"video")
+    (raw / "_provenance").mkdir(parents=True)
+    digest = hashlib.sha256(b"video").hexdigest()
+    tree = [{"path": relative, "lfs": {"oid": digest}}]
+    (raw / "_provenance" / "video-tree.json").write_text(json.dumps(tree))
+    path, sha = rr.find_video(raw, [str(extra)], "ego", 1)
+    assert path == extra / relative and sha == digest
+    with pytest.raises(FileNotFoundError):
+        rr.find_video(raw, [], "ego", 1)
+    (extra / relative).write_bytes(b"other")
+    with pytest.raises(ValueError):
+        rr.find_video(raw, [str(extra)], "ego", 1)
+    with pytest.raises(ValueError):
+        rr.find_video(raw, [str(extra)], "ego", 2)

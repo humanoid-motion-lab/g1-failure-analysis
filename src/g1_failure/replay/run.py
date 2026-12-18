@@ -49,6 +49,23 @@ def check_model(model):
     return count
 
 
+def find_video(raw_root, extra_roots, video_key, episode):
+    """Source video from the raw archive or an approved extra folder, checked against the
+    LFS sha256 of the published tree snapshot (raw archive _provenance/video-tree.json)."""
+    relative = f"videos/chunk-000/{video_key}/episode_{int(episode):06d}.mp4"
+    tree = json.loads((Path(raw_root) / "_provenance" / "video-tree.json").read_text())
+    expected = {item["path"]: item.get("lfs", {}).get("oid") for item in tree}.get(relative)
+    if expected is None:
+        raise ValueError(f"{relative} is not in the published video tree snapshot")
+    for root in [Path(raw_root), *(Path(r).expanduser() for r in extra_roots)]:
+        path = root / relative
+        if path.exists():
+            if sha256(path) != expected:
+                raise ValueError(f"{path} differs from the LFS sha256 in video-tree.json")
+            return path, expected
+    raise FileNotFoundError(f"{relative} not found in the raw archive or extra video roots")
+
+
 def pinned(entry, label):
     if sha256(entry["path"]) != entry["sha256"]:
         raise ValueError(f"{label} differs from the pinned SHA-256")
@@ -108,6 +125,10 @@ def trial(config_path, output_root, command, lockfile):
         ROOT_CHANNELS,
     )[episode_id]
     positions, quats, filled, gravity = prepare(episode, start, end)
+    raw_root = ca.raw_root_for(paths["episodes_jsonl"])
+    source, source_sha = find_video(
+        raw_root, config["trial"].get("extra_video_roots", []), clip_config["video_key"], episode_id
+    )
 
     executed_at = datetime.now(UTC)
     run_id = f"{executed_at:%Y%m%dT%H%M%SZ}-{config['run_label']}-trial-{uuid4().hex[:8]}"
@@ -142,14 +163,6 @@ def trial(config_path, output_root, command, lockfile):
             labels(config, names, columns, Path(folder)),
         )
     scene.close()
-    raw_root = ca.raw_root_for(paths["episodes_jsonl"])
-    source = (
-        raw_root
-        / "videos"
-        / "chunk-000"
-        / clip_config["video_key"]
-        / f"episode_{episode_id:06d}.mp4"
-    )
     subprocess.run(
         clips.ffmpeg_command(
             source, ego, start, end, fps, clip_config["overlay"], clip_config["encoder"]
@@ -211,7 +224,7 @@ def trial(config_path, output_root, command, lockfile):
             {
                 "source": f"raw videos/{clip_config['video_key']}/episode_{episode_id:06d}.mp4",
                 "version": envelope["inputs"]["episodes_jsonl"]["version"],
-                "sha256": sha256(source),
+                "sha256": source_sha,
             },
         ],
         "config": {"path": str(config_path), "sha256": sha256(config_path)},
@@ -236,6 +249,7 @@ def trial(config_path, output_root, command, lockfile):
             "Heading is relative to the first clip frame; the head camera is an approximate"
             " position, not the calibrated ego camera.",
             f"Videos are stored outside the repository: {video_dir}",
+            f"Ego source video: {source.parent.parent.parent.parent.name}/... (LFS sha256 match).",
             f"{filled} frames with missing joint values held from the previous frame.",
         ],
         "next_stage_ready": False,
