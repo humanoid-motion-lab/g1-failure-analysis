@@ -58,7 +58,7 @@ def hand_command_summary(command, missing, extreme_tolerance=1e-3, top=5):
     values = command[~missing]
     rounded = np.round(values, 6)
     vectors, counts = np.unique(rounded, axis=0, return_counts=True)
-    order = np.argsort(counts)[::-1]
+    order = np.argsort(-counts, kind="stable")
     low, high = values.min(axis=0), values.max(axis=0)
     at_extreme = (np.abs(values - low) <= extreme_tolerance) | (
         np.abs(values - high) <= extreme_tolerance
