@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Failure-mode judgement signal consistency config",
+  "type": "object",
+  "required": ["schema_version", "config_id", "version", "taxonomy", "rules", "signals", "reference_thresholds", "separation_frame_proxy", "expectations"],
+  "additionalProperties": false,
+  "$defs": {
+    "condition": {
+      "type": "object",
+      "required": ["signal", "op"],
+      "additionalProperties": false,
+      "properties": {
+        "signal": {"type": "string", "minLength": 1},
+        "op": {"enum": ["==", "!=", ">=", "<=", ">", "<", "is_true", "is_false"]},
+        "value": {"type": ["number", "boolean"]},
+        "reference": {"type": "string", "minLength": 1}
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "config_id": {"const": "signal-consistency"},
+    "version": {"type": "string", "pattern": "^v[0-9]+$"},
+    "description": {"type": "string"},
+    "taxonomy": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {"path": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}
+    },
+    "rules": {
+      "type": "object",
+      "required": ["fixed_before_viewing_judgements", "mismatch_action", "modify_judgements", "use_in_analysis", "undetermined"],
+      "additionalProperties": false,
+      "properties": {
+        "fixed_before_viewing_judgements": {"const": true},
+        "mismatch_action": {"const": "list_only"},
+        "modify_judgements": {"const": false},
+        "use_in_analysis": {"const": false},
+        "undetermined": {"const": "skip"},
+        "note": {"type": "string"}
+      }
+    },
+    "signals": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["definition"],
+        "properties": {"definition": {"type": "string", "minLength": 1}}
+      }
+    },
+    "reference_thresholds": {"type": "object"},
+    "separation_frame_proxy": {"type": "string", "minLength": 1},
+    "expectations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["field", "code", "strength"],
+        "additionalProperties": false,
+        "properties": {
+          "field": {"enum": ["stage", "manner", "bag_position", "hand_state", "posture", "recovery"]},
+          "code": {"type": "string", "pattern": "^[A-Z][A-Z_]*$"},
+          "strength": {"enum": ["expected", "advisory", "no_signal"]},
+          "all_of": {"type": "array", "items": {"$ref": "#/$defs/condition"}, "minItems": 1},
+          "note": {"type": "string"}
+        },
+        "if": {"properties": {"strength": {"enum": ["expected", "advisory"]}}},
+        "then": {"required": ["all_of"]}
+      }
+    }
+  }
+}
