@@ -34,6 +34,8 @@
 ## 판정 진행 상태
 - 37건 영상 판정: **아직 시작하지 않았다**(팀원 4 확인, 2026-12-18). 판정 보조용 운동학 재생이 준비된 뒤 시작한다. 판정 시트는 이 작업에서 열지 않았다.
 - 판정 보조 단계(브랜치 `feat/judging-replay`): MuJoCo 운동학 재생. 규칙은 `docs/taxonomy/BLINDING_NOTES.md` "판정 보조 자료" 절, 설정은 `configs/taxonomy/replay.json`. 모델(xr_teleoperate `f7bdf9c`의 `assets/g1` URDF·메시 64개, Apache-2.0)은 저장소 밖 `~/.local/share/humanoid-motion-lab/models/xr_teleoperate-f7bdf9c/g1/`에 두고 `SHA256SUMS`(SHA-256 `fee1c6aa…`)만 고정한다. 정상 참조 1번 시험 재생 → 팀원 4 확인 → 37건 렌더링·새 판정자 폴더 → 단계 PR 하나.
+  - 시험 재생 기록: `outputs/A01/20261218T100122Z-taxonomy-v1-replay-trial-9fa967db`(골반 높이 고정 0.793 m, 공중부양 문제로 교체), `outputs/A01/20261218T102948Z-taxonomy-v1-replay-trial-f0cf90e7`와 `…-9cbc3427`(커밋 40d4ff9, 골반 높이 발·무릎 접지 추정·5프레임 이동 중앙값, 재생 영상 SHA-256 두 번 일치 `3f8d706c…`). 골반 높이는 화면 표시용이며 분석 지표로 쓰지 않는다.
+  - 판정 GUI(`review-gui`): 클립 목록·다음 미판정 클립·재생 시점 자르기(1–5). 37건 렌더링과 새 판정자 폴더는 팀원 4의 GUI 확인 후 진행.
 - 두 번째 판정자 재판정은 하지 않는다. 대신 신호 일치도 점검과, 판정 완료 3일 이상 뒤 같은 8건 자기 재판정(`docs/taxonomy/BLINDING_NOTES.md`).
 
 ## 다음 할 일 (순서)

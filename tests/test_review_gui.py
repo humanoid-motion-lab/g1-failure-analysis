@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from g1_failure import __main__ as cli
+from g1_failure.replay import kinematic as km
 from g1_failure.taxonomy import clips as clip_tools
 from g1_failure.taxonomy import gui, review
 
@@ -18,6 +19,13 @@ ROOT = Path(__file__).resolve().parents[1]
 GUI_CONFIG = ROOT / "configs" / "taxonomy" / "review_gui.json"
 TAXONOMY = ROOT / "configs" / "taxonomy" / "failure_mode.json"
 CLIPS = ["R-0000aa", "R-0000bb"]
+LAYOUT = km.layout_sidecar(
+    ["front", "side", "top", "head"],
+    {"front": "정면", "side": "측면", "top": "위", "head": "머리"},
+    2,
+    640,
+    480,
+)
 OPENED = []
 
 
@@ -44,6 +52,7 @@ def folder(tmp_path, monkeypatch):
     for clip in CLIPS:
         (judge / "clips" / f"{clip}.mp4").write_bytes(b"0123456789" * 10)
     (judge / "replays" / f"{CLIPS[0]}_replay.mp4").write_bytes(b"replay" * 10)
+    (judge / "replays" / f"{CLIPS[0]}_replay_layout.json").write_text(json.dumps(LAYOUT))
     review.write_csv(
         judge / "judge_sheet.csv", review.SHEET_COLUMNS, clip_tools.blank_sheet_rows(CLIPS, sha)
     )
@@ -91,6 +100,10 @@ def test_categories_come_from_taxonomy_and_signals_are_not_sent(folder):
     assert payload["rules"] == taxonomy["review_operations"]
     assert all(c["status"] == "pending" for c in payload["clips"])
     assert payload["clips"][1]["replay"] is None  # no replay -> "재생 없음"
+    assert payload["clips"][0]["layout"] == LAYOUT and payload["clips"][1]["layout"] is None
+    assert [v["id"] for v in payload["replay_views"]] == ["all", "front", "side", "top", "head"]
+    assert [v["key"] for v in payload["replay_views"]] == ["1", "2", "3", "4", "5"]
+    assert any("순서대로" in rule for rule in payload["extra_rules"])
 
 
 def test_saved_sheet_passes_review_validate_and_backs_up(folder, capsys):
@@ -174,9 +187,7 @@ def test_server_refuses_files_outside_allowlist_and_never_reads_clip_map(folder)
         original_chunk = gui.MEDIA_CHUNK
         gui.MEDIA_CHUNK = 30
         try:
-            status, body, headers = get(
-                port, f"/media/clips/{CLIPS[0]}.mp4", {"Range": "bytes=0-"}
-            )
+            status, body, headers = get(port, f"/media/clips/{CLIPS[0]}.mp4", {"Range": "bytes=0-"})
             assert status == 206 and len(body) == 30
             assert headers["Content-Range"] == "bytes 0-29/100"
             status, body, headers = get(
@@ -220,9 +231,35 @@ def test_final_judge_folder_is_refused(tmp_path):
 def test_trial_mode_has_no_judging(tmp_path):
     (tmp_path / "episode_000001_ego.mp4").write_bytes(b"e")
     (tmp_path / "episode_000001_replay.mp4").write_bytes(b"r")
+    (tmp_path / "episode_000001_replay_layout.json").write_text(json.dumps(LAYOUT))
+    (tmp_path / "episode_000002_ego.mp4").write_bytes(b"e")
+    (tmp_path / "episode_000002_replay.mp4").write_bytes(b"r")
+    (tmp_path / "episode_000003_ego.mp4").write_bytes(b"e")  # no replay: not listed
     session = gui.Session(tmp_path, GUI_CONFIG)
     payload = session.payload()
     assert payload["mode"] == "trial" and "taxonomy" not in payload
-    assert set(session.media) == {"episode_000001_ego.mp4", "episode_000001_replay.mp4"}
+    assert [c["clip_id"] for c in payload["clips"]] == ["episode_000001", "episode_000002"]
+    assert payload["clips"][0]["layout"] == LAYOUT and payload["clips"][1]["layout"] is None
+    assert set(session.media) == {
+        f"episode_00000{i}_{kind}.mp4" for i in (1, 2) for kind in ("ego", "replay")
+    }
     with pytest.raises(gui.FolderRefused):
         session.save("episode_000001", [], "a", True)
+
+
+def test_malformed_layout_sidecar_falls_back_to_full_view(tmp_path):
+    path = tmp_path / "x_replay_layout.json"
+    assert gui.read_layout(path) is None
+    path.write_text("not json")
+    assert gui.read_layout(path) is None
+    path.write_text(json.dumps(LAYOUT | {"columns": 1}))  # views outside the grid
+    assert gui.read_layout(path) is None
+    path.write_text(json.dumps(LAYOUT))
+    assert gui.read_layout(path) == LAYOUT
+
+
+def test_page_has_clip_list_next_pending_and_view_keys():
+    page = gui.STATIC.read_text(encoding="utf-8")
+    for marker in ('id="clipList"', 'id="nextPending"', 'id="views"', "function nextPending"):
+        assert marker in page
+    assert "clipSelect" not in page

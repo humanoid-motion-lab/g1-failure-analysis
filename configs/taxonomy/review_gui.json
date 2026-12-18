@@ -17,7 +17,8 @@
     "sheet": "judge_sheet.csv",
     "readme": "README_JUDGE.md",
     "drafts": "gui_drafts.json",
-    "backups_dir": "backups"
+    "backups_dir": "backups",
+    "replay_layout_suffix": "_replay_layout.json"
   },
   "axes": {
     "stage": {
@@ -51,10 +52,12 @@
   },
   "labels": {
     "video": "주 근거",
-    "replay": "보조: 물체 없음 · 골반 위치 고정 · 물리 없음",
-    "no_replay": "재생 없음"
+    "replay": "보조: 골반 높이 추정(발·무릎 접지) · 수평 위치 고정 · 물체 없음 · 물리 없음",
+    "no_replay": "재생 없음",
+    "trial_status": "시험"
   },
   "extra_rules": [
+    "가능하면 순서대로 판정한다. '다음 미판정 클립'은 판정자 폴더의 정해진 순서(시트 순서)를 따른다.",
     "영상과 재생이 다르게 보이면 영상을 따른다.",
     "손 상태·발생 양상·봉투 위치는 재생을 보지 않고 영상만으로 판정한다."
   ],
@@ -62,5 +65,32 @@
   "not_representable_marker": "[NOT_REPRESENTABLE]",
   "never_write": [
     "20261218T053415Z-taxonomy-v1-clips-446e80db"
+  ],
+  "replay_views": [
+    {
+      "id": "all",
+      "label": "전체 4분할",
+      "key": "1"
+    },
+    {
+      "id": "front",
+      "label": "정면",
+      "key": "2"
+    },
+    {
+      "id": "side",
+      "label": "측면",
+      "key": "3"
+    },
+    {
+      "id": "top",
+      "label": "위",
+      "key": "4"
+    },
+    {
+      "id": "head",
+      "label": "머리",
+      "key": "5"
+    }
   ]
 }

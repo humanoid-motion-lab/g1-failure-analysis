@@ -9,9 +9,15 @@
   * { box-sizing:border-box; }
   body { margin:0; font:14px/1.45 system-ui, "Malgun Gothic", "Noto Sans KR", sans-serif;
          background:var(--bg); color:var(--ink); }
-  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:8px 14px;
-           background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  header { padding:6px 14px; background:var(--panel); border-bottom:1px solid var(--line);
+           position:sticky; top:0; z-index:5; }
+  header .bar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
   header .title { font-weight:600; }
+  .cliplist { display:flex; gap:6px; overflow-x:auto; padding:6px 0 2px; white-space:nowrap; }
+  .chip { border:1px solid var(--line); border-radius:14px; padding:2px 10px; background:#fff;
+          font-size:13px; flex:0 0 auto; }
+  .chip .st { margin-left:6px; font-size:12px; }
+  .chip.current { border-color:var(--accent); box-shadow:0 0 0 2px #2457c533; font-weight:600; }
   select, input, textarea, button { font:inherit; }
   button { padding:4px 10px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
@@ -25,6 +31,11 @@
   .vbox .label.primary { color:#9fd29f; font-weight:600; }
   .vbox .label.aux { color:#f2c46d; }
   video { width:100%; max-height:58vh; object-fit:contain; display:block; background:#000; }
+  .views { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px; }
+  .views button { padding:1px 8px; font-size:12px; background:#2a2a2a; color:#ddd; border-color:#444; }
+  .views button.on { background:#f2c46d; color:#111; border-color:#f2c46d; }
+  .crop { position:relative; overflow:hidden; margin:0 auto; background:#000; }
+  .crop.single video { position:absolute; max-height:none; max-width:none; object-fit:fill; }
   [hidden] { display:none !important; }
   .noreplay { display:flex; align-items:center; justify-content:center; height:240px; color:#aaa; }
   .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
@@ -45,9 +56,10 @@
   .err { color:var(--err); font-size:12px; }
   .bad { outline:2px solid var(--err); }
   aside { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px;
-          align-self:start; position:sticky; top:60px; max-height:calc(100vh - 80px); overflow:auto; }
+          align-self:start; position:sticky; top:96px; max-height:calc(100vh - 110px); overflow:auto; }
   aside h2 { font-size:14px; margin:0 0 6px; }
   aside li { margin-bottom:6px; }
+  .status-trial { color:var(--muted); }
   .status-pending { color:var(--muted); } .status-draft { color:var(--warn); } .status-done { color:var(--ok); }
   .msg { padding:6px 10px; border-radius:6px; margin:6px 0; display:none; }
   .msg.show { display:block; } .msg.ok { background:#e8f5ec; } .msg.bad { background:#fdecea; outline:none; }
@@ -59,19 +71,22 @@
 </head>
 <body>
 <header>
-  <span class="title" id="title">판정 GUI</span>
-  <span id="judgeHeader" hidden>
-    클립 <select id="clipSelect"></select>
+  <div class="bar">
+    <span class="title" id="title">판정 GUI</span>
     <span class="progress" id="progress"></span>
-    판정자 <input id="rater" size="10" placeholder="이름">
-  </span>
-  <span class="warnbar" id="nrWarn"></span>
+    <button id="nextPending" hidden>다음 미판정 클립 ▶</button>
+    <span id="raterBox" hidden>판정자 <input id="rater" size="10" placeholder="이름"></span>
+    <span class="warnbar" id="nrWarn"></span>
+  </div>
+  <nav class="cliplist" id="clipList"></nav>
 </header>
 <main id="main">
   <section>
     <div class="videos">
       <div class="vbox"><div class="label primary" id="videoLabel"></div><video id="v" preload="auto" muted playsinline></video></div>
-      <div class="vbox"><div class="label aux" id="replayLabel"></div><video id="r" preload="auto" muted playsinline></video>
+      <div class="vbox"><div class="label aux" id="replayLabel"></div>
+        <div class="views" id="views"></div>
+        <div class="crop" id="rcrop"><video id="r" preload="auto" muted playsinline></video></div>
         <div class="noreplay" id="noReplay" hidden></div></div>
     </div>
     <div class="controls">
@@ -80,7 +95,7 @@
       <button id="fwd1">+1</button><button id="fwd10">+10</button>
       속도 <select id="speed"></select>
       <span class="frame" id="frame">프레임 –</span>
-      <span class="progress"><kbd>Space</kbd> 재생/정지 · <kbd>←</kbd><kbd>→</kbd> 1프레임 · <kbd>Shift</kbd>+화살표 10프레임 · <kbd>[</kbd><kbd>]</kbd> 시작/끝 기록</span>
+      <span class="progress"><kbd>Space</kbd> 재생/정지 · <kbd>←</kbd><kbd>→</kbd> 1프레임 · <kbd>Shift</kbd>+화살표 10프레임 · <kbd>1</kbd>–<kbd>5</kbd> 재생 시점 · <span id="recordKeys"><kbd>[</kbd><kbd>]</kbd> 시작/끝 기록</span></span>
     </div>
     <div id="judgeArea" hidden>
       <div class="row">
@@ -113,8 +128,10 @@ const el = (tag, props = {}, ...kids) => {
   for (const kid of kids) if (kid != null) node.append(kid);
   return node;
 };
-const STATUS = { pending: "미판정", draft: "작성 중", done: "완료" };
+const STATUS = { pending: "미판정", draft: "작성 중", done: "완료", trial: "시험" };
 let S = null, clip = null, attempts = [], active = 0, dirty = false, errors = [];
+let view = "all";
+try { view = localStorage.getItem("g1-review-view") || "all"; } catch (e) { view = "all"; }
 const v = $("v"), r = $("r");
 
 function fps() { return S.fps; }
@@ -148,11 +165,13 @@ function loadVideos(c) {
   v.pause(); r.pause(); $("play").textContent = "재생 ▶";
   v.src = "/media/" + encodeURI(c.video);
   if (c.replay) {
-    r.hidden = false; $("noReplay").hidden = true; r.src = "/media/" + encodeURI(c.replay);
+    $("rcrop").hidden = false; $("views").hidden = false; $("noReplay").hidden = true;
+    r.src = "/media/" + encodeURI(c.replay);
   } else {
-    r.removeAttribute("src"); r.load(); r.hidden = true;
+    r.removeAttribute("src"); r.load(); $("rcrop").hidden = true; $("views").hidden = true;
     $("noReplay").hidden = false; $("noReplay").textContent = S.labels.no_replay;
   }
+  renderViews();
   const rate = Number($("speed").value);
   v.playbackRate = rate; r.playbackRate = rate;
   const start = Number(new URLSearchParams(location.search).get("frame")) || 0;
@@ -163,6 +182,43 @@ function loadVideos(c) {
     seekFrame(start);
     if (c.replay) ready(r, 1, "loadedmetadata").then(() => { r.currentTime = v.currentTime; });
   });
+}
+
+// ---- replay view (CSS crop of the tiled replay; nothing is re-rendered) ------------------
+function viewAvailable(id) {
+  if (id === "all") return true;
+  return !!(clip && clip.layout && clip.layout.views.some((x) => x.id === id));
+}
+function setView(id) {
+  if (!viewAvailable(id)) return;
+  view = id;
+  try { localStorage.setItem("g1-review-view", id); } catch (e) { /* 저장 불가해도 화면은 동작 */ }
+  renderViews();
+}
+function renderViews() {
+  const box = $("views"); box.replaceChildren();
+  for (const b of S.replay_views) {
+    const ok = viewAvailable(b.id);
+    const btn = el("button", { text: `${b.key} ${b.label}`, title: ok ? `단축키 ${b.key}` : "이 재생에는 없는 시점",
+      class: view === b.id ? "on" : "", onclick: () => setView(b.id) });
+    btn.disabled = !ok;
+    box.append(btn);
+  }
+  const crop = $("rcrop");
+  const layout = clip && clip.layout;
+  const tileView = layout && view !== "all" && layout.views.find((x) => x.id === view);
+  if (!tileView) {
+    crop.classList.remove("single"); crop.removeAttribute("style"); r.removeAttribute("style");
+    return;
+  }
+  const ratio = layout.tile_width / layout.tile_height;
+  crop.classList.add("single");
+  crop.style.aspectRatio = `${layout.tile_width} / ${layout.tile_height}`;
+  crop.style.width = `min(100%, calc(58vh * ${ratio}))`;
+  r.style.width = `${layout.columns * 100}%`;
+  r.style.height = `${layout.rows * 100}%`;
+  r.style.left = `${-tileView.column * 100}%`;
+  r.style.top = `${-tileView.row * 100}%`;
 }
 
 function setupControls() {
@@ -181,6 +237,9 @@ function setupControls() {
     if (e.code === "Space") { e.preventDefault(); togglePlay(); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); if (!v.paused) togglePlay(); seekFrame(current() - step); }
     else if (e.key === "ArrowRight") { e.preventDefault(); if (!v.paused) togglePlay(); seekFrame(current() + step); }
+    else if (!e.ctrlKey && !e.metaKey && !e.altKey && S.replay_views.some((b) => b.key === e.key)) {
+      setView(S.replay_views.find((b) => b.key === e.key).id);
+    }
     else if (S.mode === "judge" && e.key === "[") recordFrame("clip_frame_first");
     else if (S.mode === "judge" && e.key === "]") recordFrame("clip_frame_last");
   });
@@ -294,11 +353,25 @@ function renderAttempts() {
 }
 
 function renderHeader() {
-  const select = $("clipSelect"); const keep = select.value; select.replaceChildren();
-  S.clips.forEach((c, k) => select.append(el("option", { value: c.clip_id, text: `${k + 1}. ${c.clip_id} — ${STATUS[c.status]}` })));
-  select.value = keep || (clip && clip.clip_id) || S.clips[0].clip_id;
+  const list = $("clipList"); list.replaceChildren();
+  let currentChip = null;
+  S.clips.forEach((c, k) => {
+    const label = S.mode === "judge" ? `${k + 1}. ${c.clip_id}` : c.clip_id;
+    const chip = el("button", { class: "chip" + (clip && clip.clip_id === c.clip_id ? " current" : ""),
+      title: "이 클립 열기", onclick: () => openClip(c.clip_id) },
+      label, el("span", { class: `st status-${c.status}`, text: STATUS[c.status] }));
+    if (clip && clip.clip_id === c.clip_id) currentChip = chip;
+    list.append(chip);
+  });
+  if (currentChip) currentChip.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (S.mode !== "judge") {
+    $("progress").textContent = `시험 영상 ${S.clips.length}개`;
+    return;
+  }
   const done = S.clips.filter((c) => c.status === "done").length;
-  $("progress").textContent = `완료 ${done} / ${S.clips.length}`;
+  const pending = S.clips.filter((c) => c.status === "pending").length;
+  $("progress").textContent = `완료 ${done} / ${S.clips.length} · 미판정 ${pending}`;
+  $("nextPending").disabled = pending === 0;
   const nr = S.not_representable;
   $("nrWarn").style.display = nr >= 3 ? "block" : "none";
   $("nrWarn").textContent = `NOT_REPRESENTABLE ${nr}건: 판정을 멈추고 taxonomy v2를 검토하세요`;
@@ -322,22 +395,39 @@ async function save(markDone) {
 }
 
 async function openClip(id) {
-  if (clip && dirty) await save(false);
+  if (clip && clip.clip_id === id) return;
   const c = S.clips.find((x) => x.clip_id === id);
+  if (S.mode !== "judge") {
+    clip = c; loadVideos(c); renderHeader();
+    $("title").textContent = `시험 재생 비교 · ${S.folder} · ${c.clip_id} · 영상 ${c.frames}프레임 / 재생 ${c.replay_frames}프레임`;
+    return;
+  }
+  // 다른 클립으로 옮기기 전에 작성 중인 내용을 자동 저장한다. 저장이 거부되면 옮기지 않는다.
+  if (clip && dirty && !(await save(false))) return;
   attempts = JSON.parse(JSON.stringify((S.drafts[id] || {}).attempts || []));
   active = 0; errors = []; dirty = false; $("msg").className = "msg";
   loadVideos(c); renderHeader(); renderAttempts();
 }
+function nextPending() {
+  // 판정자 폴더의 정해진 순서(시트 순서)에서 현재 클립 다음의 첫 미판정 클립.
+  const start = clip ? S.clips.findIndex((c) => c.clip_id === clip.clip_id) : -1;
+  for (let k = 1; k <= S.clips.length; k++) {
+    const c = S.clips[(start + k) % S.clips.length];
+    if (c.status === "pending" && c.clip_id !== (clip && clip.clip_id)) return openClip(c.clip_id);
+  }
+  setMsg("미판정 클립이 없습니다.", true);
+}
 
 function setupJudge() {
-  $("judgeHeader").hidden = false; $("judgeArea").hidden = false; $("rulesPanel").hidden = false;
+  $("raterBox").hidden = false; $("nextPending").hidden = false;
+  $("judgeArea").hidden = false; $("rulesPanel").hidden = false;
   $("title").textContent = `판정 GUI · taxonomy ${S.taxonomy.version}`;
   $("rater").value = S.rater || "";
   $("rater").oninput = () => { dirty = true; };
   for (const rule of S.rules) $("rules").append(el("li", { text: rule }));
   for (const rule of S.extra_rules) $("extraRules").append(el("li", { text: rule }));
   for (const ax of S.taxonomy.axes) $("evidenceRules").append(el("li", {}, `${ax.label_ko}: `, el("span", { class: `badge ${ax.evidence_kind}`, text: ax.evidence })));
-  $("clipSelect").onchange = (e) => openClip(e.target.value);
+  $("nextPending").onclick = nextPending;
   $("addAttempt").onclick = () => { attempts.push(blankAttempt(attempts.length + 1)); active = attempts.length - 1; dirty = true; renderAttempts(); };
   $("save").onclick = () => save(false);
   $("done").onclick = () => save(true);
@@ -347,9 +437,8 @@ function setupJudge() {
 
 function setupTrial() {
   $("main").classList.add("trial");
-  const c = S.clips[0];
-  $("title").textContent = `시험 재생 비교 · ${S.folder} · 영상 ${c.frames}프레임 / 재생 ${c.replay_frames}프레임`;
-  loadVideos(c);
+  $("recordKeys").hidden = true;
+  openClip(S.clips[0].clip_id);
 }
 
 (async () => {

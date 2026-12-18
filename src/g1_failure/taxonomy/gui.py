@@ -4,8 +4,9 @@ The judge sees the real clip (primary evidence) next to the kinematic replay (su
 and writes judgements that pass the same checks as review-validate.
 
 Blinding and independence:
-- Only files inside the judge folder (clips, replays, judge_sheet.csv, README_JUDGE.md, the
-  GUI's own drafts and backups) and the taxonomy file are read. The browser receives only the
+- Only files inside the judge folder (clips, replays and their tile-layout sidecars,
+  judge_sheet.csv, README_JUDGE.md, the GUI's own drafts and backups) and the taxonomy file
+  are read. The browser receives only the
   taxonomy parts needed for judging (axes, categories, video criteria, reason codes, operating
   rules); signal descriptions (auxiliary_event), the blinding episode list and the scope text
   are never sent. Clip maps, rerate lists, episode numbers and signals are never read.
@@ -35,6 +36,38 @@ CHOICE_FIELDS = {"confidence": ("H", "M", "L"), "occlusion": ("Y", "N")}
 
 class FolderRefused(Exception):
     pass
+
+
+def read_layout(path):
+    """Replay tile layout sidecar (grid and view labels only); None if absent or malformed."""
+    if not path.exists():
+        return None
+    try:
+        layout = json.loads(path.read_text(encoding="utf-8"))
+        columns, rows = int(layout["columns"]), int(layout["rows"])
+        views = [
+            {
+                "id": str(v["id"]),
+                "label": str(v["label"]),
+                "column": int(v["column"]),
+                "row": int(v["row"]),
+            }
+            for v in layout["views"]
+        ]
+        width, height = int(layout["tile_width"]), int(layout["tile_height"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    if columns < 1 or rows < 1 or width < 1 or height < 1:
+        return None
+    if any(not (0 <= v["column"] < columns and 0 <= v["row"] < rows) for v in views):
+        return None
+    return {
+        "columns": columns,
+        "rows": rows,
+        "tile_width": width,
+        "tile_height": height,
+        "views": views,
+    }
 
 
 def taxonomy_view(taxonomy, gui):
@@ -139,22 +172,30 @@ class Session:
             self._trial_mode()
 
     def _trial_mode(self):
-        ego = sorted(self.folder.glob("episode_*_ego.mp4"))
-        replay = sorted(self.folder.glob("episode_*_replay.mp4"))
-        if len(ego) != 1 or len(replay) != 1:
-            raise FolderRefused("neither a judge folder nor a replay-trial folder")
+        """Replay-trial folder: every episode_*_ego.mp4 with its episode_*_replay.mp4."""
+        suffix = self.gui["layout"]["replay_layout_suffix"]
         self.mode = "trial"
-        self.media = {ego[0].name: ego[0], replay[0].name: replay[0]}
-        self.clips = [
-            {
-                "clip_id": ego[0].name.removesuffix("_ego.mp4"),
-                "video": ego[0].name,
-                "replay": replay[0].name,
-                "frames": clip_tools.frame_count(ego[0]),
-                "replay_frames": clip_tools.frame_count(replay[0]),
-                "status": "trial",
-            }
-        ]
+        self.clips = []
+        for ego in sorted(self.folder.glob("episode_*_ego.mp4")):
+            stem = ego.name.removesuffix("_ego.mp4")
+            replay = self.folder / f"{stem}_replay.mp4"
+            if not replay.exists():
+                continue
+            self.media[ego.name] = ego
+            self.media[replay.name] = replay
+            self.clips.append(
+                {
+                    "clip_id": stem,
+                    "video": ego.name,
+                    "replay": replay.name,
+                    "layout": read_layout(self.folder / f"{stem}{suffix}"),
+                    "frames": clip_tools.frame_count(ego),
+                    "replay_frames": clip_tools.frame_count(replay),
+                    "status": "trial",
+                }
+            )
+        if not self.clips:
+            raise FolderRefused("neither a judge folder nor a replay-trial folder")
 
     def _judge_mode(self):
         layout = self.gui["layout"]
@@ -186,11 +227,14 @@ class Session:
                 "clip_id": clip_id,
                 "video": f"{layout['clips_dir']}/{video.name}",
                 "replay": None,
+                "layout": None,
                 "frames": clip_tools.frame_count(video),
             }
             if replay.exists():
                 self.media[f"{layout['replays_dir']}/{replay.name}"] = replay
                 entry["replay"] = f"{layout['replays_dir']}/{replay.name}"
+                sidecar = replay.with_name(f"{clip_id}{layout['replay_layout_suffix']}")
+                entry["layout"] = read_layout(sidecar)
             self.clips.append(entry)
         self.frames = {c["clip_id"]: c["frames"] for c in self.clips}
         drafts = self.folder / layout["drafts"]
@@ -216,6 +260,7 @@ class Session:
     def payload(self):
         common = {"mode": self.mode, "fps": self.fps, "speeds": self.gui["speeds"]}
         common["labels"] = self.gui["labels"]
+        common["replay_views"] = self.gui["replay_views"]
         if self.mode == "trial":
             return common | {"folder": self.folder.name, "clips": self.clips}
         return common | {
