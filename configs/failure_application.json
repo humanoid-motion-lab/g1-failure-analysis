@@ -250,5 +250,11 @@
     "resamples": 10000,
     "seed": 20261218,
     "rationale": "Robot-side episodes whose first attempt and first regrasp were both evaluated with criterion B. Per part, the paired departure difference (first - regrasp) is tested by random sign flips (two-sided on the summed difference). Within-episode, so the session is held fixed. One Holm family per unjudgeable basis; the nominal-start table is 민감도."
+  },
+  "l1_normal_reference": {
+    "path": "configs/l1_normal_reference.json",
+    "sha256": "4de9749b5ae39cf06ea6f665eef4b83f27d31b1df2fcac327c2a00d285ecb048",
+    "run_id": "20261218T093744Z-l1-normal-reference-b31a752d",
+    "rule": "Pre-registered before failure data are read. Same split as the joint criteria (reference 72 / confirm 9) and the same alignment (criterion A pick start, criterion B longest-closure edge). Normal value = reference median; normal range = reference leave-one-out 95th percentile of |log(value / median of the others)|. No threshold (c) calibration; reported descriptively as 조작자 행동 차이 (operator behaviour difference). Computed from normal episodes 0-80 only. Metrics: SMPL lower and upper body activity (VR left-wrist path removed, see l1.excluded_metrics). The same run holds the normal channel audit that channel_exclusions must equal."
   }
 }

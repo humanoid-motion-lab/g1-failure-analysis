@@ -1,5 +1,5 @@
 {
-  "run_id": "20261218T092556Z-l1-normal-reference-f482a9b7",
+  "run_id": "20261218T093744Z-l1-normal-reference-b31a752d",
   "label": "조작자 행동 차이",
   "description": "Normal reference median per L1 metric; normal range = reference leave-one-out 95th percentile of |log(value / median of the others)|. Descriptive only: no threshold (c) calibration, no inference.",
   "percentile": 95,
@@ -29,10 +29,6 @@
       18,
       19,
       20
-    ],
-    "vr_left_wrist_columns": [
-      0,
-      3
     ]
   },
   "reference_episodes": [
@@ -141,15 +137,6 @@
           "ratio_low": 0.714677069856787,
           "ratio_high": 1.3992333631193572,
           "reference_episodes": 72
-        },
-        "l1_vr_left_wrist_path_per_s": {
-          "status": "undefined_no_signal_in_reference",
-          "reference_episodes_with_value": 72,
-          "reference_median": null,
-          "loo_abs_log_ratio_percentile": null,
-          "ratio_low": null,
-          "ratio_high": null,
-          "reference_episodes": 0
         }
       }
     },
@@ -173,17 +160,163 @@
           "ratio_low": 0.7018176614230505,
           "ratio_high": 1.4248715228572846,
           "reference_episodes": 72
-        },
-        "l1_vr_left_wrist_path_per_s": {
-          "status": "undefined_no_signal_in_reference",
-          "reference_episodes_with_value": 72,
-          "reference_median": null,
-          "loo_abs_log_ratio_percentile": null,
-          "ratio_low": null,
-          "ratio_high": null,
-          "reference_episodes": 0
         }
       }
+    }
+  },
+  "channel_audit": {
+    "episodes": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80
+    ],
+    "raw_files_digest_sha256": "94b9d075bf345b97723d7768f6d889163b877bba49ec74dbe41e658c8b41991b",
+    "rule": "element constant (zero included) or missing in every frame of every audited normal episode = no signal; excluded from analysis metrics",
+    "no_signal_in_normal": {
+      "action.wbc": [
+        26,
+        40
+      ],
+      "observation.cpp_rotation_offset": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "teleop.left_hand_joints": [
+        0
+      ],
+      "teleop.planner_facing": [
+        0,
+        1,
+        2
+      ],
+      "teleop.planner_height": [
+        0
+      ],
+      "teleop.planner_mode": [
+        0
+      ],
+      "teleop.planner_movement": [
+        0,
+        1,
+        2
+      ],
+      "teleop.planner_speed": [
+        0
+      ],
+      "teleop.right_hand_joints": [
+        0
+      ],
+      "teleop.vr_3pt_orientation": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "teleop.vr_3pt_position": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
     }
   }
 }
