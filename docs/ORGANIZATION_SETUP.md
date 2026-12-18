@@ -14,4 +14,4 @@ GitHub CLI 로컬 계정은 인증 상태 검사에서 토큰이 무효로 보�
 
 현재 경로의 `.git`은 빈 읽기 전용 마운트다. 같은 경로에서 Git 메타데이터를 쓸 수 있는 환경이 확보되면 `git status`로 재확인하고, 저장소가 여전히 없을 때만 `git init -b main`을 실행한다. 첫 커밋에는 원본 기획서를 별도 커밋으로 남긴 뒤 개정본 및 Phase 0 산출물을 후속 커밋으로 기록할 수 있다.
 
-현재 루트에서 Git을 초기화할 수 없는 동안 `outputs/phase0-history.bundle`에 원본 기획서 커밋과 Phase 0 개정 커밋을 보관한다. 별도 탐색 디렉터리에서 `git clone /home/geonug/humanoid/outputs/phase0-history.bundle phase0-review`로 이력을 검토할 수 있다. 이 접근은 현재 작업 디렉터리의 Git 마운트를 변경하지 않는다.
+현재 루트에서 Git을 초기화할 수 없는 동안 `outputs/phase0-history.bundle`에 원본 기획서 커밋과 Phase 0 개정 커밋을 보관한다. 별도 탐색 디렉터리에서 `git clone <저장소 루트>/outputs/phase0-history.bundle phase0-review`로 이력을 검토할 수 있다. 이 접근은 현재 작업 디렉터리의 Git 마운트를 변경하지 않는다.
