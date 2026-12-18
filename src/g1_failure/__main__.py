@@ -18,6 +18,7 @@ import networkx as nx
 from g1_failure.graph.export import export_graph
 from g1_failure.preprocessing import t1_0
 from g1_failure.reference import calibrate, calibrate_v2
+from g1_failure.taxonomy import clips, review
 from g1_failure.validation import validate
 
 
@@ -137,6 +138,8 @@ def main(argv=None):
             "joint-graph",
             "run",
             "frame-channels-config",
+            "failure-taxonomy",
+            "review-clips-config",
             "reference-split",
             "envelope-config",
         ),
@@ -159,6 +162,21 @@ def main(argv=None):
     channels.add_argument("--config", type=Path, default=Path("configs/t1_0_frame_channels.json"))
     channels.add_argument("--output-root", type=Path, default=Path("outputs"))
     channels.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    clip_parser = commands.add_parser(
+        "review-clips",
+        help="Blind failure-mode review clips from the release at $G1_DATA_ROOT",
+    )
+    clip_parser.add_argument(
+        "--config", type=Path, default=Path("configs/taxonomy/review_clips.json")
+    )
+    clip_parser.add_argument("--output-root", type=Path, default=Path("outputs"))
+    clip_parser.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    sheet = commands.add_parser("review-validate", help="Validate a failure-mode review sheet")
+    sheet.add_argument("sheet", type=Path)
+    sheet.add_argument("--taxonomy", type=Path, default=Path("configs/taxonomy/failure_mode.json"))
+    sheet.add_argument("--clip-map", type=Path, help="admin clip_map.csv for clip IDs and merge")
+    sheet.add_argument("--merged-out", type=Path, help="write judged rows with episode/log frames")
+    sheet.add_argument("--require-complete", action="store_true")
     envelope = commands.add_parser(
         "envelope-calibrate",
         help="T1-1/T1-2 calibration on the normal reference split (no failure episodes)",
@@ -173,6 +191,47 @@ def main(argv=None):
     freeze.add_argument("--config", type=Path, default=Path("configs/t1_1_envelope_v3.json"))
     freeze.add_argument("--out", type=Path, default=Path("configs/t1_1_envelope_v3_frozen.json"))
     args = parser.parse_args(command)
+    if args.operation == "review-clips":
+        data_root = os.environ.get("G1_DATA_ROOT")
+        if not data_root:
+            parser.error("G1_DATA_ROOT must point to the raw release directory")
+        review_root = os.environ.get("G1_REVIEW_ROOT", clips.DEFAULT_REVIEW_ROOT)
+        admin_root = os.environ.get("G1_REVIEW_ADMIN_ROOT", clips.DEFAULT_REVIEW_ADMIN_ROOT)
+        admin_dir, judge_dir, rerate_dir = clips.run(
+            args.config,
+            data_root,
+            review_root,
+            admin_root,
+            args.output_root,
+            command,
+            args.lockfile,
+        )
+        print(f"admin: {admin_dir}\njudge: {judge_dir}\nrerate: {rerate_dir}")
+        return
+    if args.operation == "review-validate":
+        taxonomy, taxonomy_sha = review.load_taxonomy(args.taxonomy)
+        clip_map = review.read_clip_map(args.clip_map) if args.clip_map else None
+        columns, rows = review.read_csv(args.sheet)
+        errors, summary = review.validate_sheet(
+            columns,
+            rows,
+            taxonomy,
+            taxonomy_sha,
+            set(clip_map) if clip_map else None,
+            args.require_complete,
+        )
+        for error in errors:
+            print(f"ERROR {error}")
+        print(json.dumps(summary))
+        if errors:
+            raise SystemExit(1)
+        if args.merged_out:
+            if clip_map is None:
+                parser.error("--merged-out requires --clip-map")
+            merged = review.merge_with_clip_map(rows, clip_map)
+            review.write_csv(args.merged_out, review.MERGED_COLUMNS, merged)
+        print(f"PASS review sheet: {args.sheet}")
+        return
     if args.operation == "envelope-freeze":
         selected = calibrate_v2.freeze(args.calibration_run, args.config, args.out)
         print(f"{args.out}: {selected}")
