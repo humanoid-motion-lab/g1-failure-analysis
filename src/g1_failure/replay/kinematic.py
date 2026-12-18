@@ -1,9 +1,12 @@
 """Kinematic replay of recorded G1 joint states for judging support (no physics, no object).
 
 Input per frame: observation.state (43 joints, from the A02 series) and the root orientation
-(wxyz, body to world). The pelvis position is not in the data, so it is fixed; the heading is
-taken relative to the first frame of the clip. Finger joints replay the recorded state. No
-command or departure signal is drawn (judging stays independent of the signal checks).
+(wxyz, body to world). The pelvis position is not in the data: its horizontal position is
+fixed, and its height is estimated per frame so that the lowest point of the feet and knees
+touches the floor (z = 0), then smoothed with a short moving median. This height is for display
+only and is never used as an analysis metric. The heading is taken relative to the first frame
+of the clip. Finger joints replay the recorded state. No command or departure signal is drawn
+(judging stays independent of the signal checks).
 
 mujoco is an optional dependency (dependency group "replay"); it is imported only when
 rendering, so the rest of the package and the CLI work without it.
@@ -96,14 +99,52 @@ def window_rows(frames, start, end):
     return rows
 
 
+def moving_median(values, width):
+    """Centred moving median over an odd window; the ends are padded with the edge values."""
+    values = np.asarray(values, dtype=float)
+    if width < 1 or width % 2 == 0:
+        raise ValueError("smoothing width must be a positive odd number of frames")
+    half = width // 2
+    padded = np.pad(values, (half, half), mode="edge")
+    windows = np.lib.stride_tricks.sliding_window_view(padded, width)
+    return np.median(windows, axis=1)
+
+
+def ground_heights(lowest_at_zero, width):
+    """Pelvis heights that put the lowest contact point on z = 0, then a moving median.
+
+    lowest_at_zero: per-frame lowest z of the contact meshes with the pelvis at z = 0.
+    Returns (smoothed heights, raw heights)."""
+    raw = -np.asarray(lowest_at_zero, dtype=float)
+    if not np.isfinite(raw).all():
+        raise ValueError("lowest contact point is not finite in every frame")
+    return moving_median(raw, width), raw
+
+
 def qpos_frames(joint_qposadr, nq, joint_names, positions, quats, pelvis_height):
-    """(n, nq) qpos: free joint [x y z qw qx qy qz] then each named joint at its address."""
+    """(n, nq) qpos: free joint [x y z qw qx qy qz] then each named joint at its address.
+
+    pelvis_height is a scalar or one height per frame; x and y stay 0 (horizontal fixed)."""
     out = np.zeros((len(positions), nq))
-    out[:, 2] = pelvis_height
+    out[:, 2] = np.broadcast_to(np.asarray(pelvis_height, dtype=float), (len(positions),))
     out[:, 3:7] = quats
     for j, name in enumerate(joint_names):
         out[:, joint_qposadr[name]] = positions[:, j]
     return out
+
+
+def layout_sidecar(names, labels, columns, tile_width, tile_height):
+    """Tile layout of a replay video for the GUI view crop (no episode or signal content)."""
+    return {
+        "columns": columns,
+        "rows": -(-len(names) // columns),
+        "tile_width": tile_width,
+        "tile_height": tile_height,
+        "views": [
+            {"id": name, "label": labels[name], "column": i % columns, "row": i // columns}
+            for i, name in enumerate(names)
+        ],
+    }
 
 
 def tile(images, columns):
@@ -179,6 +220,34 @@ class Scene:
             for i in range(self.model.njnt)
             if self.model.joint(i).name
         }
+
+    def lowest_points(self, qpos, bodies):
+        """Per-frame lowest world z of the mesh geoms on the given bodies (forward kinematics).
+
+        Only mesh geoms count (the visual sole and knee shells, not the collision spheres);
+        hands, fingers and arms are never in the list."""
+        mujoco, model = self.mujoco, self.model
+        ids = {model.body(name).id for name in bodies}
+        meshes = []
+        for g in range(model.ngeom):
+            if model.geom_bodyid[g] in ids and model.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
+                mesh = model.geom_dataid[g]
+                start, count = model.mesh_vertadr[mesh], model.mesh_vertnum[mesh]
+                meshes.append((g, np.asarray(model.mesh_vert[start : start + count], float)))
+        found = {int(model.geom_bodyid[g]) for g, _ in meshes}
+        if found != ids:
+            raise ValueError("a contact body has no mesh geom")
+        data = mujoco.MjData(model)
+        out = np.empty(len(qpos))
+        for i, row in enumerate(qpos):
+            data.qpos[:] = row
+            data.qpos[2] = 0.0
+            mujoco.mj_kinematics(model, data)
+            out[i] = min(
+                data.geom_xpos[g][2] + (verts @ data.geom_xmat[g].reshape(3, 3)[2]).min()
+                for g, verts in meshes
+            )
+        return out
 
     def gl_renderer(self):
         from OpenGL import GL

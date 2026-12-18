@@ -2,7 +2,7 @@
   "schema_version": "0.1.0",
   "analysis_id": "A01",
   "run_label": "taxonomy-v1-replay",
-  "description": "Kinematic MuJoCo replay of recorded G1 joint states for judging support. Video stays the primary evidence. Replays observation.state (43 joints, fingers included) and root orientation (wxyz, body to world); pelvis position fixed; heading relative to the first clip frame; no object, no physics, no signal overlay. Same window and clip-relative frame numbers as the taxonomy-v1 judge clips.",
+  "description": "Kinematic MuJoCo replay of recorded G1 joint states for judging support. Video stays the primary evidence. Replays observation.state (43 joints, fingers included) and root orientation (wxyz, body to world); horizontal pelvis position fixed; pelvis height estimated per frame from foot and knee ground contact (display only); heading relative to the first clip frame; no object, no physics, no signal overlay. Same window and clip-relative frame numbers as the taxonomy-v1 judge clips.",
   "model": {
     "path": "assets/g1 (g1_body29_hand14.urdf + meshes/)",
     "urdf": "~/.local/share/humanoid-motion-lab/models/xr_teleoperate-f7bdf9c/g1/g1_body29_hand14.urdf",
@@ -30,7 +30,20 @@
     "mujoco_gl": "egl",
     "gallium_driver": "d3d12"
   },
-  "pelvis_height_m": 0.793,
+  "pelvis_height": {
+    "method": "lowest_contact_on_floor",
+    "contact_bodies": [
+      "left_ankle_roll_link",
+      "right_ankle_roll_link",
+      "left_knee_link",
+      "right_knee_link"
+    ],
+    "smoothing": {
+      "kind": "moving_median",
+      "frames": 5
+    },
+    "note": "화면 표시용 추정이다. 매 프레임 순운동학으로 양 발바닥 링크(ankle_roll)와 양 무릎 링크의 시각 메시 최저점을 구해 그 점이 바닥(z=0)에 닿도록 골반 높이를 정하고, 5프레임 이동 중앙값으로 평활한다. 손·손가락·팔 링크는 제외한다. 수평 위치는 고정한다. 이 높이는 분석 지표나 판정 근거 신호로 쓰지 않는다."
+  },
   "heading": "clip_start",
   "cameras": {
     "front": {
@@ -102,9 +115,10 @@
       "cameras": [
         "front",
         "side",
-        "top"
+        "top",
+        "head"
       ],
-      "columns": 3
+      "columns": 2
     },
     "trial": {
       "cameras": [
@@ -117,7 +131,7 @@
     }
   },
   "banner": {
-    "text": "골반 위치 고정 · 물체 없음 · 물리 없음 · 헤딩: 클립 시작 기준",
+    "text": "골반 높이: 발·무릎 접지 추정 · 수평 위치 고정 · 물체 없음 · 물리 없음 · 헤딩: 클립 시작 기준",
     "font": "/usr/share/fonts/truetype/nanum/NanumGothic.ttf"
   },
   "checks": {

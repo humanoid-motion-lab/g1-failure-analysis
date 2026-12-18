@@ -91,7 +91,12 @@ def test_replay_config_pins_frozen_inputs():
         assert rr.sha256(ROOT / config[key]["path"]) == config[key]["sha256"]
     assert config["heading"] == "clip_start"
     assert "헤딩: 클립 시작 기준" in config["banner"]["text"]
-    assert set(config["layouts"]["judge"]["cameras"]) == {"front", "side", "top"}
+    assert config["layouts"]["judge"]["cameras"] == ["front", "side", "top", "head"]
+    assert config["banner"]["text"].startswith("골반 높이: 발·무릎 접지 추정 · 수평 위치 고정")
+    height = config["pelvis_height"]
+    assert height["smoothing"]["frames"] % 2 == 1
+    assert "분석 지표" in height["note"] and "쓰지 않는다" in height["note"]
+    assert not any(k in b for b in height["contact_bodies"] for k in ("hand", "wrist", "elbow"))
     assert "head" in config["layouts"]["trial"]["cameras"]
 
 
@@ -106,11 +111,52 @@ def test_render_smoke_when_available():
     joints = [n for n in scene.qposadr if n.endswith("_joint")]
     qpos = km.qpos_frames(
         scene.qposadr, scene.model.nq, joints, np.zeros((2, len(joints))),
-        np.array([[1, 0, 0, 0]] * 2), config["pelvis_height_m"],
+        np.array([[1, 0, 0, 0]] * 2), 0.0,
     )  # fmt: skip
+    lowest = scene.lowest_points(qpos, config["pelvis_height"]["contact_bodies"])
+    heights, _ = km.ground_heights(lowest, 1)
+    # Zero joint angles: straight legs, the pelvis about 0.7-0.85 m above the soles.
+    assert np.all((heights > 0.6) & (heights < 0.9))
+    qpos[:, 2] = heights
+    after = scene.lowest_points(qpos, config["pelvis_height"]["contact_bodies"]) + heights
+    assert np.allclose(after, 0.0, atol=1e-9)
     views = next(scene.frames(qpos))
     scene.close()
     assert len(views) == 4 and all(v.shape == (120, 160, 3) and v.any() for v in views)
+
+
+def test_moving_median_is_centred_and_edge_padded():
+    values = [0.0, 0.0, 9.0, 0.0, 0.0, 1.0, 1.0]
+    assert km.moving_median(values, 1).tolist() == values
+    assert km.moving_median(values, 3).tolist() == [0, 0, 0, 0, 0, 1, 1]
+    assert km.moving_median([5.0, 1.0, 2.0], 5).tolist() == [5.0, 2.0, 2.0]
+    with pytest.raises(ValueError):
+        km.moving_median(values, 4)
+
+
+def test_ground_heights_put_lowest_point_on_floor_and_smooth():
+    lowest = np.array([-0.79, -0.79, -0.50, -0.79, -0.79])
+    smoothed, raw = km.ground_heights(lowest, 3)
+    assert raw.tolist() == [0.79, 0.79, 0.50, 0.79, 0.79]
+    assert np.allclose(smoothed, 0.79)
+    with pytest.raises(ValueError):
+        km.ground_heights([np.nan, -0.7], 1)
+
+
+def test_qpos_frames_accept_per_frame_heights():
+    qpos = km.qpos_frames({"j": 7}, 8, ["j"], np.zeros((3, 1)), [[1, 0, 0, 0]] * 3, [0.7, 0.8, 0.9])
+    assert qpos[:, 2].tolist() == [0.7, 0.8, 0.9]
+    assert not qpos[:, :2].any()
+
+
+def test_layout_sidecar_has_tile_positions_only():
+    labels = {"front": "정면", "side": "측면", "top": "위", "head": "머리"}
+    layout = km.layout_sidecar(["front", "side", "top", "head"], labels, 2, 640, 480)
+    assert (layout["columns"], layout["rows"]) == (2, 2)
+    assert [(v["id"], v["column"], v["row"]) for v in layout["views"]] == [
+        ("front", 0, 0), ("side", 1, 0), ("top", 0, 1), ("head", 1, 1),
+    ]  # fmt: skip
+    assert set(layout) == {"columns", "rows", "tile_width", "tile_height", "views"}
 
 
 def test_find_video_checks_lfs_sha(tmp_path):

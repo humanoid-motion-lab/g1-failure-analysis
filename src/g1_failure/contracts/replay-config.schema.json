@@ -11,7 +11,7 @@
     "envelope_config",
     "clips_config",
     "render",
-    "pelvis_height_m",
+    "pelvis_height",
     "heading",
     "cameras",
     "layouts",
@@ -153,9 +153,51 @@
         }
       }
     },
-    "pelvis_height_m": {
-      "type": "number",
-      "exclusiveMinimum": 0
+    "pelvis_height": {
+      "type": "object",
+      "required": [
+        "method",
+        "contact_bodies",
+        "smoothing",
+        "note"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "const": "lowest_contact_on_floor"
+        },
+        "contact_bodies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "smoothing": {
+          "type": "object",
+          "required": [
+            "kind",
+            "frames"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "moving_median"
+            },
+            "frames": {
+              "type": "integer",
+              "minimum": 1,
+              "multipleOf": 1
+            }
+          }
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     },
     "heading": {
       "const": "clip_start"

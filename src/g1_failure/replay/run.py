@@ -16,6 +16,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+import numpy as np
+
 from g1_failure.reference import calibrate as v1
 from g1_failure.reference import channel_audit as ca
 from g1_failure.reference import data
@@ -140,14 +142,17 @@ def trial(config_path, output_root, command, lockfile):
     columns = config["layouts"]["trial"]["columns"]
     scene = km.Scene(config["model"], config["render"], config["cameras"], names)
     renderer = scene.gl_renderer()
-    qpos = km.qpos_frames(
-        scene.qposadr,
-        scene.model.nq,
-        envelope["joints"],
-        positions,
-        quats,
-        config["pelvis_height_m"],
+    height_config = config["pelvis_height"]
+    at_zero = km.qpos_frames(
+        scene.qposadr, scene.model.nq, envelope["joints"], positions, quats, 0.0
     )
+    lowest = scene.lowest_points(at_zero, height_config["contact_bodies"])
+    heights, raw_heights = km.ground_heights(lowest, height_config["smoothing"]["frames"])
+    qpos = km.qpos_frames(
+        scene.qposadr, scene.model.nq, envelope["joints"], positions, quats, heights
+    )
+    # After smoothing the lowest contact point sits at lowest + height (0 before smoothing).
+    contact_gap = lowest + heights
     overlay = {"frame_font": clip_config["overlay"]["font"], "text_font": config["banner"]["font"]}
     replay = video_dir / f"episode_{episode_id:06d}_replay.mp4"
     ego = video_dir / f"episode_{episode_id:06d}_ego.mp4"
@@ -163,6 +168,22 @@ def trial(config_path, output_root, command, lockfile):
             labels(config, names, columns, Path(folder)),
         )
     scene.close()
+    layout_path = video_dir / f"episode_{episode_id:06d}_replay_layout.json"
+    layout_path.write_text(
+        json.dumps(
+            km.layout_sidecar(
+                names,
+                {name: config["cameras"][name]["label"] for name in names},
+                columns,
+                config["render"]["tile_width"],
+                config["render"]["tile_height"],
+            ),
+            indent=2,
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     subprocess.run(
         clips.ffmpeg_command(
             source, ego, start, end, fps, clip_config["overlay"], clip_config["encoder"]
@@ -180,8 +201,22 @@ def trial(config_path, output_root, command, lockfile):
         "filled_frames": filled,
         "gravity_max_error": gravity,
         "gl_renderer": renderer,
+        "pelvis_height_display_only": {
+            "method": height_config["method"],
+            "contact_bodies": height_config["contact_bodies"],
+            "smoothing_frames": height_config["smoothing"]["frames"],
+            "smoothed_min_m": round(float(heights.min()), 4),
+            "smoothed_max_m": round(float(heights.max()), 4),
+            "raw_min_m": round(float(raw_heights.min()), 4),
+            "raw_max_m": round(float(raw_heights.max()), 4),
+            "contact_gap_after_smoothing_m": [
+                round(float(contact_gap.min()), 4),
+                round(float(contact_gap.max()), 4),
+            ],
+        },
         "videos": {"replay": str(replay), "ego": str(ego)},
         "video_sha256": {"replay": sha256(replay), "ego": sha256(ego)},
+        "replay_layout": {"path": str(layout_path), "sha256": sha256(layout_path)},
     }
     (out / "trial_summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -193,6 +228,12 @@ def trial(config_path, output_root, command, lockfile):
             "frame-counts-match-clip-window",
             replay_frames == ego_frames == written == end - start,
             f"replay {replay_frames}, ego {ego_frames}, window {end - start}",
+        ),
+        (
+            "pelvis-height-finite",
+            bool(np.isfinite(heights).all()),
+            f"display-only height {heights.min():.3f}..{heights.max():.3f} m; lowest contact"
+            f" point after smoothing {contact_gap.min():+.4f}..{contact_gap.max():+.4f} m",
         ),
         (
             "root-orientation-convention",
@@ -245,7 +286,11 @@ def trial(config_path, output_root, command, lockfile):
             {"name": n, "status": "PASS" if ok else "FAIL", "evidence": e} for n, ok, e in tests
         ],
         "limitations": [
-            "Kinematic replay only: no object, pelvis position fixed, no physics or contact.",
+            "Kinematic replay only: no object, horizontal pelvis position fixed, no physics or"
+            " contact.",
+            "Pelvis height is a display-only estimate (lowest foot/knee mesh point on the floor,"
+            f" {height_config['smoothing']['frames']}-frame moving median); it is not an analysis"
+            " metric.",
             "Heading is relative to the first clip frame; the head camera is an approximate"
             " position, not the calibrated ego camera.",
             f"Videos are stored outside the repository: {video_dir}",
