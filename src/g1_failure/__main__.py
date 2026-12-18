@@ -15,6 +15,7 @@ from uuid import uuid4
 
 import networkx as nx
 
+from g1_failure.application import apply as failure_apply
 from g1_failure.graph.export import export_graph
 from g1_failure.preprocessing import t1_0
 from g1_failure.reference import calibrate, calibrate_v2, confirm
@@ -141,6 +142,7 @@ def main(argv=None):
             "failure-taxonomy",
             "review-clips-config",
             "signal-consistency",
+            "failure-application-config",
             "reference-split",
             "envelope-config",
         ),
@@ -233,6 +235,15 @@ def main(argv=None):
                 args.lockfile,
             )
         )
+    applier = commands.add_parser(
+        "failure-apply", help="Apply frozen normal criteria to judged failure episodes"
+    )
+    applier.add_argument("--config", type=Path, default=Path("configs/failure_application.json"))
+    applier.add_argument("--output-root", type=Path, default=Path("outputs"))
+    applier.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    args = parser.parse_args(command)
+    if args.operation == "failure-apply":
+        print(failure_apply.run(args.config, args.output_root, command, args.lockfile))
         return
     if args.operation == "envelope-confirm":
         print(confirm.run(args.config, args.output_root, command, args.lockfile))

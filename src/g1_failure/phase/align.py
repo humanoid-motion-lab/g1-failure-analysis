@@ -60,10 +60,8 @@ class Alignment:
 def align(episode, spec, fps):
     """Bin every frame of an episode for one criterion; -1 marks unused frames."""
     frame = episode.frame
-    bin_frames = spec["bin_frames"]
-    in_pick = (frame >= episode.pick_start) & (frame < episode.pick_end)
-    post_release = np.zeros(len(frame), dtype=bool)
     n_edges = 0
+    release = None
     if spec["anchor"] == "pick_start":
         anchor = episode.pick_start
     elif spec["anchor"] == "close_edge":
@@ -74,14 +72,28 @@ def align(episode, spec, fps):
         if chosen is None:
             return None
         anchor = int(frame[chosen[0]])
-        post_release = frame >= (frame[chosen[1]] if chosen[1] < len(frame) else frame[-1] + 1)
+        release = int(frame[chosen[1]]) if chosen[1] < len(frame) else None
     else:
         raise ValueError(f"unknown anchor {spec['anchor']}")
+    return align_at(episode, spec, anchor, release, fps, n_edges=n_edges)
+
+
+def align_at(episode, spec, anchor, release, fps, last_frame=None, n_edges=0):
+    """Bin frames around an explicit anchor frame.
+
+    release: frame of the anchor closure's release (frames at or after it are post-release);
+    None means no release inside the episode. last_frame: optional inclusive upper bound
+    (e.g. the end of a judged attempt). Frames outside the publisher pick phase are unused.
+    """
+    frame = episode.frame
+    in_pick = (frame >= episode.pick_start) & (frame < episode.pick_end)
+    post_release = frame >= release if release is not None else np.zeros(len(frame), dtype=bool)
     start = anchor - round(spec["window_s"][0] * fps)
     end = anchor + round(spec["window_s"][1] * fps)
-    offset = frame - start
     usable = in_pick & (frame >= start) & (frame < end) & ~post_release
-    bins = np.where(usable, offset // bin_frames, -1)
+    if last_frame is not None:
+        usable &= frame <= last_frame
+    bins = np.where(usable, (frame - start) // spec["bin_frames"], -1)
     return Alignment(
         anchor, bins.astype(int), post_release & (frame < end), n_edges, frame - anchor
     )
