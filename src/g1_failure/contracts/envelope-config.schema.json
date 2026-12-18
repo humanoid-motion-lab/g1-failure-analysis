@@ -196,6 +196,35 @@
         "family": {
           "type": "string",
           "minLength": 1
+        },
+        "unjudgeable_after_start_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "loo_reference": {
+          "type": "object",
+          "required": [
+            "part_false_alarm",
+            "any_part_false_alarm"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "part_false_alarm": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "any_part_false_alarm": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
         }
       },
       "allOf": [
@@ -415,7 +444,8 @@
       "enum": [
         "v1",
         "v2",
-        "v3"
+        "v3",
+        "v4"
       ]
     },
     "config_version": {
@@ -439,7 +469,8 @@
           "rule": {
             "enum": [
               "prefer_first_with_all_parts",
-              "lowest_any_part"
+              "lowest_any_part",
+              "v4_relative_early"
             ]
           },
           "variants": {
@@ -469,6 +500,18 @@
           },
           "note": {
             "type": "string"
+          },
+          "preferred": {
+            "type": "string"
+          },
+          "early_s": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "early_max": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
           }
         }
       }
@@ -494,7 +537,38 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "components": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "calibration_run_id",
+              "calibration_config_sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "calibration_run_id": {
+                "type": "string"
+              },
+              "calibration_config_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "frozen_config_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
         }
+      }
+    },
+    "calibration_history": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
       }
     }
   }

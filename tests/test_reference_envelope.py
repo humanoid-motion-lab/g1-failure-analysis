@@ -578,3 +578,164 @@ def test_v3_run_selection_and_freeze(fixture):
     )
     with pytest.raises(ValueError):
         calibrate_v2.freeze(out, fixture / "config.json", fixture / "bad.json")
+
+
+# --- v4 selection, merge freeze and confirmation ------------------------------------
+
+from g1_failure.reference import confirm  # noqa: E402
+
+
+def v4_config(root):
+    config = v3_config(root)
+    config |= {"rule_version": "v4", "config_version": "v4", "run_label": "fixture-v4-calibration"}
+    b_short, b_guard = config["criteria"]["B-short"], config["criteria"]["B-guard"]
+    config["criteria"] = {
+        "B-nobase": b_short | {"baseline_s": None},
+        "B-short": b_short,
+        "B-guard": b_guard,
+    }
+    config["selection"] = {
+        "B": {
+            "rule": "v4_relative_early",
+            "variants": ["B-nobase", "B-short", "B-guard"],
+            "preferred": "B-nobase",
+            "early_s": 0.3,
+            "early_max": 0.2,
+            "tie_tolerance": 0.02,
+        }
+    }
+    config["sensitivity"]["exclude_flag"] = {v: "multi_close_edge" for v in config["criteria"]}
+    return config
+
+
+def test_evaluation_start_per_variant(tmp_path):
+    config = v4_config(tmp_path)
+    starts = {v: calibrate_v2._eval_start_s(s) for v, s in config["criteria"].items()}
+    assert starts == {"B-nobase": -1.0, "B-short": -0.8, "B-guard": -0.3}
+    assert calibrate_v2._eval_start_s(v3_config(tmp_path)["criteria"]["A-base"]) == 0.5
+    assert calibrate_v2._eval_start_s(v3_config(tmp_path)["criteria"]["A-nobase"]) == 0.0
+
+
+def v4_stub(complete=True, any_part=0.2, early=0.1):
+    return {
+        "all_parts_have_c": complete,
+        "any_part_false_alarm": any_part,
+        "early_fraction_relative": early,
+    }
+
+
+@pytest.mark.parametrize(
+    "stubs, expected, unjudgeable",
+    [
+        (
+            {"B-nobase": v4_stub(), "B-short": v4_stub(any_part=0.1), "B-guard": v4_stub()},
+            "B-nobase",
+            False,
+        ),
+        (
+            {
+                "B-nobase": v4_stub(early=0.5),
+                "B-short": v4_stub(any_part=0.25),
+                "B-guard": v4_stub(any_part=0.20),
+            },
+            "B-guard",
+            False,
+        ),
+        (
+            {
+                "B-nobase": v4_stub(early=0.5),
+                "B-short": v4_stub(any_part=0.21, early=0.05),
+                "B-guard": v4_stub(any_part=0.20, early=0.15),
+            },
+            "B-short",
+            False,
+        ),
+        (
+            {
+                "B-nobase": v4_stub(early=0.5),
+                "B-short": v4_stub(early=0.3),
+                "B-guard": v4_stub(early=0.6),
+            },
+            "B-short",
+            True,
+        ),
+        (
+            {"B-nobase": v4_stub(False), "B-short": v4_stub(False), "B-guard": v4_stub(False)},
+            None,
+            False,
+        ),
+    ],
+)
+def test_v4_selection_rule(tmp_path, stubs, expected, unjudgeable):
+    choice = calibrate_v2.select_variants(v4_config(tmp_path), stubs)["B"]
+    assert choice["chosen"] == expected
+    assert ("unjudgeable_after_start_s" in choice) is unjudgeable
+
+
+def test_clopper_pearson_known_values():
+    assert confirm.clopper_pearson(0, 9) == (0.0, 0.3363)
+    low, high = confirm.clopper_pearson(4, 9)
+    assert 0.13 < low < 0.14 and 0.78 < high < 0.79
+
+
+def calibrate_and_freeze(fixture):
+    (fixture / "config_v3.json").write_text(json.dumps(v3_config(fixture)))
+    out3 = calibrate_v2.run(fixture / "config_v3.json", fixture / "out3", ["x"], ROOT / "uv.lock")
+    calibrate_v2.freeze(out3, fixture / "config_v3.json", fixture / "frozen_v3.json")
+    (fixture / "config_v4.json").write_text(json.dumps(v4_config(fixture)))
+    out4 = calibrate_v2.run(fixture / "config_v4.json", fixture / "out4", ["x"], ROOT / "uv.lock")
+    assert json.loads((out4 / "run.json").read_text())["results"]["status"] == "PASS"
+    summary = json.loads((out4 / "calibration_summary.json").read_text())
+    assert {"early_fraction_relative", "early_uniform_expectation", "eval_start_s"} <= set(
+        summary["B-nobase"]
+    )
+    selected = calibrate_v2.freeze_merge(
+        fixture / "frozen_v3.json",
+        out4,
+        fixture / "config_v4.json",
+        fixture / "frozen_v4.json",
+        out3,
+    )
+    return selected
+
+
+def test_freeze_merge_combines_a_and_b(fixture):
+    selected = calibrate_and_freeze(fixture)
+    frozen = json.loads((fixture / "frozen_v4.json").read_text())
+    validate("envelope-config", frozen)
+    assert frozen["stage"] == "confirmation" and selected["A"] == "A-nobase"
+    assert set(frozen["criteria"]) == {"A-nobase", selected["B"]}
+    assert set(frozen["frozen_from"]["components"]) == set(frozen["criteria"])
+    assert all("loo_reference" in spec for spec in frozen["criteria"].values())
+
+
+def test_confirmation_run_and_stop_rule(fixture):
+    calibrate_and_freeze(fixture)
+    out = confirm.run(
+        fixture / "frozen_v4.json", fixture / "conf", ["envelope-confirm"], ROOT / "uv.lock"
+    )
+    record = json.loads((out / "run.json").read_text())
+    validate("run", record)
+    assert json.loads((out / "episodes_read.json").read_text()) == list(range(0, 13))
+    tests = {t["name"]: t["status"] for t in record["tests"]}
+    assert tests["loaded-episodes-within-split"] == "PASS"
+    assert tests["no-hand-signal-in-comparison-outputs"] == "PASS"
+    counts = (out / "criterion_A-nobase" / "confirm_counts.csv").read_text()
+    assert "n8_without_flagged_30" in counts and "ANY" in counts
+    # a forced stop: every part flags when c is tiny and one confirm episode suffices
+    frozen = json.loads((fixture / "frozen_v4.json").read_text())
+    frozen["calibration"]["confirm_stop_count"] = 1
+    for spec in frozen["criteria"].values():
+        spec["c"] = {p: 0.01 for p in spec["c"]}
+    (fixture / "frozen_stop.json").write_text(json.dumps(frozen))
+    stopped = confirm.run(fixture / "frozen_stop.json", fixture / "conf2", ["x"], ROOT / "uv.lock")
+    record = json.loads((stopped / "run.json").read_text())
+    assert record["results"]["status"] == "FAIL"
+    assert any(t["name"].endswith("stop-rule") and t["status"] == "FAIL" for t in record["tests"])
+
+
+def test_confirm_refuses_unfrozen_config(fixture):
+    config = v4_config(fixture) | {"stage": "confirmation"}
+    (fixture / "unfrozen.json").write_text(json.dumps(config))
+    with pytest.raises(ValueError):
+        confirm.run(fixture / "unfrozen.json", fixture / "x", ["x"], ROOT / "uv.lock")
