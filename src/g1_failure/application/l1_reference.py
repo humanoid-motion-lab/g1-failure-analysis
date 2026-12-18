@@ -63,10 +63,19 @@ def episode_metrics(episodes, spec, l1, fps):
 
 
 def normal_range(values_by_episode, references, percentile):
-    """Reference median and LOO |log ratio| percentile for each metric."""
+    """Reference median and LOO |log ratio| percentile for each metric.
+
+    A metric whose value is zero (or missing) in every reference episode has no normal range;
+    it is kept with status "undefined_no_signal_in_reference" instead of being dropped.
+    """
     metrics = sorted({m for v in values_by_episode.values() for m in v})
     result = {}
     for metric in metrics:
+        present = [
+            values_by_episode[e][metric]
+            for e in references
+            if e in values_by_episode and values_by_episode[e][metric] is not None
+        ]
         values = {
             e: values_by_episode[e][metric]
             for e in references
@@ -78,7 +87,15 @@ def normal_range(values_by_episode, references, percentile):
             if len(values) > 1
         ]
         bound = float(np.percentile(logs, percentile)) if logs else None
+        if bound is not None:
+            status = "defined"
+        elif present and not values:
+            status = "undefined_no_signal_in_reference"
+        else:
+            status = "undefined_insufficient_reference"
         result[metric] = {
+            "status": status,
+            "reference_episodes_with_value": len(present),
             "reference_median": float(np.median(list(values.values()))) if values else None,
             "loo_abs_log_ratio_percentile": bound,
             "ratio_low": float(np.exp(-bound)) if bound is not None else None,
@@ -184,6 +201,12 @@ def run(config_path, output_root, command, lockfile, percentile=95):
     shutil.copyfile(config_path, out / "config.json")
     low, high = split["forbidden_range"]
     outside = [r for r in confirm_rows if r["outside_normal_range"]]
+    undefined = sorted(
+        f"{letter}:{metric}:{m['status']}"
+        for letter, c in criteria.items()
+        for metric, m in c["metrics"].items()
+        if m["status"] != "defined"
+    )
     tests = [
         (
             "loaded-episodes-within-split",
@@ -192,13 +215,14 @@ def run(config_path, output_root, command, lockfile, percentile=95):
             f"read {len(episodes)} normal episodes, none in {low}-{high}",
         ),
         (
-            "all-metrics-have-normal-range",
+            "every-metric-has-range-or-recorded-reason",
             all(
-                m["loo_abs_log_ratio_percentile"] is not None
+                (m["status"] == "defined") == (m["loo_abs_log_ratio_percentile"] is not None)
                 for c in criteria.values()
                 for m in c["metrics"].values()
             ),
-            f"{sum(len(c['metrics']) for c in criteria.values())} metric x criterion ranges",
+            f"{sum(len(c['metrics']) for c in criteria.values())} metric x criterion entries;"
+            f" undefined: {', '.join(undefined) or 'none'}",
         ),
     ]
     limitations = [
@@ -207,6 +231,12 @@ def run(config_path, output_root, command, lockfile, percentile=95):
         f"Confirm-set values outside the normal range: {len(outside)} of {len(confirm_rows)}"
         " (descriptive check only, not used to tune).",
     ]
+    if undefined:
+        limitations.append(
+            "No normal range (value zero or missing in every reference episode): "
+            + ", ".join(undefined)
+            + ". Their failure-episode values are reported without a ratio or range flag."
+        )
     if v1.git("status", "--porcelain"):
         limitations.append(
             "Working tree had uncommitted changes; git_commit_sha is the base commit."

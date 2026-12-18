@@ -403,3 +403,13 @@ def test_application_requires_matching_frozen_l1(setup):
         (setup / f"{name}.json").write_text(json.dumps(variant))
         with pytest.raises(ValueError):
             fa.run(setup / f"{name}.json", setup / "out", ["failure-apply"], ROOT / "uv.lock")
+
+
+def test_l1_metric_without_signal_is_recorded_not_dropped():
+    values = {e: {"m": 0.0, "n": 1.0 + e / 10} for e in range(1, 6)}
+    ranges = lr.normal_range(values, [1, 2, 3, 4, 5], 95)
+    assert ranges["m"]["status"] == "undefined_no_signal_in_reference"
+    assert ranges["m"]["reference_episodes_with_value"] == 5
+    assert ranges["m"]["loo_abs_log_ratio_percentile"] is None
+    assert ranges["n"]["status"] == "defined"
+    assert lr.compare(0.5, ranges["m"]) == (None, None)
