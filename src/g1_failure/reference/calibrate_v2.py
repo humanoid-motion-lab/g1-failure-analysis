@@ -28,7 +28,10 @@ from g1_failure.validation import validate
 def prepare(episodes, spec, config, columns):
     """Raw and baseline-corrected values with evaluation bins (baseline frames excluded)."""
     fps = config["fps"]
-    baseline = [round(x * fps) for x in spec["baseline_s"]]
+    baseline = (
+        None if spec.get("baseline_s") is None else [round(x * fps) for x in spec["baseline_s"]]
+    )
+    guard = None if spec.get("guard_s") is None else [round(x * fps) for x in spec["guard_s"]]
     raw, corrected, raw_bins, eval_bins, rel, anchors = {}, {}, {}, {}, {}, []
     for number, episode in episodes.items():
         alignment = al.align(episode, spec, fps)
@@ -37,7 +40,13 @@ def prepare(episodes, spec, config, columns):
             continue
         values = episode.position[:, columns]
         usable = alignment.bins >= 0
-        fixed, mask = dp.baseline_correct(values, alignment.rel_frames, usable, baseline)
+        if baseline is None:
+            fixed, mask = values, np.zeros(len(values), dtype=bool)
+        else:
+            fixed, mask = dp.baseline_correct(values, alignment.rel_frames, usable, baseline)
+        excluded = mask.copy()
+        if guard is not None:
+            excluded |= (alignment.rel_frames >= guard[0]) & (alignment.rel_frames < guard[1])
         anchors.append(
             {
                 "episode": number,
@@ -50,7 +59,7 @@ def prepare(episodes, spec, config, columns):
         raw[number] = values
         corrected[number] = fixed
         raw_bins[number] = alignment.bins
-        eval_bins[number] = np.where(usable & ~mask, alignment.bins, -1)
+        eval_bins[number] = np.where(usable & ~excluded, alignment.bins, -1)
         rel[number] = alignment.rel_frames
     return raw, corrected, raw_bins, eval_bins, rel, anchors
 
@@ -261,14 +270,32 @@ def criterion_v2(name, spec, episodes, config, layout, out_dir, split):
         if chosen[part] is None:
             continue
         hit = flagged[flagged[f"{part}_flagged"] == True]  # noqa: E712
+        times = hit[f"{part}_departure_s"].dropna().to_numpy()
         departure_summary[part] = {
             "false_alarms": int(len(hit)),
-            "median_departure_s": float(hit[f"{part}_departure_s"].median()) if len(hit) else None,
+            "median_departure_s": float(np.median(times)) if len(times) else None,
+            "departure_s_quantiles_10_50_90": (
+                np.percentile(times, [10, 50, 90]).round(3).tolist() if len(times) else None
+            ),
+            "fraction_in_early_window": _early_fraction(times, config, name),
         }
+    pooled = np.concatenate(
+        [
+            flagged.loc[flagged[f"{p}_flagged"] == True, f"{p}_departure_s"].dropna().to_numpy()  # noqa: E712
+            for p in parts
+            if chosen[p] is not None
+        ]
+        or [np.array([])]
+    )
     summary = {
         "criterion": name,
+        "family": spec.get("family", name),
+        "baseline_s": spec.get("baseline_s"),
+        "guard_s": spec.get("guard_s"),
+        "all_parts_have_c": all(chosen[p] is not None for p in parts),
+        "pooled_false_alarm_departures": int(len(pooled)),
+        "pooled_fraction_in_early_window": _early_fraction(pooled, config, name),
         "episodes": len(members),
-        "baseline_s": spec["baseline_s"],
         "k_frames": spec["k_frames"],
         "defined_until_s": (
             v1.bin_start_s(max(usable), spec, fps) + spec["bin_frames"] / fps if usable else None
@@ -282,10 +309,72 @@ def criterion_v2(name, spec, episodes, config, layout, out_dir, split):
         "no_baseline": [
             a["episode"]
             for a in anchors
-            if a["anchor_frame"] is not None and a["baseline_frames"] == 0
+            if spec.get("baseline_s") is not None
+            and a["anchor_frame"] is not None
+            and a["baseline_frames"] == 0
         ],
     }
     return summary, sensitivity
+
+
+def _early_fraction(times, config, name):
+    """Share of departure times inside the family's early window (None if no window/times)."""
+    window = None
+    for rule in config.get("selection", {}).values():
+        if name in rule["variants"] and "early_window_s" in rule:
+            window = rule["early_window_s"]
+    if window is None:
+        window = [-0.5, 0.5]
+    times = np.asarray(times, dtype=float)
+    if not len(times):
+        return None
+    return float(((times >= window[0]) & (times <= window[1])).mean())
+
+
+def select_variants(config, summaries):
+    """Apply the pre-registered selection rules; returns {family: dict(chosen, reason)}."""
+    out = {}
+    for family, rule in config.get("selection", {}).items():
+        complete = [v for v in rule["variants"] if summaries[v]["all_parts_have_c"]]
+        if rule["rule"] == "prefer_first_with_all_parts":
+            chosen = complete[0] if complete else rule.get("fallback")
+            if chosen is not None and not summaries[chosen]["all_parts_have_c"]:
+                chosen, reason = None, "fallback variant also lacks c for some part"
+            else:
+                reason = (
+                    f"{chosen}: first variant in {rule['variants']} with c for every part"
+                    if complete
+                    else f"no variant had c for every part; fallback {chosen}"
+                )
+        else:
+            if not complete:
+                chosen, reason = None, "no variant met the per-part target"
+            elif len(complete) == 1:
+                chosen, reason = complete[0], f"only {complete[0]} met the per-part target"
+            else:
+                a, b = complete[:2]
+                fa_a = summaries[a]["any_part_false_alarm"]
+                fa_b = summaries[b]["any_part_false_alarm"]
+                if abs(fa_a - fa_b) > rule["tie_tolerance"]:
+                    chosen = a if fa_a < fa_b else b
+                    reason = f"lower any-part false alarm ({fa_a:.3f} vs {fa_b:.3f})"
+                else:
+                    ea = summaries[a]["pooled_fraction_in_early_window"] or 0.0
+                    eb = summaries[b]["pooled_fraction_in_early_window"] or 0.0
+                    if ea != eb:
+                        chosen = a if ea < eb else b
+                        reason = (
+                            f"any-part tie within {rule['tie_tolerance']} "
+                            f"({fa_a:.3f} vs {fa_b:.3f}); "
+                            f"lower early-window share ({ea:.3f} vs {eb:.3f})"
+                        )
+                    else:
+                        chosen = rule["final_tie"]
+                        reason = (
+                            "tie on any-part false alarm and early-window share; final tie rule"
+                        )
+        out[family] = {"chosen": chosen, "reason": reason, "candidates": rule["variants"]}
+    return out
 
 
 def _time(index, rel_frames, fps):
@@ -296,8 +385,8 @@ def _time(index, rel_frames, fps):
 def run(config_path, output_root, command, lockfile):
     config = json.loads(Path(config_path).read_text(encoding="utf-8"))
     validate("envelope-config", config)
-    if config.get("rule_version") != "v2" or config["stage"] != "calibration":
-        raise ValueError("calibrate_v2 runs v2 calibration configs only")
+    if config.get("rule_version") not in ("v2", "v3") or config["stage"] != "calibration":
+        raise ValueError("calibrate_v2 runs v2/v3 calibration configs only")
     split_path = Path(config["split_path"])
     split = sp.load_split(split_path)
     reference = sp.require_allowed(split["reference"], split, ["reference"])
@@ -360,12 +449,25 @@ def run(config_path, output_root, command, lockfile):
             ", ".join(leaked) or "only anchors.csv",
         ),
     ]
+    selection = select_variants(config, summaries)
+    if selection:
+        (out / "selection.json").write_text(
+            json.dumps(selection, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        for family, choice in selection.items():
+            tests.append(
+                (
+                    f"family-{family}-selected",
+                    choice["chosen"] is not None,
+                    f"chosen {choice['chosen']}: {choice['reason']}",
+                )
+            )
     for name, s in summaries.items():
         missing = [p for p, c in s["c_selected"].items() if c is None]
         tests.append(
             (
                 f"criterion-{name}-c-selected",
-                not missing,
+                not missing or bool(selection),
                 f"c={s['c_selected']}; parts without c: {missing}; "
                 f"any-part FA {s['any_part_false_alarm']}",
             )
@@ -436,3 +538,49 @@ def run(config_path, output_root, command, lockfile):
         json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     return out
+
+
+def freeze(calibration_dir, config_path, out_path):
+    """Write the confirmation config: selected variants with their calibrated c filled in."""
+    calibration_dir = Path(calibration_dir)
+    config = json.loads(Path(config_path).read_text(encoding="utf-8"))
+    validate("envelope-config", config)
+    record = json.loads((calibration_dir / "run.json").read_text(encoding="utf-8"))
+    if record["config"]["sha256"] != v1.sha256(config_path):
+        raise ValueError("calibration run was made with a different config file")
+    if record["results"]["status"] != "PASS":
+        raise ValueError("calibration run did not pass; nothing to freeze")
+    summaries = json.loads(
+        (calibration_dir / "calibration_summary.json").read_text(encoding="utf-8")
+    )
+    selection = json.loads((calibration_dir / "selection.json").read_text(encoding="utf-8"))
+    selected = {family: choice["chosen"] for family, choice in selection.items()}
+    frozen = json.loads(json.dumps(config))
+    frozen["stage"] = "confirmation"
+    frozen["config_version"] = f"{config.get('config_version', 'v3')}"
+    frozen["run_label"] = f"{config['run_label'].replace('calibration', 'confirmation')}"
+    frozen["criteria"] = {}
+    for variant in selected.values():
+        spec = json.loads(json.dumps(config["criteria"][variant]))
+        spec["c"] = summaries[variant]["c_selected"]
+        frozen["criteria"][variant] = spec
+    frozen.pop("selection", None)
+    frozen["sensitivity"]["exclude_flag"] = {
+        v: f
+        for v, f in config["sensitivity"].get("exclude_flag", {}).items()
+        if v in selected.values()
+    }
+    frozen["frozen_from"] = {
+        "calibration_run_id": record["run_id"],
+        "calibration_config_sha256": record["config"]["sha256"],
+        "selected": selected,
+    }
+    frozen["description"] = (
+        f"Frozen from calibration run {record['run_id']}: selected {selected}, per-part c fixed. "
+        "Confirmation stage reads only the confirm split."
+    )
+    validate("envelope-config", frozen)
+    Path(out_path).write_text(
+        json.dumps(frozen, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return selected

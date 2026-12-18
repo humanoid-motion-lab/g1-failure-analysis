@@ -449,3 +449,132 @@ def test_v2_calibration_does_not_depend_on_hash_seed(fixture, tmp_path):
         )
         outputs.append(result.stdout)
     assert outputs[0] == outputs[1] and outputs[0].count("\n") > 20
+
+
+# --- v3 variants, selection and freezing -------------------------------------------
+
+
+def v3_config(root):
+    config = v2_config(root)
+    config |= {"rule_version": "v3", "config_version": "v3", "run_label": "fixture-v3-calibration"}
+    a, b = config["criteria"]["A"], config["criteria"]["B"]
+    config["criteria"] = {
+        "A-base": a | {"family": "A"},
+        "A-nobase": a | {"family": "A", "baseline_s": None},
+        "B-guard": b | {"family": "B", "guard_s": [-0.5, -0.3]},
+        "B-short": b | {"family": "B", "baseline_s": [-1.0, -0.8]},
+    }
+    config["selection"] = {
+        "A": {
+            "rule": "prefer_first_with_all_parts",
+            "variants": ["A-nobase", "A-base"],
+            "fallback": "A-base",
+        },
+        "B": {
+            "rule": "lowest_any_part",
+            "variants": ["B-guard", "B-short"],
+            "tie_tolerance": 0.02,
+            "early_window_s": [-0.5, 0.5],
+            "final_tie": "B-guard",
+        },
+    }
+    config["calibration"] |= {"confirm_stop_count": 4, "confirm_stop_scope": "per_part"}
+    config["sensitivity"]["exclude_flag"] = {
+        "B-guard": "multi_close_edge",
+        "B-short": "multi_close_edge",
+    }
+    return config
+
+
+def summary_stub(complete, any_part=0.2, early=0.1):
+    return {
+        "all_parts_have_c": complete,
+        "any_part_false_alarm": any_part,
+        "pooled_fraction_in_early_window": early,
+    }
+
+
+@pytest.mark.parametrize(
+    "summaries, expected",
+    [
+        ({"A-nobase": summary_stub(True), "A-base": summary_stub(True)}, "A-nobase"),
+        ({"A-nobase": summary_stub(False), "A-base": summary_stub(True)}, "A-base"),
+        ({"A-nobase": summary_stub(False), "A-base": summary_stub(False)}, None),
+    ],
+)
+def test_selection_family_a(tmp_path, summaries, expected):
+    config = v3_config(tmp_path)
+    config["selection"] = {"A": config["selection"]["A"]}
+    assert calibrate_v2.select_variants(config, summaries)["A"]["chosen"] == expected
+
+
+@pytest.mark.parametrize(
+    "guard, short, expected",
+    [
+        (summary_stub(True, 0.30), summary_stub(True, 0.20), "B-short"),  # clear any-part winner
+        (
+            summary_stub(True, 0.21, 0.4),
+            summary_stub(True, 0.20, 0.1),
+            "B-short",
+        ),  # tie -> early share
+        (
+            summary_stub(True, 0.20, 0.1),
+            summary_stub(True, 0.21, 0.1),
+            "B-guard",
+        ),  # full tie -> final
+        (summary_stub(False), summary_stub(True, 0.9), "B-short"),  # only one complete
+        (summary_stub(False), summary_stub(False), None),
+    ],
+)
+def test_selection_family_b(tmp_path, guard, short, expected):
+    config = v3_config(tmp_path)
+    config["selection"] = {"B": config["selection"]["B"]}
+    chosen = calibrate_v2.select_variants(config, {"B-guard": guard, "B-short": short})["B"][
+        "chosen"
+    ]
+    assert chosen == expected
+
+
+def test_no_baseline_and_guard_windows(fixture):
+    config = v3_config(fixture)
+    meta = data.read_meta(fixture / "episodes.jsonl")
+    episodes = data.load_episodes(
+        fixture / "a02.parquet", fixture / "channels.parquet", meta, [1, 2], JOINTS, FPS
+    )
+    columns = [0, 1, 2, 3]
+    raw, corrected, _, eval_bins, rel, _ = calibrate_v2.prepare(
+        episodes, config["criteria"]["A-nobase"], config, columns
+    )
+    np.testing.assert_array_equal(raw[1], corrected[1])
+    _, _, _, eval_bins_g, rel_g, _ = calibrate_v2.prepare(
+        episodes, config["criteria"]["B-guard"], config, columns
+    )
+    guard = (rel_g[1] >= -25) & (rel_g[1] < -15)
+    baseline = (rel_g[1] >= -50) & (rel_g[1] < -25)
+    assert (eval_bins_g[1][guard | baseline] == -1).all()
+    assert (eval_bins_g[1][(rel_g[1] >= -15) & (rel_g[1] < 100)] >= 0).all()
+
+
+def test_v3_run_selection_and_freeze(fixture):
+    (fixture / "config_v3.json").write_text(json.dumps(v3_config(fixture)))
+    validate("envelope-config", json.loads((ROOT / "configs/t1_1_envelope_v3.json").read_text()))
+    out = calibrate_v2.run(
+        fixture / "config_v3.json", fixture / "out", ["envelope-calibrate"], ROOT / "uv.lock"
+    )
+    record = json.loads((out / "run.json").read_text())
+    validate("run", record)
+    selection = json.loads((out / "selection.json").read_text())
+    assert set(selection) == {"A", "B"}
+    summary = json.loads((out / "calibration_summary.json").read_text())
+    assert "pooled_fraction_in_early_window" in summary["B-guard"]
+    assert record["results"]["status"] == "PASS", record["tests"]
+    frozen_path = fixture / "frozen.json"
+    selected = calibrate_v2.freeze(out, fixture / "config_v3.json", frozen_path)
+    frozen = json.loads(frozen_path.read_text())
+    validate("envelope-config", frozen)
+    assert frozen["stage"] == "confirmation" and set(frozen["criteria"]) == set(selected.values())
+    assert all(
+        isinstance(v, float | int) for s in frozen["criteria"].values() for v in s["c"].values()
+    )
+    with pytest.raises(ValueError):
+        calibrate_v2.freeze(out, fixture / "config.json", fixture / "bad.json")

@@ -143,12 +143,19 @@
           ]
         },
         "baseline_s": {
-          "type": "array",
-          "items": {
-            "type": "number"
-          },
-          "minItems": 2,
-          "maxItems": 2
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
         },
         "k_frames": {
           "type": "integer",
@@ -177,6 +184,18 @@
               }
             }
           ]
+        },
+        "guard_s": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "family": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "allOf": [
@@ -339,6 +358,16 @@
         "confirm_stop_count": {
           "type": "integer",
           "minimum": 1
+        },
+        "confirm_stop_scope": {
+          "enum": [
+            "per_part",
+            "any_part"
+          ]
+        },
+        "confirm_stop_rationale": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -385,7 +414,8 @@
     "rule_version": {
       "enum": [
         "v1",
-        "v2"
+        "v2",
+        "v3"
       ]
     },
     "config_version": {
@@ -395,6 +425,77 @@
     "departure_time": {
       "type": "string",
       "minLength": 1
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "rule",
+          "variants"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "enum": [
+              "prefer_first_with_all_parts",
+              "lowest_any_part"
+            ]
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "fallback": {
+            "type": "string"
+          },
+          "tie_tolerance": {
+            "type": "number",
+            "minimum": 0
+          },
+          "early_window_s": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "final_tie": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "frozen_from": {
+      "type": "object",
+      "required": [
+        "calibration_run_id",
+        "calibration_config_sha256",
+        "selected"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "calibration_run_id": {
+          "type": "string"
+        },
+        "calibration_config_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "selected": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

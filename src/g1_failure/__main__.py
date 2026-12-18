@@ -166,10 +166,20 @@ def main(argv=None):
     envelope.add_argument("--config", type=Path, default=Path("configs/t1_1_envelope.json"))
     envelope.add_argument("--output-root", type=Path, default=Path("outputs"))
     envelope.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    freeze = commands.add_parser(
+        "envelope-freeze", help="Fix calibrated c into a confirmation config"
+    )
+    freeze.add_argument("calibration_run", type=Path)
+    freeze.add_argument("--config", type=Path, default=Path("configs/t1_1_envelope_v3.json"))
+    freeze.add_argument("--out", type=Path, default=Path("configs/t1_1_envelope_v3_frozen.json"))
     args = parser.parse_args(command)
+    if args.operation == "envelope-freeze":
+        selected = calibrate_v2.freeze(args.calibration_run, args.config, args.out)
+        print(f"{args.out}: {selected}")
+        return
     if args.operation == "envelope-calibrate":
         rule = json.loads(args.config.read_text(encoding="utf-8")).get("rule_version", "v1")
-        runner = calibrate_v2 if rule == "v2" else calibrate
+        runner = calibrate_v2 if rule in ("v2", "v3") else calibrate
         print(runner.run(args.config, args.output_root, command, args.lockfile))
         return
     if args.operation == "validate":
