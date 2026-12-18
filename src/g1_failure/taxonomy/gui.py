@@ -29,6 +29,7 @@ from g1_failure.validation import validator
 
 STATIC = Path(__file__).with_name("gui_static") / "index.html"
 CLIP_ID = re.compile(r"^R-[0-9a-f]{6}$")
+MEDIA_CHUNK = 2 * 1024 * 1024  # 끝이 열린 Range 요청에 보내는 최대 바이트
 CHOICE_FIELDS = {"confidence": ("H", "M", "L"), "occlusion": ("Y", "N")}
 
 
@@ -382,7 +383,11 @@ def make_handler(session):
                 self.send_header(key, value)
             self.end_headers()
             if self.command != "HEAD":
-                self.wfile.write(body)
+                try:
+                    self.wfile.write(body)
+                except (BrokenPipeError, ConnectionResetError):
+                    # 브라우저가 영상 응답을 중간에 끊는 것은 정상 동작이다.
+                    self.close_connection = True
 
         def _json(self, status, payload):
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -400,7 +405,7 @@ def make_handler(session):
             if match and (match.group(1) or match.group(2)):
                 if match.group(1):
                     start = int(match.group(1))
-                    end = int(match.group(2)) if match.group(2) else size - 1
+                    end = int(match.group(2)) if match.group(2) else start + MEDIA_CHUNK - 1
                 else:
                     start = max(0, size - int(match.group(2)))
                 end = min(end, size - 1)

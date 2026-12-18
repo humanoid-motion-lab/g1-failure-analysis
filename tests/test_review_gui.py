@@ -170,6 +170,22 @@ def test_server_refuses_files_outside_allowlist_and_never_reads_clip_map(folder)
         assert status == 200 and json.loads(body)["mode"] == "judge"
         status, body, headers = get(port, f"/media/clips/{CLIPS[0]}.mp4", {"Range": "bytes=10-19"})
         assert status == 206 and body == b"0123456789" and headers["Content-Range"].endswith("/100")
+        # 끝이 열린 요청은 MEDIA_CHUNK 단위로 끊어 보낸다(브라우저가 영상 전체를 한 번에 받지 않게).
+        original_chunk = gui.MEDIA_CHUNK
+        gui.MEDIA_CHUNK = 30
+        try:
+            status, body, headers = get(
+                port, f"/media/clips/{CLIPS[0]}.mp4", {"Range": "bytes=0-"}
+            )
+            assert status == 206 and len(body) == 30
+            assert headers["Content-Range"] == "bytes 0-29/100"
+            status, body, headers = get(
+                port, f"/media/clips/{CLIPS[0]}.mp4", {"Range": "bytes=90-"}
+            )
+            assert status == 206 and len(body) == 10
+            assert headers["Content-Range"] == "bytes 90-99/100"
+        finally:
+            gui.MEDIA_CHUNK = original_chunk
         for path in (
             "/media/clip_map.csv",
             "/media/admin/clip_map.csv",

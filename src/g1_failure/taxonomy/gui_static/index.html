@@ -19,12 +19,13 @@
   .progress { color:var(--muted); }
   main { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:12px; padding:12px 14px; }
   main.trial { grid-template-columns:minmax(0,1fr); }
-  .videos { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .videos { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:start; }
   .vbox { background:#111; border-radius:8px; padding:6px; color:#eee; }
   .vbox .label { font-size:13px; margin-bottom:4px; }
   .vbox .label.primary { color:#9fd29f; font-weight:600; }
   .vbox .label.aux { color:#f2c46d; }
   video { width:100%; max-height:58vh; object-fit:contain; display:block; background:#000; }
+  [hidden] { display:none !important; }
   .noreplay { display:flex; align-items:center; justify-content:center; height:240px; color:#aaa; }
   .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
   .frame { font:600 16px ui-monospace, monospace; min-width:150px; }
@@ -155,10 +156,13 @@ function loadVideos(c) {
   const rate = Number($("speed").value);
   v.playbackRate = rate; r.playbackRate = rate;
   const start = Number(new URLSearchParams(location.search).get("frame")) || 0;
-  const ready = [v, ...(c.replay ? [r] : [])].map((x) => new Promise((ok) => {
-    if (x.readyState >= 2) ok(); else x.addEventListener("loadeddata", ok, { once: true });
-  }));
-  Promise.all(ready).then(() => seekFrame(start));
+  const ready = (x, state, event) => new Promise((ok) => {
+    if (x.readyState >= state) ok(); else x.addEventListener(event, ok, { once: true });
+  });
+  ready(v, 2, "loadeddata").then(() => {
+    seekFrame(start);
+    if (c.replay) ready(r, 1, "loadedmetadata").then(() => { r.currentTime = v.currentTime; });
+  });
 }
 
 function setupControls() {
