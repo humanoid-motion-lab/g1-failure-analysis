@@ -1,0 +1,100 @@
+{
+  "schema_version": "0.1.0",
+  "description": "Local judging GUI (review-gui). Categories and their criteria are read from the taxonomy file only; this file holds the GUI-only texts: one-line axis questions, the evidence-rule badges (docs/taxonomy/BLINDING_NOTES.md, judging support), extra operating rules and folders that must never be written.",
+  "taxonomy": {
+    "path": "configs/taxonomy/failure_mode.json",
+    "sha256": "52dcf7fc7e3350e0922f198aaaf8831979e8be888b12d1ac7933f343fe347e48"
+  },
+  "fps": 50,
+  "speeds": [
+    0.25,
+    0.5,
+    1
+  ],
+  "layout": {
+    "clips_dir": "clips",
+    "replays_dir": "replays",
+    "sheet": "judge_sheet.csv",
+    "readme": "README_JUDGE.md",
+    "drafts": "gui_drafts.json",
+    "backups_dir": "backups",
+    "replay_layout_suffix": "_replay_layout.json",
+    "examples_dir": "reference_examples"
+  },
+  "axes": {
+    "stage": {
+      "question": "실패가 정해진 순간은 파지 과정의 어느 단계인가?",
+      "evidence": "video_and_replay"
+    },
+    "manner": {
+      "question": "실패가 어떤 방식으로 일어났는가?",
+      "evidence": "video_only"
+    },
+    "bag_position": {
+      "question": "실패 직후(복구 시작 전) 봉투는 어디에 있는가?",
+      "evidence": "video_only"
+    },
+    "hand_state": {
+      "question": "실패 직후(복구 시작 전) 손은 열려 있는가, 닫혀 있는가?",
+      "evidence": "video_only"
+    },
+    "posture": {
+      "question": "실패 직후(복구 시작 전) 로봇은 무릎을 유지하는가, 일어섰는가?",
+      "evidence": "video_and_replay"
+    },
+    "recovery": {
+      "question": "실패 뒤 로봇은 어떤 방식으로 다시 파지하는가?",
+      "evidence": "video_and_replay"
+    }
+  },
+  "evidence_badges": {
+    "video_only": "영상만",
+    "video_and_replay": "영상 + 재생 보조"
+  },
+  "labels": {
+    "video": "주 근거",
+    "replay": "보조 자료 한계: 골반 높이는 발·무릎 접지 추정 · 수평 위치 고정 · 물체 없음 · 물리 없음 · 헤딩은 클립 시작 기준 · 정면·측면 카메라는 골반 높이를 따라감",
+    "no_replay": "재생 없음",
+    "trial_status": "시험",
+    "example_button": "정상 예시",
+    "example_notice": "정상 예시: 참조 구축용 정상 에피소드이며 판정 대상이 아니다. 재생과 실제 영상의 대응을 익히는 용도로만 본다.",
+    "example_back": "판정으로 돌아가기"
+  },
+  "extra_rules": [
+    "가능하면 순서대로 판정한다. '다음 미판정 클립'은 판정자 폴더의 정해진 순서(시트 순서)를 따른다.",
+    "영상과 재생이 다르게 보이면 영상을 따른다.",
+    "손 상태·발생 양상·봉투 위치는 재생을 보지 않고 영상만으로 판정한다."
+  ],
+  "replay_token": "replay",
+  "not_representable_marker": "[NOT_REPRESENTABLE]",
+  "never_write": [
+    "20261218T053415Z-taxonomy-v1-clips-446e80db"
+  ],
+  "replay_views": [
+    {
+      "id": "all",
+      "label": "전체 4분할",
+      "key": "1"
+    },
+    {
+      "id": "front",
+      "label": "정면",
+      "key": "2"
+    },
+    {
+      "id": "side",
+      "label": "측면",
+      "key": "3"
+    },
+    {
+      "id": "top",
+      "label": "위",
+      "key": "4"
+    },
+    {
+      "id": "head",
+      "label": "머리",
+      "key": "5"
+    }
+  ]
+}
