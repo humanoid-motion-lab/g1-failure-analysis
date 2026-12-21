@@ -284,3 +284,39 @@ def test_normal_example_is_listed_apart_from_judge_clips(folder):
         session.save("episode_000001", [valid_attempt()], "a", True)
     page = gui.STATIC.read_text(encoding="utf-8")
     assert 'id="exampleBtn"' in page and "function enterExample" in page
+
+
+def test_blank_attempt_is_never_saved_and_clip_stays_pending(folder):
+    session = gui.Session(folder, GUI_CONFIG)
+    blank = {
+        "attempt": 1, "clip_frame_first": None, "clip_frame_last": None, "unresolved_codes": [],
+        "confidence": "", "occlusion": "", "evidence": "", "replay_used": False, "nr_memo": "",
+        "reviewed_at": "", **{field: "" for field in review.CATEGORY_FIELDS},
+    }  # fmt: skip
+    assert gui.is_blank_attempt(blank)
+    assert not gui.is_blank_attempt(blank | {"clip_frame_first": 0})  # frame 0 is an entry
+    assert not gui.is_blank_attempt(blank | {"stage": "CLOSING"})
+    result = session.save(CLIPS[0], [blank], "rater-a", mark_done=False)
+    assert result["status"] == "pending" and result["errors"] == []
+    assert session.status(CLIPS[0]) == "pending" and CLIPS[0] not in session.drafts["clips"]
+    _, rows = review.read_csv(folder / "judge_sheet.csv")
+    assert review.is_pending(rows[0])
+    # a filled attempt next to a blank one: only the filled one is kept
+    result = session.save(CLIPS[0], [valid_attempt(), blank | {"attempt": 2}], "a", True)
+    assert result["status"] == "done" and len(session.drafts["clips"][CLIPS[0]]["attempts"]) == 1
+
+
+def test_page_judging_panel_timeline_rules_and_remembered_settings():
+    page = gui.STATIC.read_text(encoding="utf-8")
+    # judging input on the right from the start, one axis at a time, rules collapsible
+    assert '<aside id="judgeArea"' in page and '<details class="rules" id="rulesPanel"' in page
+    assert "if (!attempts.length) attempts.push(blankAttempt(1));" in page
+    assert 'axisMode = store.get("g1-review-axis-mode", "one")' in page
+    # timeline with cursor, start/end marks and click/drag seeking
+    assert 'id="timeline"' in page and "function renderMarks" in page
+    assert '"pointerdown"' in page and '"pointermove"' in page
+    # side view by default, last view remembered; rater name remembered
+    assert 'view = store.get("g1-review-view-v2", "side")' in page
+    assert 'store.set("g1-review-rater"' in page and 'store.get("g1-review-rater", "")' in page
+    # blank attempts are filtered before saving
+    assert "attempts.filter((a) => !isBlank(a))" in page

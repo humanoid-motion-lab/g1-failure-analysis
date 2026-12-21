@@ -5,7 +5,7 @@
   "description": "Judge replays for every taxonomy-v1 clip and a new judge folder. Same replay settings as the trial (replay.json pinned by SHA-256; judge layout 2x2 front/side/top/head; pelvis height from foot/knee ground contact, display only). Clips are hard links to the final clip run (never modified); the blank sheet is a byte copy; README carries the replay rules from BLINDING_NOTES; the trial's normal reference episode is the GUI example. The clip-to-episode map is read in memory only.",
   "replay_config": {
     "path": "configs/taxonomy/replay.json",
-    "sha256": "5dad3fabc4a5bbb90aaf619e0fc86d2c2a9f2bdea4ebbf53da30d76817fce638"
+    "sha256": "12babb2d6ef6845c5cf9fd8deb5f39d1b6d12fa837fe9e8b614e879d56aee395"
   },
   "taxonomy": {
     "path": "configs/taxonomy/failure_mode.json",
@@ -13,7 +13,7 @@
   },
   "readme_rules": {
     "path": "docs/taxonomy/BLINDING_NOTES.md",
-    "sha256": "4e003eb75bddcc795cad25b384e8d81a2b458fa1bc5e00c79a62a60b75965456",
+    "sha256": "bb99b97822b43e144050e8e5f24ad8f99d50a88b4fe6821929a91fcbca5d479f",
     "heading": "## 판정 보조 자료: MuJoCo 운동학 재생"
   },
   "source_clips_run": {

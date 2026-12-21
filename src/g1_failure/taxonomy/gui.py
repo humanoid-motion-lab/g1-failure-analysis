@@ -155,6 +155,16 @@ def attempt_from_row(row, gui):
     return attempt
 
 
+def is_blank_attempt(attempt):
+    """True when nothing was entered: no frames, categories, codes, choices or notes."""
+    if any(attempt.get(key) is not None for key in ("clip_frame_first", "clip_frame_last")):
+        return False
+    texts = (*review.CATEGORY_FIELDS, "confidence", "occlusion", "evidence", "nr_memo")
+    if any(str(attempt.get(key) or "").strip() for key in texts):
+        return False
+    return not attempt.get("unresolved_codes") and not attempt.get("replay_used")
+
+
 class Session:
     def __init__(self, folder, gui_config_path):
         self.folder = Path(folder).resolve()
@@ -386,6 +396,8 @@ class Session:
             raise FolderRefused("saving is disabled in trial mode")
         if clip_id not in self.frames:
             raise FolderRefused(f"unknown clip {clip_id}")
+        # A blank attempt (nothing entered) is never saved; with none left the clip stays pending.
+        attempts = [a for a in attempts if not is_blank_attempt(a)]
         today = date.today().isoformat()
         for attempt in attempts:
             attempt["reviewed_at"] = attempt.get("reviewed_at") or today
@@ -394,7 +406,10 @@ class Session:
         previous = self.drafts["clips"].get(clip_id, {}).get("status")
         status = "done" if valid and (mark_done or previous == "done") else "draft"
         self.drafts["rater"] = rater
-        self.drafts["clips"][clip_id] = {"status": status, "attempts": attempts}
+        if attempts:
+            self.drafts["clips"][clip_id] = {"status": status, "attempts": attempts}
+        else:
+            self.drafts["clips"].pop(clip_id, None)
         rows = self.sheet_rows()
         sheet_errors, summary = review.validate_sheet(
             review.SHEET_COLUMNS, rows, self.taxonomy, self.taxonomy_sha, set(self.order)

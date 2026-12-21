@@ -2,7 +2,7 @@
   "schema_version": "0.1.0",
   "analysis_id": "A01",
   "run_label": "taxonomy-v1-replay",
-  "description": "Kinematic MuJoCo replay of recorded G1 joint states for judging support. Video stays the primary evidence. Replays observation.state (43 joints, fingers included) and root orientation (wxyz, body to world); horizontal pelvis position fixed; pelvis height estimated per frame from foot and knee ground contact (display only); heading relative to the first clip frame; no object, no physics, no signal overlay. Same window and clip-relative frame numbers as the taxonomy-v1 judge clips.",
+  "description": "Kinematic MuJoCo replay of recorded G1 joint states for judging support. Video stays the primary evidence. Replays observation.state (43 joints, fingers included) and root orientation (wxyz, body to world); horizontal pelvis position fixed; pelvis height estimated per frame from foot and knee ground contact (display only); heading relative to the first clip frame; no object, no physics, no signal overlay; the limitation text is shown as a GUI label, not drawn into the video. Same window and clip-relative frame numbers as the taxonomy-v1 judge clips.",
   "model": {
     "path": "assets/g1 (g1_body29_hand14.urdf + meshes/)",
     "urdf": "~/.local/share/humanoid-motion-lab/models/xr_teleoperate-f7bdf9c/g1/g1_body29_hand14.urdf",
@@ -30,6 +30,55 @@
     "mujoco_gl": "egl",
     "gallium_driver": "d3d12"
   },
+  "scene": {
+    "note": "위 시점 과노출 제거(2026-12-21): 수직 조명을 빼고 카메라와 다른 방향의 비스듬한 조명 2개를 둔다. 바닥은 반사·광택 0의 무광 재질.",
+    "headlight": {
+      "ambient": 0.25,
+      "diffuse": 0.25,
+      "specular": 0.0
+    },
+    "floor": {
+      "rgba": [
+        0.42,
+        0.42,
+        0.45,
+        1
+      ],
+      "specular": 0.0,
+      "shininess": 0.0,
+      "reflectance": 0.0
+    },
+    "lights": [
+      {
+        "pos": [
+          2.5,
+          -2.5,
+          3.5
+        ],
+        "dir": [
+          -2.5,
+          2.5,
+          -3.5
+        ],
+        "diffuse": 0.55,
+        "castshadow": true
+      },
+      {
+        "pos": [
+          -2.5,
+          2.5,
+          3.5
+        ],
+        "dir": [
+          2.5,
+          -2.5,
+          -3.5
+        ],
+        "diffuse": 0.4,
+        "castshadow": false
+      }
+    ]
+  },
   "pelvis_height": {
     "method": "lowest_contact_on_floor",
     "contact_bodies": [
@@ -49,29 +98,33 @@
     "front": {
       "frame": "world",
       "pos": [
-        2.6,
+        1.6,
         0,
-        1.0
+        0.1
       ],
       "target": [
         0,
         0,
-        0.6
+        -0.12
       ],
+      "track": "pelvis_height",
+      "fovy": 50,
       "label": "정면"
     },
     "side": {
       "frame": "world",
       "pos": [
         0,
-        2.6,
-        1.0
+        1.6,
+        0.1
       ],
       "target": [
         0,
         0,
-        0.6
+        -0.12
       ],
+      "track": "pelvis_height",
+      "fovy": 50,
       "label": "측면(왼쪽)"
     },
     "top": {
@@ -97,17 +150,25 @@
       "frame": "body",
       "body": "torso_link",
       "pos": [
-        0.0576235,
-        0.01753,
-        0.42987
+        0.06,
+        0.0,
+        0.45
       ],
       "target": [
-        0.7319,
-        0.01753,
-        -0.3086
+        0.7343,
+        0.0,
+        -0.28846
       ],
-      "fovy": 55,
-      "label": "머리 카메라 위치(근사)"
+      "fovy": 42,
+      "label": "머리 카메라 위치(데이터 카드 값)",
+      "source": {
+        "document": "mncai/G1_Dex3_Trash_LocoManipulation README.md (data card)",
+        "revision": "353a0bfd9c375685de3076f60012db5425779005",
+        "sha256": "b0fe6406e65112442dfc1bc0a85ad175fa0af99fb756fe69497d8d8cce50c5f7",
+        "location": "'#### Camera' section, lines 125-131 (mount: line 131)",
+        "text": "Intel RealSense D435i, color stream only. Depth is not recorded. | sensor 640x480 color at 30 fps | stored as 480x640x3, H.264, yuv420p | container fps 50 | mount head, torso frame (0.06, 0.00, 0.45) m, pitched 47.6 degrees down",
+        "note": "위치는 카드 값 그대로(torso_link 기준), 방향은 torso x축에서 아래로 47.6도(target = pos + (cos 47.6°, 0, −sin 47.6°)). 화각: D435i 컬러 사양 약 69°×42°(가로×세로)는 16:9 기준이다. 저장 영상은 640×480(4:3)이므로 세로 42°를 fovy로 쓰고, 이때 가로 화각은 약 54°가 된다. 카드에는 화각·내부 파라미터가 없다."
+      }
     }
   },
   "layouts": {
@@ -131,11 +192,14 @@
     }
   },
   "banner": {
-    "text": "골반 높이: 발·무릎 접지 추정 · 수평 위치 고정 · 물체 없음 · 물리 없음 · 헤딩: 클립 시작 기준",
-    "font": "/usr/share/fonts/truetype/nanum/NanumGothic.ttf"
+    "text": "골반 높이: 발·무릎 접지 추정 · 수평 위치 고정 · 물체 없음 · 물리 없음 · 헤딩: 클립 시작 기준 · 정면·측면 카메라는 골반 높이를 따라감",
+    "font": "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+    "placement": "gui_only"
   },
   "checks": {
-    "gravity_max_error": 0.0001
+    "gravity_max_error": 0.0001,
+    "coverage_every_frames": 10,
+    "min_vertical_coverage": 0.7
   },
   "trial": {
     "episode": 1,

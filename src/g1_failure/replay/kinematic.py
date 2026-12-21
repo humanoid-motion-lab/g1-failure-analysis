@@ -181,9 +181,9 @@ def ffmpeg_replay_command(target, width, height, fps, overlay, encoder, text_fil
 
 
 class Scene:
-    """MuJoCo model built from the URDF with a free root joint, floor, light and cameras."""
+    """MuJoCo model built from the URDF with a free root joint, floor, lights and cameras."""
 
-    def __init__(self, model_config, render_config, cameras, names):
+    def __init__(self, model_config, render_config, cameras, names, scene_config):
         os.environ.setdefault("MUJOCO_GL", render_config["mujoco_gl"])
         if render_config.get("gallium_driver"):
             os.environ.setdefault("GALLIUM_DRIVER", render_config["gallium_driver"])
@@ -197,11 +197,29 @@ class Scene:
         width, height = render_config["tile_width"], render_config["tile_height"]
         spec.visual.global_.offwidth = max(width, 640)
         spec.visual.global_.offheight = max(height, 480)
-        spec.worldbody.add_geom(
-            type=mujoco.mjtGeom.mjGEOM_PLANE, size=[3, 3, 0.05], rgba=[0.55, 0.55, 0.58, 1]
+        headlight = scene_config["headlight"]
+        spec.visual.headlight.ambient = [headlight["ambient"]] * 3
+        spec.visual.headlight.diffuse = [headlight["diffuse"]] * 3
+        spec.visual.headlight.specular = [headlight["specular"]] * 3
+        floor = scene_config["floor"]
+        spec.add_material(
+            name="floor",
+            rgba=floor["rgba"],
+            specular=floor["specular"],
+            shininess=floor["shininess"],
+            reflectance=floor["reflectance"],
         )
-        spec.worldbody.add_light(pos=[0, 0, 4], dir=[0, 0, -1], diffuse=[0.8, 0.8, 0.8])
-        spec.worldbody.add_light(pos=[3, 2, 3], dir=[-1, -0.7, -1], diffuse=[0.4, 0.4, 0.4])
+        spec.worldbody.add_geom(
+            type=mujoco.mjtGeom.mjGEOM_PLANE, size=[3, 3, 0.05], material="floor"
+        )
+        for light in scene_config["lights"]:
+            spec.worldbody.add_light(
+                pos=light["pos"],
+                dir=light["dir"],
+                diffuse=[light["diffuse"]] * 3,
+                specular=[0.0] * 3,
+                castshadow=light["castshadow"],
+            )
         for name in names:
             cam = cameras[name]
             parent = spec.worldbody if cam["frame"] == "world" else spec.body(cam["body"])
@@ -214,12 +232,25 @@ class Scene:
         self.model = spec.compile()
         self.data = mujoco.MjData(self.model)
         self.names = names
+        # World cameras that follow the per-frame pelvis height: their configured z is an
+        # offset above the pelvis height; orientation and horizontal position stay fixed.
+        self.tracked = {
+            self.model.camera(name).id: float(cameras[name]["pos"][2])
+            for name in names
+            if cameras[name].get("track") == "pelvis_height"
+        }
         self.renderer = mujoco.Renderer(self.model, height, width)
         self.qposadr = {
             self.model.joint(i).name: int(self.model.jnt_qposadr[i])
             for i in range(self.model.njnt)
             if self.model.joint(i).name
         }
+
+    def _pose(self, row, height):
+        for cam, offset in self.tracked.items():
+            self.model.cam_pos[cam][2] = offset + height
+        self.data.qpos[:] = row
+        self.mujoco.mj_forward(self.model, self.data)
 
     def lowest_points(self, qpos, bodies):
         """Per-frame lowest world z of the mesh geoms on the given bodies (forward kinematics).
@@ -255,21 +286,48 @@ class Scene:
         value = GL.glGetString(GL.GL_RENDERER)
         return value.decode() if value else "unknown"
 
-    def frames(self, qpos):
-        for row in qpos:
-            self.data.qpos[:] = row
-            self.mujoco.mj_forward(self.model, self.data)
+    def frames(self, qpos, heights):
+        for row, height in zip(qpos, heights, strict=True):
+            self._pose(row, height)
             views = []
             for name in self.names:
                 self.renderer.update_scene(self.data, camera=name)
                 views.append(self.renderer.render().copy())
             yield views
 
+    def vertical_coverage(self, qpos, heights, names, step):
+        """Fraction of the tile height spanned by robot pixels, every step-th frame, and
+        whether the robot touches the top or bottom edge (cut off).
+
+        Uses segmentation rendering (robot geoms vs floor); a display check only."""
+        floor = {g for g in range(self.model.ngeom) if self.model.geom_bodyid[g] == 0}
+        self.renderer.enable_segmentation_rendering()
+        out = {name: [] for name in names}
+        cut = {name: [] for name in names}
+        try:
+            for row, height in list(zip(qpos, heights, strict=True))[::step]:
+                self._pose(row, height)
+                for name in names:
+                    self.renderer.update_scene(self.data, camera=name)
+                    ids = self.renderer.render()[:, :, 0]
+                    robot = (ids >= 0) & ~np.isin(ids, list(floor))
+                    rows = np.flatnonzero(robot.any(axis=1))
+                    span = rows[-1] - rows[0] + 1 if len(rows) else 0
+                    out[name].append(span / ids.shape[0])
+                    edge = bool(len(rows)) and (rows[0] == 0 or rows[-1] == len(ids) - 1)
+                    cut[name].append(edge)
+        finally:
+            self.renderer.disable_segmentation_rendering()
+        return (
+            {name: np.asarray(values) for name, values in out.items()},
+            {name: np.asarray(values) for name, values in cut.items()},
+        )
+
     def close(self):
         self.renderer.close()
 
 
-def render_video(scene, qpos, target, columns, fps, overlay, encoder, text_files):
+def render_video(scene, qpos, heights, target, columns, fps, overlay, encoder, text_files):
     width = scene.renderer.width * columns
     rows = -(-len(scene.names) // columns)
     height = scene.renderer.height * rows
@@ -277,7 +335,7 @@ def render_video(scene, qpos, target, columns, fps, overlay, encoder, text_files
     process = subprocess.Popen(command, stdin=subprocess.PIPE)
     count = 0
     try:
-        for views in scene.frames(qpos):
+        for views in scene.frames(qpos, heights):
             process.stdin.write(np.ascontiguousarray(tile(views, columns)).tobytes())
             count += 1
     finally:

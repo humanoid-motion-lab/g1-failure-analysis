@@ -100,10 +100,19 @@ def labels(config, names, columns, folder):
                 "size": 20,
             }
         )
-    banner = folder / "banner.txt"
-    banner.write_text(config["banner"]["text"], encoding="utf-8")
-    items.append({"path": banner, "x": "(w-tw)/2", "y": "h-th-10", "size": 22})
+    if config["banner"]["placement"] == "video":
+        banner = folder / "banner.txt"
+        banner.write_text(config["banner"]["text"], encoding="utf-8")
+        items.append({"path": banner, "x": "(w-tw)/2", "y": "h-th-10", "size": 22})
     return items
+
+
+def screen_texts(config, layout):
+    """Every text drawn into a replay video of this layout (for the leak check)."""
+    texts = [config["cameras"][n]["label"] for n in config["layouts"][layout]["cameras"]]
+    if config["banner"]["placement"] == "video":
+        texts.insert(0, config["banner"]["text"])
+    return texts
 
 
 def prepare(episode, start, end):
@@ -114,14 +123,18 @@ def prepare(episode, start, end):
     return positions, km.heading_relative(quats), filled, gravity
 
 
-def render_replay(config, clip_config, layout, joints, positions, quats, fps, target, layout_path):
+def render_replay(
+    config, clip_config, layout, joints, positions, quats, fps, target, layout_path, coverage=False
+):
     """Render one replay video and its tile-layout sidecar (shared by trial and judge modes).
 
     Pelvis height: lowest foot/knee mesh point on the floor, then the configured moving
-    median (display only). Returns the frame count, renderer and height arrays."""
+    median (display only). Cameras with track = pelvis_height follow that height. With
+    coverage, also measures the robot's vertical share of the tracked tiles (display check).
+    Returns the frame count, renderer and height arrays."""
     names = config["layouts"][layout]["cameras"]
     columns = config["layouts"][layout]["columns"]
-    scene = km.Scene(config["model"], config["render"], config["cameras"], names)
+    scene = km.Scene(config["model"], config["render"], config["cameras"], names, config["scene"])
     renderer = scene.gl_renderer()
     height_config = config["pelvis_height"]
     at_zero = km.qpos_frames(scene.qposadr, scene.model.nq, joints, positions, quats, 0.0)
@@ -129,10 +142,16 @@ def render_replay(config, clip_config, layout, joints, positions, quats, fps, ta
     heights, raw_heights = km.ground_heights(lowest, height_config["smoothing"]["frames"])
     qpos = km.qpos_frames(scene.qposadr, scene.model.nq, joints, positions, quats, heights)
     overlay = {"frame_font": clip_config["overlay"]["font"], "text_font": config["banner"]["font"]}
+    covered = {}
+    if coverage:
+        tracked = [n for n in names if config["cameras"][n].get("track") == "pelvis_height"]
+        step = config["checks"]["coverage_every_frames"]
+        covered = scene.vertical_coverage(qpos, heights, tracked, step)
     with tempfile.TemporaryDirectory() as folder:
         written = km.render_video(
             scene,
             qpos,
+            heights,
             target,
             columns,
             fps,
@@ -158,6 +177,7 @@ def render_replay(config, clip_config, layout, joints, positions, quats, fps, ta
         "raw_heights": raw_heights,
         # After smoothing the lowest contact point sits at lowest + height (0 before smoothing).
         "contact_gap": lowest + heights,
+        "coverage": covered,
     }
 
 
@@ -199,8 +219,19 @@ def trial(config_path, output_root, command, lockfile):
     ego = video_dir / f"episode_{episode_id:06d}_ego.mp4"
     layout_path = video_dir / f"episode_{episode_id:06d}_replay_layout.json"
     rendered = render_replay(
-        config, clip_config, "trial", envelope["joints"], positions, quats, fps, replay, layout_path
+        config,
+        clip_config,
+        "trial",
+        envelope["joints"],
+        positions,
+        quats,
+        fps,
+        replay,
+        layout_path,
+        coverage=True,
     )
+    coverage, cut_off = rendered["coverage"]
+    min_cover = config["checks"]["min_vertical_coverage"]
     written, renderer = rendered["written"], rendered["renderer"]
     heights, raw_heights = rendered["heights"], rendered["raw_heights"]
     contact_gap = rendered["contact_gap"]
@@ -235,6 +266,19 @@ def trial(config_path, output_root, command, lockfile):
                 round(float(contact_gap.max()), 4),
             ],
         },
+        "tracked_view_vertical_coverage": {
+            name: {
+                "sampled_every_frames": config["checks"]["coverage_every_frames"],
+                "samples": int(len(values)),
+                "min": round(float(values.min()), 3),
+                "p10": round(float(np.percentile(values, 10)), 3),
+                "median": round(float(np.median(values)), 3),
+                "max": round(float(values.max()), 3),
+                "below_target": int((values < min_cover).sum()),
+                "cut_off": int(cut_off[name].sum()),
+            }
+            for name, values in coverage.items()
+        },
         "videos": {"replay": str(replay), "ego": str(ego)},
         "video_sha256": {"replay": sha256(replay), "ego": sha256(ego)},
         "replay_layout": {"path": str(layout_path), "sha256": sha256(layout_path)},
@@ -255,6 +299,23 @@ def trial(config_path, output_root, command, lockfile):
             bool(np.isfinite(heights).all()),
             f"display-only height {heights.min():.3f}..{heights.max():.3f} m; lowest contact"
             f" point after smoothing {contact_gap.min():+.4f}..{contact_gap.max():+.4f} m",
+        ),
+        (
+            "tracked-views-robot-not-cut-off",
+            not any(v.any() for v in cut_off.values()),
+            "; ".join(
+                f"{n} {int(v.sum())}/{len(v)} sampled frames touch the edge"
+                for n, v in cut_off.items()
+            ),
+        ),
+        (
+            f"tracked-views-vertical-coverage-at-least-{min_cover}",
+            all((v >= min_cover).all() for v in coverage.values()),
+            "; ".join(
+                f"{n} min {v.min():.2f} median {np.median(v):.2f},"
+                f" {int((v < min_cover).sum())}/{len(v)} sampled frames below {min_cover}"
+                for n, v in coverage.items()
+            ),
         ),
         (
             "root-orientation-convention",
@@ -312,8 +373,11 @@ def trial(config_path, output_root, command, lockfile):
             "Pelvis height is a display-only estimate (lowest foot/knee mesh point on the floor,"
             f" {height_config['smoothing']['frames']}-frame moving median); it is not an analysis"
             " metric.",
-            "Heading is relative to the first clip frame; the head camera is an approximate"
-            " position, not the calibrated ego camera.",
+            "Heading is relative to the first clip frame. The head camera uses the data card mount"
+            " (torso frame (0.06, 0.00, 0.45) m, 47.6 deg down) and a nominal D435i vertical field"
+            " of view; it is not a calibrated ego camera (no intrinsics in the card).",
+            "Front and side cameras follow the display-only pelvis height; the limitation text is"
+            " a GUI label, not drawn into the video.",
             f"Videos are stored outside the repository: {video_dir}",
             f"Ego source video: {source.parent.parent.parent.parent.name}/... (LFS sha256 match).",
             f"{filled} frames with missing joint values held from the previous frame.",

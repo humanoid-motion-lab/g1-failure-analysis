@@ -93,11 +93,35 @@ def test_replay_config_pins_frozen_inputs():
     assert "헤딩: 클립 시작 기준" in config["banner"]["text"]
     assert config["layouts"]["judge"]["cameras"] == ["front", "side", "top", "head"]
     assert config["banner"]["text"].startswith("골반 높이: 발·무릎 접지 추정 · 수평 위치 고정")
+    assert "골반 높이를 따라감" in config["banner"]["text"]
     height = config["pelvis_height"]
     assert height["smoothing"]["frames"] % 2 == 1
     assert "분석 지표" in height["note"] and "쓰지 않는다" in height["note"]
     assert not any(k in b for b in height["contact_bodies"] for k in ("hand", "wrist", "elbow"))
     assert "head" in config["layouts"]["trial"]["cameras"]
+
+
+def test_cameras_follow_card_and_pelvis_height_and_banner_is_gui_only():
+    config = json.loads(CONFIG.read_text())
+    head = config["cameras"]["head"]
+    assert head["frame"] == "body" and head["body"] == "torso_link"
+    assert head["pos"] == [0.06, 0.0, 0.45]
+    assert "(0.06, 0.00, 0.45) m, pitched 47.6 degrees down" in head["source"]["text"]
+    direction = np.subtract(head["target"], head["pos"])
+    pitch = np.degrees(np.arctan2(-direction[2], np.hypot(direction[0], direction[1])))
+    assert abs(pitch - 47.6) < 0.01 and direction[1] == 0
+    assert head["label"] == "머리 카메라 위치(데이터 카드 값)"
+    assert config["render"]["tile_width"] == 640 and config["render"]["tile_height"] == 480
+    for name in ("front", "side"):
+        cam = config["cameras"][name]
+        assert cam["track"] == "pelvis_height"
+        assert abs(np.hypot(cam["pos"][0], cam["pos"][1]) - 1.6) < 1e-9
+    assert config["banner"]["placement"] == "gui_only"
+    assert rr.screen_texts(config, "judge") == [
+        config["cameras"][n]["label"] for n in config["layouts"]["judge"]["cameras"]
+    ]
+    assert not any(light["dir"][:2] == [0, 0] for light in config["scene"]["lights"])
+    assert config["scene"]["floor"]["reflectance"] == 0
 
 
 def test_render_smoke_when_available():
@@ -107,7 +131,7 @@ def test_render_smoke_when_available():
         pytest.skip("model files are kept outside the repository")
     render = config["render"] | {"tile_width": 160, "tile_height": 120}
     names = config["layouts"]["trial"]["cameras"]
-    scene = km.Scene(config["model"], render, config["cameras"], names)
+    scene = km.Scene(config["model"], render, config["cameras"], names, config["scene"])
     joints = [n for n in scene.qposadr if n.endswith("_joint")]
     qpos = km.qpos_frames(
         scene.qposadr, scene.model.nq, joints, np.zeros((2, len(joints))),
@@ -120,9 +144,15 @@ def test_render_smoke_when_available():
     qpos[:, 2] = heights
     after = scene.lowest_points(qpos, config["pelvis_height"]["contact_bodies"]) + heights
     assert np.allclose(after, 0.0, atol=1e-9)
-    views = next(scene.frames(qpos))
+    views = next(scene.frames(qpos, heights))
+    front = scene.model.camera("front").id
+    assert np.isclose(
+        scene.data.cam_xpos[front][2], config["cameras"]["front"]["pos"][2] + heights[0]
+    )
+    coverage, cut = scene.vertical_coverage(qpos, heights, ["front", "side"], 1)
     scene.close()
     assert len(views) == 4 and all(v.shape == (120, 160, 3) and v.any() for v in views)
+    assert all(0 < c.min() <= 1 for c in coverage.values()) and set(cut) == {"front", "side"}
 
 
 def test_moving_median_is_centred_and_edge_padded():

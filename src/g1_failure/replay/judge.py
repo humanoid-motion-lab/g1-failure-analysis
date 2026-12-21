@@ -367,9 +367,10 @@ def judge(config_path, output_root, command, lockfile):
         for p in sorted((judge_dir / "replays").glob(f"*{LAYOUT_SUFFIX}"))
         if episode_mentions(p.read_text(encoding="utf-8"), episodes)
     ]
-    screen_texts = [config["banner"]["text"]] + [
-        config["cameras"][n]["label"] for n in config["layouts"]["judge"]["cameras"]
-    ]
+    # In-video texts plus the limitation text (drawn in the video or shown as the GUI label).
+    screen_texts = list(
+        dict.fromkeys([config["banner"]["text"], *rr.screen_texts(config, "judge")])
+    )
     screen_leaks = [t for t in screen_texts if episode_mentions(t, episodes)]
     readme_leaks = episode_mentions(readme.read_text(encoding="utf-8"), episodes)
     metadata_leaks = []
