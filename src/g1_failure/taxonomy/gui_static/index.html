@@ -82,6 +82,13 @@
   .cat.sel { border-color:var(--accent); background:#eef3fd; }
   .cat .crit { color:var(--muted); font-size:12px; margin-left:22px; }
   .axisnav { display:flex; justify-content:space-between; margin-top:6px; }
+  .guide { background:#f3f6fb; border:1px solid #d5e0f2; border-radius:6px; padding:6px 8px; font-size:12.5px; margin-bottom:6px; }
+  .guide summary { font-weight:600; cursor:pointer; }
+  .guide ol { margin:4px 0 0 18px; padding:0; }
+  .frames { display:grid; grid-template-columns:auto 1fr; gap:4px 8px; align-items:center; margin:4px 0 8px; }
+  .frames .val { font:600 14px ui-monospace, monospace; }
+  .frames .val.empty { color:var(--err); font-weight:400; font-family:inherit; }
+  .timeline .mark.drag { cursor:ew-resize; width:8px; margin-left:-3px; background-clip:content-box; padding:0 3px; }
   .status-trial { color:var(--muted); }
   .status-pending { color:var(--muted); } .status-draft { color:var(--warn); } .status-done { color:var(--ok); }
   .msg { padding:6px 10px; border-radius:6px; margin:6px 0; display:none; }
@@ -206,25 +213,37 @@ function renderMarks() {
     }
     for (const [key, kind, text] of [["clip_frame_first", "first", "시작"], ["clip_frame_last", "last", "끝"]]) {
       if (a[key] == null) continue;
-      const mark = el("div", { class: `mark ${kind}`, title: `시도 ${a.attempt} ${text} ${a[key]}` },
+      const mark = el("div", { class: `mark ${kind}` + (i === active ? " drag" : ""), title: i === active ? `끌어서 ${text} 프레임 수정` : `시도 ${a.attempt} ${text} ${a[key]}` },
         el("span", { text: i === active ? `${text} ${a[key]}` : `${a.attempt}` }));
       mark.style.left = pct(a[key]);
       if (i !== active) mark.style.opacity = "0.45";
+      else mark.dataset.key = key;
       tl.insertBefore(mark, $("tlCursor"));
     }
   });
 }
 function setupTimeline() {
   const tl = $("timeline");
-  let dragging = false;
+  let dragging = false, markKey = null;
   tl.addEventListener("pointerdown", (e) => {
     if (!clip) return;
+    // 현재 시도의 시작·끝 선을 잡으면 그 값을 옮기고, 아니면 재생 위치를 옮긴다.
+    const handle = e.target.closest(".mark.drag");
+    markKey = handle ? handle.dataset.key : null;
     dragging = true; tl.setPointerCapture(e.pointerId);
     if (!v.paused) togglePlay();
-    seekFrame(frameAt(e.clientX));
+    moveTo(frameAt(e.clientX));
   });
-  tl.addEventListener("pointermove", (e) => { if (dragging) seekFrame(frameAt(e.clientX)); });
-  const stop = (e) => { if (dragging) { dragging = false; tl.releasePointerCapture(e.pointerId); } };
+  const moveTo = (n) => {
+    seekFrame(n);
+    if (markKey && attempts[active]) { attempts[active][markKey] = n; dirty = true; renderMarks(); }
+  };
+  tl.addEventListener("pointermove", (e) => { if (dragging) moveTo(frameAt(e.clientX)); });
+  const stop = (e) => {
+    if (!dragging) return;
+    dragging = false; tl.releasePointerCapture(e.pointerId);
+    if (markKey) { markKey = null; renderAttempts(); }
+  };
   tl.addEventListener("pointerup", stop);
   tl.addEventListener("pointercancel", stop);
 }
@@ -420,10 +439,24 @@ function attemptCard(a, i) {
     codes.append(el("label", { title: c.label_ko }, input, " " + c.code));
   }
   const nr = a.unresolved_codes.includes("NOT_REPRESENTABLE");
-  const frameBtn = (key, text) => el("span", {},
-    mark(el("button", { onclick: () => recordFrame(key), text: `${text}: ${a[key] ?? "–"}` }), i, key),
-    el("button", { title: "이 프레임으로 이동", text: "↦", onclick: () => a[key] != null && seekFrame(a[key]) }),
-    fieldErr(i, key));
+  const frameRow = (key, label, keyName, hint) => [
+    el("span", {}, el("b", { text: label })),
+    el("span", {},
+      mark(el("button", { title: `단축키 ${keyName}`, text: `지금 보는 프레임을 ${label}으로 (${keyName})`,
+        onclick: () => recordFrame(key) }), i, key), " ",
+      el("span", { class: "val" + (a[key] == null ? " empty" : ""), text: a[key] == null ? "미입력" : `${a[key]}` }), " ",
+      a[key] != null ? el("button", { title: "이 프레임으로 이동", text: "이동", onclick: () => seekFrame(a[key]) }) : null,
+      a[key] != null ? el("button", { title: "지우기", text: "지움", onclick: () => { a[key] = null; changed(); } }) : null,
+      el("div", { class: "q", text: hint }), fieldErr(i, key))];
+  const guide = el("details", { class: "guide", open: store.get("g1-review-guide", "open") === "open" ? "" : null,
+      ontoggle: (e) => store.set("g1-review-guide", e.target.open ? "open" : "closed") },
+    el("summary", { text: "실패 구간 입력 방법" }),
+    el("ol", {},
+      el("li", { text: "영상을 재생하거나 타임라인을 끌어 이번 실패 시도를 찾는다." }),
+      el("li", { text: "손이 봉투 쪽으로 뻗기 시작하는 프레임에서 멈추고 '시작' 버튼(또는 [ 키)." }),
+      el("li", { text: "실패가 정해진 프레임(봉투가 손에서 빠짐 · 빈손으로 닫힘이 보임 · 닿지 못하고 손을 거둠)에서 '끝' 버튼(또는 ] 키). 다시 잡으러 가는 동작은 끝 뒤다." }),
+      el("li", { text: "타임라인의 초록(시작)·빨강(끝) 선을 끌어 고칠 수 있다. ←→ 키로 1프레임씩 맞춘다." }),
+      el("li", { text: "같은 클립에서 다시 실패하면 '+ 시도 추가' 뒤 같은 방법으로 입력한다." })));
   const replayBox = el("input", { type: "checkbox", onchange: (e) => { a.replay_used = e.target.checked; dirty = true; } });
   replayBox.checked = !!a.replay_used;
   const evidence = mark(el("textarea", { placeholder: "근거 메모", oninput: (e) => { a.evidence = e.target.value; dirty = true; } }), i, "evidence");
@@ -437,7 +470,10 @@ function attemptCard(a, i) {
       onclick: () => { axisIndex += 1; renderAttempts(); } })) : null;
   return el("div", { class: "attempt" },
     fieldErr(i, "attempt"),
-    el("div", { class: "row" }, frameBtn("clip_frame_first", "시작 프레임 ["), frameBtn("clip_frame_last", "끝 프레임 ]")),
+    guide,
+    el("div", { class: "frames" },
+      ...frameRow("clip_frame_first", "시작", "[", "손이 봉투 쪽으로 뻗기 시작"),
+      ...frameRow("clip_frame_last", "끝", "]", "실패가 정해진 순간(복구 시작 전)")),
     axisTabs(a, i),
     ...shown.map((ax) => axisBlock(a, i, ax)),
     nav,
