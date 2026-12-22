@@ -17,6 +17,7 @@ import networkx as nx
 
 from g1_failure.application import apply as failure_apply
 from g1_failure.application import l1_reference
+from g1_failure.causes import run as cause_run
 from g1_failure.graph.export import export_graph
 from g1_failure.preprocessing import t1_0
 from g1_failure.reference import calibrate, calibrate_v2, confirm
@@ -236,7 +237,18 @@ def main(argv=None):
     l1_builder.add_argument("--config", type=Path, default=Path("configs/failure_application.json"))
     l1_builder.add_argument("--output-root", type=Path, default=Path("outputs"))
     l1_builder.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    causes = commands.add_parser(
+        "cause-features", help="Cause-candidate features for judged failure attempts"
+    )
+    causes.add_argument(
+        "--config", type=Path, default=Path("configs/causes/cause_features_v1.json")
+    )
+    causes.add_argument("--output-root", type=Path, default=Path("outputs"))
+    causes.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     args = parser.parse_args(command)
+    if args.operation == "cause-features":
+        print(cause_run.run(args.config, args.output_root, command, args.lockfile))
+        return
     if args.operation == "l1-reference":
         print(l1_reference.run(args.config, args.output_root, command, args.lockfile))
         return
