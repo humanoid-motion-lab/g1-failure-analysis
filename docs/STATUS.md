@@ -32,7 +32,10 @@
 - 기능 브랜치 대상(내용은 이후 main 대상 PR로 다시 들어감): #3, #4, #5
 
 ## 판정 진행 상태
-- 37건 영상 판정: 판정자(팀원 4)가 진행 중. 판정 시트는 이 작업에서 열지 않았다.
+- **판정 완료(2026-12-22):** 판정은 재생 판정 폴더 702c2aa6에서 진행했다(시트 SHA `dde22732…`). 유도 실패 37개 중 25개를 판정했고, 12개는 성공으로 빠졌다(모두 walk 세션). 추가 클립(팀원 2 Trash 6, WBT 5, 비인간 샘플 2)도 판정했다.
+- 판정 후 run(`docs/causes/RESULTS_20261222.md`):
+  - `failure-apply` v2: config `bf3dec97…`, run `20261222T051624Z-failure-application-v2-c047c3dc`, PASS
+  - `cause-features` v1: config `6a7491e5…`, run `20261222T051935Z-cause-features-v1-b89f6884`, 주 검정 FAIL
 - 두 번째 판정자 재판정은 하지 않는다. 대신 신호 일치도 점검과, 판정 완료 3일 이상 뒤 같은 8건 자기 재판정(`docs/taxonomy/BLINDING_NOTES.md`).
 
 ## 다음 할 일 (순서)
