@@ -67,7 +67,7 @@ def r7_fires(finger_res, idx, thr, sustain):
     return rn.sustained(finger_res[idx] < thr, sustain) is not None
 
 
-def attempt_eval(s, first, last, nc, t, settle, thr3, rule="rise_inside"):
+def attempt_eval(s, first, last, nc, t, settle, thr3, rule="rise_inside", thr7=None):
     """R3/R4/R7 for one judged attempt; None marks 'not evaluable'.
 
     rule "rise_inside": the first closure whose rising edge lies in the attempt window.
@@ -100,7 +100,9 @@ def attempt_eval(s, first, last, nc, t, settle, thr3, rule="rise_inside"):
     r3 = None
     if len(w3) >= nc["sustain_frames"]:
         r3 = r3_first(s["arm_res"], s["mode"], w3, thr3, nc["sustain_frames"]) is not None
-    r7 = r7_fires(s["finger_res"], w3, t["R4_empty_grasp_residual"]["all"], nc["sustain_frames"])
+    if thr7 is None:
+        thr7 = t["R4_empty_grasp_residual"]["all"]
+    r7 = r7_fires(s["finger_res"], w3, thr7, nc["sustain_frames"])
     return {
         "closure": True,
         "carried": carried,
@@ -116,6 +118,7 @@ def normal_holds(root, sums, split, meta, nc, settle):
     episodes = require_allowed(
         split["reference"] + split["confirm"], split, ["reference", "confirm"]
     )
+    reference = set(split["reference"])
     out = []
     for e in episodes:
         s = rn.episode_series(read_episode(root, sums, e), meta[e]["phase_boundaries_s"], nc)
@@ -123,7 +126,8 @@ def normal_holds(root, sums, split, meta, nc, settle):
         idx = np.arange(rise + settle, min(release, s["boundaries"][3]))
         lo, hi = nc["close_check_frames"]
         r4 = float(s["finger_res"][rise + lo : min(rise + hi, release)].mean())
-        out.append((s["arm_res"], s["mode"], idx, r4, s["finger_res"]))
+        role = "reference" if e in reference else "confirm"
+        out.append((s["arm_res"], s["mode"], idx, r4, s["finger_res"], role))
     return out
 
 
@@ -134,6 +138,21 @@ def normal_rate_r3(holds, n_frames, thr3, sustain):
 
 def normal_rate_r7(holds, n_frames, thr, sustain):
     return float(np.mean([bool(r7_fires(h[4], h[2][:n_frames], thr, sustain)) for h in holds]))
+
+
+def hold_floor(finger_res, idx, sustain):
+    """Lowest level the finger residual stays below for `sustain` frames inside the hold:
+    R7 fires on this hold exactly when its threshold is above this value."""
+    x = finger_res[idx]
+    if len(x) < sustain:
+        return None
+    return float(np.lib.stride_tricks.sliding_window_view(x, sustain).max(axis=1).min())
+
+
+def r7_threshold(holds, sustain, pct):
+    """Episode-level percentile of hold floors over the reference role only."""
+    floors = [hold_floor(h[4], h[2], sustain) for h in holds if h[5] == "reference"]
+    return float(np.percentile([f for f in floors if f is not None], pct))
 
 
 def in_group(row, entries):
@@ -149,7 +168,7 @@ def poisson_binomial_tail(p, observed, n_sim, seed):
     return float((sims >= observed).mean())
 
 
-def summarise(rows, holds, nc, t, thr3, c, settle, groups, candidates=("R3", "R4")):
+def summarise(rows, holds, nc, t, thr3, c, settle, groups, candidates=("R3", "R4"), thr7=None):
     """Per group: attempts fired / evaluable vs length-matched normal, and episode level."""
     out = {}
     for g, manners in groups.items():
@@ -158,7 +177,8 @@ def summarise(rows, holds, nc, t, thr3, c, settle, groups, candidates=("R3", "R4
             if cand == "R3":
                 p = [normal_rate_r3(holds, r["r3_frames"], thr3, nc["sustain_frames"]) for r in sel]
             elif cand == "R7":
-                thr7 = t["R4_empty_grasp_residual"]["all"]
+                if thr7 is None:
+                    thr7 = t["R4_empty_grasp_residual"]["all"]
                 p = [normal_rate_r7(holds, r["r3_frames"], thr7, nc["sustain_frames"]) for r in sel]
             else:
                 base = float(np.mean([h[3] < t["R4_empty_grasp_residual"]["all"] for h in holds]))
@@ -232,8 +252,24 @@ def run(config_path, output_root, command, lockfile):
         **{f"settle_{s}": (s, t["R3_load_loss_arm_residual"]) for s in c["settle_alternatives"]},
         "pooled_threshold": (nc["settle_frames"], {"all": t["R3_load_loss_arm_residual"]["all"]}),
     }
-    results, main_rows = {}, None
+    results, main_rows, r7_info = {}, None, {}
+    r7_spec = c.get("r7_threshold")
     for name, (settle, thr3) in variants.items():
+        holds = normal_holds(root, sums, split, meta, nc, settle)
+        thr7 = None
+        if r7_spec:
+            thr7 = r7_threshold(holds, nc["sustain_frames"], r7_spec["episode_pct"])
+            floors = {
+                role: [hold_floor(h[4], h[2], nc["sustain_frames"]) for h in holds if h[5] == role]
+                for role in ("reference", "confirm")
+            }
+            r7_info[name] = {
+                "threshold": thr7,
+                "normal_full_hold_firing": {
+                    role: f"{sum(f is not None and f < thr7 for f in v)}/{len(v)}"
+                    for role, v in floors.items()
+                },
+            }
         rows = []
         for r in sorted(rows_j, key=lambda r: (r["clip_id"], r["attempt"])):
             ev = attempt_eval(
@@ -245,6 +281,7 @@ def run(config_path, output_root, command, lockfile):
                 settle,
                 thr3,
                 c.get("window_rule", "rise_inside"),
+                thr7,
             )
             rows.append(
                 {
@@ -257,9 +294,17 @@ def run(config_path, output_root, command, lockfile):
                     "_episode": r["episode_index"],
                 }
             )
-        holds = normal_holds(root, sums, split, meta, nc, settle)
         results[name] = summarise(
-            rows, holds, nc, t, thr3, c, settle, groups, tuple(c.get("candidates", ("R3", "R4")))
+            rows,
+            holds,
+            nc,
+            t,
+            thr3,
+            c,
+            settle,
+            groups,
+            tuple(c.get("candidates", ("R3", "R4"))),
+            thr7,
         )
         if name == "main":
             main_rows = rows
@@ -290,6 +335,7 @@ def run(config_path, output_root, command, lockfile):
         "attempts_without_closure": sum(not r["closure"] for r in main_rows),
         "attempts_with_carried_closure": sum(r["carried"] for r in main_rows),
         "window_rule": c.get("window_rule", "rise_inside"),
+        "r7_threshold_from_normal_holds": r7_info or None,
         "by_manner": {
             m: {
                 "n": sum(r["manner"] == m for r in main_rows),

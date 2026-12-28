@@ -268,3 +268,19 @@ def test_carried_closure_window_and_r7():
     assert ev["r3_frames"] == 191
     early = rf.attempt_eval(s, 150, 240, nc, t, 25, {"all": 0.15}, "active_or_rise")
     assert early["R7"] is False
+
+
+def test_r7_threshold_from_normal_hold_floor():
+    from g1_failure.simfail import real_failure as rf
+
+    c = json.loads((ROOT / "configs" / "penalty_trash_failure_check_v3.json").read_text())
+    validate("penalty-failure-check-config", c)
+    # SYNTHETIC_FIXTURE: finger residual 0.4 with one dip to 0.1 lasting 20 frames
+    x = np.full(200, 0.4)
+    x[100:120] = 0.1
+    idx = np.arange(200)
+    assert rf.hold_floor(x, idx, 15) == pytest.approx(0.1)
+    assert rf.hold_floor(x, idx, 25) == pytest.approx(0.4)
+    holds = [(None, None, idx, None, x * k, "reference") for k in (1.0, 2.0, 3.0)]
+    holds.append((None, None, idx, None, x * 0.01, "confirm"))  # confirm never used for fitting
+    assert rf.r7_threshold(holds, 15, 50) == pytest.approx(0.2)

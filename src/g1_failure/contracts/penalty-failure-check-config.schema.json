@@ -147,6 +147,24 @@
       },
       "minItems": 1,
       "uniqueItems": true
+    },
+    "r7_threshold": {
+      "type": "object",
+      "required": [
+        "source",
+        "episode_pct"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "const": "normal_reference_hold_floor"
+        },
+        "episode_pct": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 50
+        }
+      }
     }
   }
 }
