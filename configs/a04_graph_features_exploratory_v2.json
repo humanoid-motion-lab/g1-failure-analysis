@@ -1,0 +1,41 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A04",
+  "run_label": "a04-graph-features-exploratory-v2",
+  "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
+  "description": "Version 2 of configs/a04_graph_features_exploratory.json: identical definitions, contrasts, statistics and inputs, plus the sensitivities of the network-based statistic and of the 116 node features that version 1 ran only for the 6 global features (added after an independent statistical review of the version-1 runs, which pointed out that CLAUDE.md asks for the five sensitivities on every reported relation feature; the version-1 results were seen before this was added). NBS at the primary threshold |t| > 3.0 and all node features are recomputed under: window length (first 2 s), detrend 0 and 2, window shift -0.5 / +0.5 s (simulation also the lift window), binary graphs (node features only), leave-one-unit-out (each paired episode for real, each perturbation family for simulation). The normal-reference / template change does not enter the primary paired or within-family contrasts of NBS and node features, so it applies only to template distance (as in version 1). Reported per variant: NBS supra-threshold edge count, largest component and its FWER p; number of node features below Holm and BH alpha; t and Holm p of the node features that pass Holm in the primary analysis. Everything else as version 1: graph per window with weights |r| and edge length 1 / weight; global features mean weighted clustering, global efficiency, detected modularity (Newman leading eigenvector), number of modules, adjusted Rand index against the 5 regions, template distance; node features strength, betweenness, participation, clustering; real primary first failed attempt - first regrasp (paired sign flip), simulation primary failure - SUCCESS within perturbation family; Holm per feature family with BH; NBS thresholds 3.0 (primary), 2.5 and 3.5; contract Gephi exports and feature GEXF files.",
+  "base_configs": {
+    "real": {
+      "path": "configs/a04_failure_relations_exploratory.json",
+      "sha256": "9468f51de69d2ab38fd286b59a4dafda89c0fffa4165bb944f8a9cf3cae66587"
+    },
+    "sim": {
+      "path": "configs/a04_sim_failure_relations_fullbody_exploratory.json",
+      "sha256": "a254e075e5b203ee444b69baa8e2d240badb562877670a190b4006f178bc36f3"
+    }
+  },
+  "features": {
+    "weights": "abs_r",
+    "binary_densities": [0.10, 0.15, 0.20],
+    "community_method": "leading_eigenvector",
+    "template": {"real": "normal_leave_one_out", "sim": "nominal_success"}
+  },
+  "nbs": {
+    "threshold": 3.0,
+    "threshold_sensitivity": [2.5, 3.5],
+    "permutations": 5000
+  },
+  "gexf": {"edge_min_abs_r": 0.0, "layout_radius": 500.0},
+  "extended_sensitivity": true,
+  "limitations": [
+    "그래프 공통 프로필(팀원 2와 합의)이 아직 DRAFT일 때 계산한 탐색적 결과다. 확인 결과로 쓰지 않고, 합의한 프로필로 다시 계산해야 한다.",
+    "v1 결과를 본 뒤 NBS와 노드 지표의 민감도를 추가한 버전이다. 정의·대비·통계는 v1과 같다.",
+    "그래프 가중치는 |r|이다. 상관의 부호는 경로·군집 지표에서 쓰지 않는다. 부호별 결과는 상관 분석 run을 본다.",
+    "노드 지표는 29관절 × 4개라 비교 수가 많다(대비마다 116). 지표마다 Holm(29관절 한 묶음)과 BH를 함께 적고, 개별 관절 결과는 post-hoc 탐색으로 본다. 116개 전체를 한 묶음으로 보정하지 않았다.",
+    "NBS는 약한 FWER 통제다. 임계값을 넘은 쌍이 우연보다 많다는 전체 근거일 뿐이며, 개별 쌍이나 성분 모양은 해석하지 않는다. 임계값 3개를 비교했다.",
+    "실측 실패 첫 시도는 항상 재파지보다 앞서고, 창에 미끄러짐·낙하 동작이 들어갈 수 있다. 순서·동작 차이가 섞인 비교다.",
+    "실측 정상 대비와 시뮬 정상 계열 대비에는 세션·섭동 조건 차이가 섞여 있다. 시뮬 계열 안에서도 실패·성공 라벨이 섭동 크기와 겹칠 수 있다.",
+    "시뮬은 합성 데이터(SIM_FAILURE, SIM_SUCCESS)이며 실측 집단과 섞지 않는다. 팔 궤적은 스크립트 IK, 하체는 GR00T 정책으로 실측(GEAR-SONIC, Trash 과제)과 다르다. 실측 해석에 쓰지 않는다.",
+    "그래프 특성은 관측 특징이다. 토크·접촉력·무게중심 근거가 없으므로 원인은 미확정이다."
+  ]
+}

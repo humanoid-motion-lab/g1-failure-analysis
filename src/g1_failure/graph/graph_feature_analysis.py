@@ -406,6 +406,53 @@ def contract_export(directory, ctx, graph_id, r, delta, n_units, meta, phase):
     (directory / "graph.json").write_text(json.dumps(record, indent=1) + "\n", "utf-8")
 
 
+# ---- extended sensitivities (NBS and node features) -------------------------------------------
+def nbs_brief(res):
+    comps = res["components"]
+    return {
+        "threshold": res["threshold"],
+        "supra_edges": int(sum(c["size"] for c in comps)),
+        "largest_component": comps[0]["size"] if comps else 0,
+        "p_fwer_largest": comps[0]["p_fwer"] if comps else float("nan"),
+    }
+
+
+def node_sensitivity(name, rows, selected, alpha):
+    nodes = [r for r in rows if r["family"] != "global"]
+    summary = {
+        "variant": name,
+        "n_node_features": len(nodes),
+        "n_holm_below_alpha": sum(1 for r in nodes if r.get("p_holm", 1) < alpha),
+        "n_bh_below_alpha": sum(1 for r in nodes if r.get("q_bh", 1) < alpha),
+    }
+    picked = [
+        {"variant": name, "feature": r["feature"], "t": r["t"], "p_holm": r.get("p_holm")}
+        for r in nodes
+        if r["feature"] in selected
+    ]
+    return summary, picked
+
+
+def real_pair_d(res, common):
+    eps = [e for e in common if e in res["failure_first"]["r"] and e in res["regrasp_first"]["r"]]
+    iu = np.triu_indices(res["failure_first"]["r"][eps[0]].shape[0], k=1)
+    d = np.stack(
+        [
+            gf.fisher_z(res["failure_first"]["r"][e])[iu]
+            - gf.fisher_z(res["regrasp_first"]["r"][e])[iu]
+            for e in eps
+        ]
+    )
+    return np.where(np.isfinite(d), d, 0.0)
+
+
+def sim_pair_z(res, runs):
+    n = res["r"][runs[0].run_id].shape[0]
+    iu = np.triu_indices(n, k=1)
+    z = np.stack([gf.fisher_z(res["r"][r.run_id])[iu] for r in runs])
+    return np.where(np.isfinite(z), z, 0.0)
+
+
 # ---- run -------------------------------------------------------------------------------------
 def summarise_loo(units, diff_fn, names, st):
     out = []
@@ -449,6 +496,8 @@ def run(config_path, dataset, output_root, command, lockfile):
     out = Path(output_root) / config["analysis_id"] / run_id
     (out / "gexf").mkdir(parents=True)
     n_nodes = len(ctx.joint_ids)
+    extended = config.get("extended_sensitivity", False)
+    nbs_sens, node_sens, node_sel = [], [], []
     iu = np.triu_indices(n_nodes, k=1)
     sens, tests = [], []
 
@@ -458,6 +507,11 @@ def run(config_path, dataset, output_root, command, lockfile):
         primary, common = paired_table(
             feats["failure_first"], feats["regrasp_first"], names, st, gc
         )
+        selected = {
+            r["feature"]
+            for r in primary
+            if r["family"] != "global" and r.get("p_holm", 1) < st["alpha"]
+        }
         secondary = []
         for g in ("failure_first", "regrasp_first"):
             secondary += two_sample_rows(
@@ -476,8 +530,22 @@ def run(config_path, dataset, output_root, command, lockfile):
         variants += [(f"detrend_{d}", {"detrend": d}, None) for d in c["detrend_sensitivity"]]
         variants += [(f"shift_{s:+.1f}s", {"shift_s": s}, None) for s in w["shift_s"]]
         for name, variant, density in variants:
-            f, _ = real_features(ctx, variant, density)
+            f, rv = real_features(ctx, variant, density)
             sens += [{"variant": name} | r for r in primary_global(f)]
+            if extended:
+                rows, _ = paired_table(f["failure_first"], f["regrasp_first"], names, st, gc)
+                summ, picked = node_sensitivity(name, rows, selected, st["alpha"])
+                node_sens.append(summ)
+                node_sel += picked
+                if density is None:
+                    res_v = gf.nbs_paired(
+                        real_pair_d(rv, common),
+                        n_nodes,
+                        nbs_cfg["threshold"],
+                        nbs_cfg["permutations"],
+                        st["seed"] + 77,
+                    )
+                    nbs_sens.append({"variant": name} | nbs_brief(res_v))
         # template change: the two seeded halves of the normal reference
         rng = np.random.default_rng(base["normal"]["half_split_seed"])
         eps = sorted(res["normal"]["r"])
@@ -507,6 +575,29 @@ def run(config_path, dataset, output_root, command, lockfile):
             for thr in [nbs_cfg["threshold"], *nbs_cfg["threshold_sensitivity"]]
         }
         edge_t, edge_dz = gf.paired_t(d), d.mean(axis=0)
+        if extended:
+            for k, e in enumerate(common):
+                res_v = gf.nbs_paired(
+                    np.delete(d, k, axis=0),
+                    n_nodes,
+                    nbs_cfg["threshold"],
+                    nbs_cfg["permutations"],
+                    st["seed"] + 77,
+                )
+                nbs_sens.append({"variant": f"leave_out_episode_{e}"} | nbs_brief(res_v))
+                keep = [x for x in common if x != e]
+                rows, _ = paired_table(
+                    {x: feats["failure_first"][x] for x in keep},
+                    {x: feats["regrasp_first"][x] for x in keep},
+                    names,
+                    st,
+                    gc,
+                )
+                summ, picked = node_sensitivity(
+                    f"leave_out_episode_{e}", rows, selected, st["alpha"]
+                )
+                node_sens.append(summ)
+                node_sel += picked
         groups = {
             "real_normal": res["normal"]["aggregate"].r,
             "real_failure_first": res["failure_first"]["aggregate"].r,
@@ -523,6 +614,11 @@ def run(config_path, dataset, output_root, command, lockfile):
         feats, res = sim_features(ctx, {})
         names = list(next(iter(feats.values())))
         primary = stratified_table(ctx, feats, names, eligible, st, gc)
+        selected = {
+            r["feature"]
+            for r in primary
+            if r["family"] != "global" and r.get("p_holm", 1) < st["alpha"]
+        }
         nominal_ok = {
             r.run_id: feats[r.run_id]
             for r in ctx.runs
@@ -546,9 +642,28 @@ def run(config_path, dataset, output_root, command, lockfile):
         variants += [
             ("lift_window", {"anchor_phase": w["lift_phase"], "span_s": w["lift_s"]}, None)
         ]
+        runs_e = [r for r in ctx.runs if r.family in eligible]
+        lab_e = np.array([r.label != ctx.success for r in runs_e])
+        str_e = np.array([r.family for r in runs_e])
         for name, variant, density in variants:
-            f, _ = sim_features(ctx, variant, density)
+            f, rv = sim_features(ctx, variant, density)
             sens += [{"variant": name} | r for r in primary_global(f)]
+            if extended:
+                rows = stratified_table(ctx, f, names, eligible, st, gc)
+                summ, picked = node_sensitivity(name, rows, selected, st["alpha"])
+                node_sens.append(summ)
+                node_sel += picked
+                if density is None:
+                    res_v = gf.nbs_stratified(
+                        sim_pair_z(rv, runs_e),
+                        lab_e,
+                        str_e,
+                        n_nodes,
+                        nbs_cfg["threshold"],
+                        nbs_cfg["permutations"],
+                        st["seed"] + 77,
+                    )
+                    nbs_sens.append({"variant": name} | nbs_brief(res_v))
         all_ok = [r.run_id for r in ctx.runs if r.label == ctx.success]
         f, _ = sim_features(ctx, {}, None, all_ok)
         sens += [
@@ -572,6 +687,26 @@ def run(config_path, dataset, output_root, command, lockfile):
             for thr in [nbs_cfg["threshold"], *nbs_cfg["threshold_sensitivity"]]
         }
         edge_t = gf.stratified_t(zx, is_fail, strata)
+        if extended:
+            for drop in eligible:
+                m = strata != drop
+                res_v = gf.nbs_stratified(
+                    zx[m],
+                    is_fail[m],
+                    strata[m],
+                    n_nodes,
+                    nbs_cfg["threshold"],
+                    nbs_cfg["permutations"],
+                    st["seed"] + 77,
+                )
+                nbs_sens.append({"variant": f"leave_out_family_{drop}"} | nbs_brief(res_v))
+                keep = [x for x in eligible if x != drop]
+                rows = stratified_table(ctx, feats, names, keep, st, gc)
+                summ, picked = node_sensitivity(
+                    f"leave_out_family_{drop}", rows, selected, st["alpha"]
+                )
+                node_sens.append(summ)
+                node_sel += picked
         edge_dz = sfr.stratified_permutation(zx, is_fail, strata, 1, st["seed"])[0]
         ok_ids = {r.run_id for r in ctx.runs if r.label == ctx.success}
         fail_ids = {r.run_id for r in ctx.runs if r.label != ctx.success}
@@ -599,6 +734,10 @@ def run(config_path, dataset, output_root, command, lockfile):
     fr.write_csv(out / "secondary_global.csv", secondary)
     fr.write_csv(out / "sensitivity_global.csv", sens)
     fr.write_csv(out / "leave_one_out_global.csv", loo)
+    if extended:
+        fr.write_csv(out / "sensitivity_nbs.csv", nbs_sens)
+        fr.write_csv(out / "sensitivity_nodes_summary.csv", node_sens)
+        fr.write_csv(out / "sensitivity_nodes_selected.csv", node_sel)
     (out / "nbs.json").write_text(
         json.dumps(
             {

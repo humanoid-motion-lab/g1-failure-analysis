@@ -71,6 +71,7 @@
         "layout_radius": {"type": "number", "exclusiveMinimum": 0}
       }
     },
+    "extended_sensitivity": {"type": "boolean"},
     "limitations": {"type": "array", "minItems": 1, "items": {"type": "string"}}
   }
 }

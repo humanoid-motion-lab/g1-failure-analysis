@@ -97,3 +97,19 @@ def test_nbs_stratified_runs_and_detects_effect():
     x[is_fail, :2] += 2.0  # edges (0,1) and (0,2): one component of 2 edges
     res = gf.nbs_stratified(x, is_fail, strata, n_nodes, 3.0, 199, 0)
     assert res["components"][0]["size"] >= 2 and res["components"][0]["p_fwer"] < 0.05
+
+
+def test_graph_feature_configs_are_schema_valid_and_v2_extends_v1():
+    import json
+    from pathlib import Path
+
+    from g1_failure.validation import validate
+
+    root = Path(__file__).resolve().parents[1] / "configs"
+    v1 = json.loads((root / "a04_graph_features_exploratory.json").read_text("utf-8"))
+    v2 = json.loads((root / "a04_graph_features_exploratory_v2.json").read_text("utf-8"))
+    for c in (v1, v2):
+        validate("graph-features-config", c)
+    assert v2["extended_sensitivity"] is True and "extended_sensitivity" not in v1
+    for key in ("base_configs", "features", "nbs", "gexf"):
+        assert v1[key] == v2[key]
