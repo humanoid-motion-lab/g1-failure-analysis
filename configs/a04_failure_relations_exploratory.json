@@ -1,0 +1,78 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A04",
+  "run_label": "a04-failure-relations-exploratory",
+  "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
+  "description": "Exploratory joint-relation graphs of the Trash failure attempts, computed before the graph profile is agreed with team member 2 (the common profile is still DRAFT). Results are exploratory and must be recomputed with the approved profile. Signal: tracking deviation e = action.wbc - observation.state of the 29 body joints (5 regions from the frozen envelope config), per window first-order detrended, Pearson, Fisher z mean over episodes with equal weight (g1-graph-core at the pinned commit). Windows: closure window [-1, +3) s around the closure rise edge, inside the publisher pick phase and before the release (the same anchors as failure-apply v2). Primary contrast: first failed attempt vs first regrasp of the same episode (paired sign-flip permutation; no session difference). Secondary contrasts: first failed attempt vs normal reference, first regrasp vs normal reference (label permutation; normal and failure sessions differ, so a session difference is mixed in). Metrics per window: 15 region cells (mean |r|), global strength, fixed-partition modularity, left arm vs trunk (waist + legs) strength. Holm within each table (15 cells one family, 3 global metrics one family) per contrast. Joint pairs (406) only as post-hoc exploration with BH-FDR. Sensitivities fixed here: window length (first 2 s), detrend 0 and 2, Spearman, window position (shift -0.5 / +0.5 s, and the pick-start criterion A window), normal reference change (natural failure candidates included; two seeded halves), leave-one-episode-out, position graph instead of tracking deviation. Natural failure candidates are described case by case, without tests.",
+  "graph_core": {
+    "path": "~/g1-graph-core",
+    "commit": "c9d55a8c7ff3626fd56c4896787e3166e3a32202"
+  },
+  "inputs": {
+    "frozen_config": {
+      "path": "configs/t1_1_envelope_v4_frozen.json",
+      "sha256": "de920f6c8775ce1e99b7f6c066a9259208def3bb4b1c078c384889e7836f0eb5"
+    },
+    "reference_split": {
+      "path": "configs/reference_split.json",
+      "sha256": "28a3cd5c2cae27492e020582b2dca2e3af235042b2b18d30dc846ae68ab812be"
+    },
+    "failure_application_config": {
+      "path": "configs/failure_application_v2.json",
+      "sha256": "bf3dec9726952c46defba265a8e16243ae9c08abf9ca426de32e6744b6989f65"
+    },
+    "judgements": {
+      "path": "~/humanoid-wt-causes/outputs/A01/20261222T051508Z-judgement-merge-702c2aa6/merged_judgements.csv",
+      "sha256": "7c909ba1a72995f1b0123e9949455a3a7cd7e09a3a6614f956c63025be7113db"
+    },
+    "taxonomy": {
+      "path": "configs/taxonomy/failure_mode.json",
+      "sha256": "52dcf7fc7e3350e0922f198aaaf8831979e8be888b12d1ac7933f343fe347e48"
+    },
+    "failure_application_segments": {
+      "path": "~/humanoid-wt-causes/outputs/A03/20261222T051624Z-failure-application-v2-c047c3dc/segments.csv",
+      "sha256": "0a90ee8cd3b0202a5fa30597647b323e65aed50480eb097308b0e9253f455af5"
+    }
+  },
+  "normal": {
+    "exclude_episodes": [6, 7, 24, 36, 53, 56, 73, 76],
+    "exclude_reason": "natural failure candidates (team member 2's C3 failures 6, 7, 36 and failure_to_04 list 24, 53, 56, 73, 76), all in the reference split",
+    "half_split_seed": 20261228
+  },
+  "natural_cases": [6, 7, 24, 36, 53, 56, 73, 76],
+  "windows": {
+    "closure_s": [-1.0, 3.0],
+    "min_frames": 100,
+    "shift_s": [-0.5, 0.5],
+    "truncate_s": 2.0,
+    "pick_max_s": 12.0
+  },
+  "correlation": {
+    "method": "pearson",
+    "detrend_degree": 1,
+    "smoothing_sigma_frames": null,
+    "weighting": "equal",
+    "detrend_sensitivity": [0, 2],
+    "method_sensitivity": "spearman"
+  },
+  "metrics": {
+    "left_arm_trunk": {"set_a": ["left_arm"], "set_b": ["waist", "left_leg", "right_leg"]}
+  },
+  "statistics": {
+    "permutations": 10000,
+    "bootstrap_resamples": 10000,
+    "confidence_level": 0.95,
+    "seed": 20261228,
+    "alpha": 0.05
+  },
+  "figures": {"visual_density": 0.15},
+  "limitations": [
+    "그래프 공통 프로필(팀원 2와 합의)이 아직 DRAFT일 때 계산한 탐색적 결과다. 확인 결과로 쓰지 않고, 합의한 프로필로 다시 계산해야 한다.",
+    "g1-graph-core 계산 코드(c9d55a8)는 아직 병합 전 브랜치다. 이 run은 그 commit을 경로로 직접 불러 썼다(의존성 고정 아님).",
+    "추종 편차는 정상 참조 중앙값을 빼지 않고 창마다 1차 추세만 제거했다(설계 초안의 기준선 보정은 생략).",
+    "정상 참조와 유도 실패는 세션이 달라, 정상 대비 결과에는 세션 차이가 섞여 있다. 주 결과는 같은 에피소드 안의 실패 첫 시도 대 첫 재파지 비교다.",
+    "실패 첫 시도와 재파지는 같은 에피소드의 구간이다. 분석 단위는 에피소드이며 독립 표본으로 세지 않는다.",
+    "관절 쌍 406개 결과는 post-hoc 탐색이다. 관계는 관측 특징이며 원인은 미확정이다(토크·접촉력 없음).",
+    "stream_mode 1(POSE) 구간에서는 조작자 전신 자세가 입력이라, 위치 그래프에는 조작자 동작이 섞인다."
+  ]
+}

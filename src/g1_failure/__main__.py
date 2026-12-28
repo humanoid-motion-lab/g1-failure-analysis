@@ -231,6 +231,15 @@ def main(argv=None):
     applier.add_argument("--config", type=Path, default=Path("configs/failure_application.json"))
     applier.add_argument("--output-root", type=Path, default=Path("outputs"))
     applier.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    relations = commands.add_parser(
+        "failure-relations",
+        help="A04 exploratory joint-relation graphs of failure attempts (before profile agreement)",
+    )
+    relations.add_argument(
+        "--config", type=Path, default=Path("configs/a04_failure_relations_exploratory.json")
+    )
+    relations.add_argument("--output-root", type=Path, default=Path("outputs"))
+    relations.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     l1_builder = commands.add_parser(
         "l1-reference", help="Fix the L1 operator normal reference from normal episodes only"
     )
@@ -266,6 +275,11 @@ def main(argv=None):
         return
     if args.operation == "failure-apply":
         print(failure_apply.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "failure-relations":
+        from g1_failure.graph import failure_relations
+
+        print(failure_relations.run(args.config, args.output_root, command, args.lockfile))
         return
     if args.operation == "envelope-confirm":
         print(confirm.run(args.config, args.output_root, command, args.lockfile))
