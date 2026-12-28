@@ -1,30 +1,70 @@
 schema_version = "0.1.0"
 # State vocabulary: NOT_STARTED, READY, IN_PROGRESS, BLOCKED, IN_REVIEW, COMPLETE.
-# A01 READY denotes local source review only.
+# Status re-evaluated 2026-12-28 from run.json records and PRs (chore/registry-update).
+# Run IDs point to outputs/<analysis_id>/<run_id>/run.json (outside git). External outputs of the
+# read-only sibling repository (~/humanoid-motion-lab/g1-failure-analysis) are referenced by
+# path and SHA-256 and are not regenerated here.
 
 [A01]
 owners = ["team4"]
-status = "READY"
+status = "IN_PROGRESS"
 prerequisites = []
 output = ["failure_manifest.csv", "source_review.md", "schema_probe.json"]
+evidence = [
+  "PR #3 T1-0 data-fact checks; PR #4, #8 taxonomy v1 and blind review clips (final clip run 20261218T053415Z-taxonomy-v1-clips-446e80db)",
+  "PR #15 replay judge folder 20261218T105556Z-taxonomy-v1-replay-judge-702c2aa6; induced-failure judging merged in 20261222T051508Z-judgement-merge-702c2aa6 (not committed)",
+  "Self re-rating folder 20261228T064327Z-taxonomy-v1-rerate-judge-34c61fb7 (PASS, judging in progress); review-consistency not run yet",
+  "Natural-failure judge folder (feat/judge-folders): tooling committed, folder not built yet",
+]
+external_outputs = [
+  "failure_manifest.csv: sibling outputs/A01/20261217T092402Z-9a826490/failure_manifest.csv sha256 2cce13918e79699a66c23e8a0410472423dac49496ae38924868d997266efa21",
+  "source_review.md: sibling outputs/A01/20261217T092402Z-9a826490/source_review.md sha256 2ad991da6c4a8dabd629d4dc60953eaf0d9dc0433c75f94eb03ef3ac293b979e",
+  "schema_probe.json: sibling outputs/A01/20261217T092402Z-9a826490/schema_probe.json sha256 4631f1f6fea0ea25157629e9523736b12184dba25c82bdb1b26779b2f91ef8db",
+]
+remaining = [
+  "Finish self re-rating, run review-consistency, then commit the judgement merge (feat/cause-candidates)",
+  "Natural-failure folder judging (episodes 36 and 56 primary; 6 and 7 consistency only)",
+]
 
 [A02]
 owners = ["team4"]
-status = "NOT_STARTED"
+status = "IN_PROGRESS"
 prerequisites = ["A01"]
 output = ["episodes.parquet", "normalization_log.json"]
+evidence = [
+  "PR #3 T1-0 frame channels 20261218T043558Z-t1-0-frame-channels-8c832c42 (PASS)",
+]
+external_outputs = [
+  "episodes.parquet role: sibling outputs/A02/20261218T000332Z-e1ffa8b5-full/standardized_joint_series.parquet sha256 351859eb33d9abc71209619f5209626001c0d559c0103d3c5d3fbe94a1bdae86 (input of the frozen envelope v4)",
+  "normalization_log.json role: sibling outputs/A02/20261218T000332Z-e1ffa8b5-full/run.json sha256 fe3ff6102ee31b71d3dce0a1ae1df3f086054a8e125077fbc3207ce755e2aa4a and preprocessing_validation.json sha256 9396c08d6f63cff0c70aaf5a74fdfd641e23931e25b009cd4a3c7164b427d388",
+]
+remaining = ["Not regenerated in this repository; the sibling series stays an external pinned input"]
 
 [A03]
 owners = ["team4"]
-status = "NOT_STARTED"
+status = "IN_PROGRESS"
 prerequisites = ["A02"]
 output = ["diagnosis.csv", "summary.md"]
+evidence = [
+  "PR #7 envelope v4 calibration 20261218T073936Z-t1-1-envelope-calibration-v4-b50632df (PASS) and confirmation 20261218T074103Z-t1-1-envelope-confirmation-v4-e98b20ef (PASS)",
+  "PR #14 L1 normal reference 20261218T093744Z-l1-normal-reference-b31a752d (PASS); PR #11 failure application on synthetic tests",
+  "feat/cause-candidates (no PR): failure application 20261222T051624Z-failure-application-v2-c047c3dc (PASS), cause features 20261222T051935Z-cause-features-v1-b89f6884 (FAIL)",
+]
+remaining = [
+  "After the self re-rating: open a PR for feat/cause-candidates; record the cause-features FAIL as is (no re-run to turn it into PASS)",
+  "diagnosis.csv and summary.md not produced yet",
+]
 
 [A04]
 owners = ["team4"]
-status = "NOT_STARTED"
+status = "BLOCKED"
 prerequisites = ["A03", "approved-graph-profile", "pinned-g1-graph-core"]
 output = ["graph.json", "graph.gexf", "nodes.csv", "edges.csv"]
+blocked_by = [
+  "A03 not complete",
+  "Shared graph profile not approved (configs/joint_graph.draft.json is DRAFT; agreement with team 2 pending)",
+  "g1-graph-core not pinned (issue #1 graph compute core in progress, no merged commit)",
+]
 
 [A05]
 owners = ["team2", "team4"]
@@ -37,3 +77,7 @@ owners = ["team4"]
 status = "NOT_STARTED"
 prerequisites = ["A05"]
 output = ["reward_candidates.csv", "summary.md"]
+notes = [
+  "Exploratory work ahead of prerequisites (PR #16 merged, PR #17 open); prerequisite stages not complete, so the status stays NOT_STARTED",
+  "Runs under outputs/A06: 20261228T031401Z-sim-box-squeeze-e7ed1520, 20261228T034405Z-sim-penalty-calibration-9f7e6e10, 20261228T034958Z-penalty-trash-normal-78727c3e (PR #16); penalty-trash-failure-check v1-v4 (FAIL) and failure-penalty-type-map v1, v2 (PASS) (PR #17)",
+]
