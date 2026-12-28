@@ -1,0 +1,37 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A04",
+  "run_label": "a04-graph-features-exploratory",
+  "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
+  "description": "Exploratory graph-theoretic features of the joint-relation graphs, computed before the graph profile is agreed with team member 2 (edge_threshold and centrality are still null in the draft profile). Data, windows, correlation and statistics are taken unchanged from the two base configs (Trash real failures; full-body box-squeeze simulation), pinned here by SHA-256. Graph per window: weights |r| (signs dropped, as path and clustering measures need non-negative weights), edge length 1 / weight. Global features: mean weighted clustering (Onnela), global efficiency, modularity Q of the detected communities (Newman leading eigenvector, deterministic), number of detected communities, adjusted Rand index between detected communities and the 5 fixed regions, distance to a template graph (RMS of the Fisher z difference over the 406 pairs; template = Fisher z mean of the reference group: Trash normal reference with the window's own episode left out, simulation nominal-family SUCCESS). Node features (29 joints each): strength, betweenness (Brandes, 1 / weight lengths), participation coefficient (fixed regions), clustering. Real primary contrast: first failed attempt - first regrasp of the same episode (paired sign flip); secondary: each vs normal reference (session difference mixed in). Simulation primary: failure - SUCCESS within perturbation family (labels permuted within family); secondary: each failure label vs nominal SUCCESS (condition mixed in). Holm within each table: the 6 global features one family, each node feature over the 29 joints one family; BH reported as well. Network-based statistic on the per-pair Fisher z contrast (paired t for real, within-family weighted t for simulation), primary threshold |t| > 3.0, sensitivity 2.5 and 3.5, FWER from the permutation distribution of the largest component. Sensitivities of the global features: binary graphs keeping the top 10 / 15 / 20 % edges, window length (first 2 s), detrend 0 and 2, window shift -0.5 / +0.5 s, leave-one-unit-out (episode for real, perturbation family for simulation), template change (Trash: the two seeded normal halves; simulation: all SUCCESS runs). Exports GEXF 1.3 files for Gephi (group graphs with node features and detected communities, contrast graphs with per-pair statistics, fixed circular coordinates by region).",
+  "base_configs": {
+    "real": {
+      "path": "configs/a04_failure_relations_exploratory.json",
+      "sha256": "9468f51de69d2ab38fd286b59a4dafda89c0fffa4165bb944f8a9cf3cae66587"
+    },
+    "sim": {
+      "path": "configs/a04_sim_failure_relations_fullbody_exploratory.json",
+      "sha256": "a254e075e5b203ee444b69baa8e2d240badb562877670a190b4006f178bc36f3"
+    }
+  },
+  "features": {
+    "weights": "abs_r",
+    "binary_densities": [0.10, 0.15, 0.20],
+    "community_method": "leading_eigenvector",
+    "template": {"real": "normal_leave_one_out", "sim": "nominal_success"}
+  },
+  "nbs": {
+    "threshold": 3.0,
+    "threshold_sensitivity": [2.5, 3.5],
+    "permutations": 5000
+  },
+  "gexf": {"edge_min_abs_r": 0.0, "layout_radius": 500.0},
+  "limitations": [
+    "그래프 공통 프로필(팀원 2와 합의)이 아직 DRAFT일 때 계산한 탐색적 결과다. 확인 결과로 쓰지 않고, 합의한 프로필로 다시 계산해야 한다.",
+    "그래프 가중치는 |r|이다. 상관의 부호는 경로·군집 지표에서 쓰지 않는다. 부호별 결과는 상관 분석 run을 본다.",
+    "노드 지표는 29관절 × 4개라 비교 수가 많다(대비마다 116). 지표마다 Holm(29관절 한 묶음)과 BH를 함께 적고, 개별 관절 결과는 post-hoc 탐색으로 본다.",
+    "실측 정상 대비와 시뮬 정상 계열 대비에는 세션·섭동 조건 차이가 섞여 있다. 주 결과는 같은 에피소드(실측)·같은 계열(시뮬) 안의 비교다.",
+    "시뮬은 합성 데이터(SIM_FAILURE, SIM_SUCCESS)이며 실측 집단과 섞지 않는다. 과제와 하체 제어기(GR00T 대 GEAR-SONIC)가 다르다.",
+    "그래프 특성은 관측 특징이다. 토크·접촉력·무게중심 근거가 없으므로 원인은 미확정이다."
+  ]
+}

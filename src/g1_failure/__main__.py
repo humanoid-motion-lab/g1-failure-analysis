@@ -249,6 +249,16 @@ def main(argv=None):
     )
     sim_relations.add_argument("--output-root", type=Path, default=Path("outputs"))
     sim_relations.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    features = commands.add_parser(
+        "graph-features",
+        help="A04 exploratory graph-theoretic features (real or simulated; before agreement)",
+    )
+    features.add_argument("--dataset", choices=["real", "sim"], required=True)
+    features.add_argument(
+        "--config", type=Path, default=Path("configs/a04_graph_features_exploratory.json")
+    )
+    features.add_argument("--output-root", type=Path, default=Path("outputs"))
+    features.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     l1_builder = commands.add_parser(
         "l1-reference", help="Fix the L1 operator normal reference from normal episodes only"
     )
@@ -289,6 +299,15 @@ def main(argv=None):
         from g1_failure.graph import failure_relations
 
         print(failure_relations.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "graph-features":
+        from g1_failure.graph import graph_feature_analysis
+
+        print(
+            graph_feature_analysis.run(
+                args.config, args.dataset, args.output_root, command, args.lockfile
+            )
+        )
         return
     if args.operation == "sim-failure-relations":
         from g1_failure.graph import sim_failure_relations

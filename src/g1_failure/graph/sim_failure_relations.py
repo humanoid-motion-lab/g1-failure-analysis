@@ -388,15 +388,10 @@ def real_arm_contrast(path, joint_ids):
 
 
 # ---- run -------------------------------------------------------------------------------------
-def run(config_path, output_root, command, lockfile):
-    if fr.git("status", "--porcelain"):
-        raise RuntimeError("working tree has uncommitted changes; commit before the run")
-    config = json.loads(Path(config_path).read_text(encoding="utf-8"))
-    validate("sim-failure-relations-config", config)
-    paths = {k: fr.pinned(v, k) for k, v in config["inputs"].items()}
-    gc = fr.load_graph_core(config["graph_core"])
+def prepare(config, paths, gc):
+    """Context of the simulation run: runs, joints, regions, eligible families."""
     frozen = json.loads(paths["frozen_config"].read_text(encoding="utf-8"))
-    st, sim = config["statistics"], config["sim"]
+    sim = config["sim"]
 
     ctx = Context()
     ctx.gc, ctx.config, ctx.fps, ctx.success = gc, config, sim["fps"], sim["success_label"]
@@ -421,6 +416,19 @@ def run(config_path, output_root, command, lockfile):
         if counts.get((f, True), 0) >= sim["min_runs_per_cell"]
         and counts.get((f, False), 0) >= sim["min_runs_per_cell"]
     ]
+
+    return ctx, errors, counts, eligible, recorded, width
+
+
+def run(config_path, output_root, command, lockfile):
+    if fr.git("status", "--porcelain"):
+        raise RuntimeError("working tree has uncommitted changes; commit before the run")
+    config = json.loads(Path(config_path).read_text(encoding="utf-8"))
+    validate("sim-failure-relations-config", config)
+    paths = {k: fr.pinned(v, k) for k, v in config["inputs"].items()}
+    gc = fr.load_graph_core(config["graph_core"])
+    ctx, errors, counts, eligible, recorded, width = prepare(config, paths, gc)
+    st, sim = config["statistics"], config["sim"]
 
     executed_at = datetime.now(UTC)
     run_id = f"{executed_at:%Y%m%dT%H%M%SZ}-{config['run_label']}-{uuid4().hex[:8]}"

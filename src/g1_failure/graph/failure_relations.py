@@ -420,16 +420,10 @@ def write_csv(path, rows):
             )
 
 
-def run(config_path, output_root, command, lockfile):
-    if git("status", "--porcelain"):
-        raise RuntimeError("working tree has uncommitted changes; commit before the run")
-    config = json.loads(Path(config_path).read_text(encoding="utf-8"))
-    validate("failure-relations-config", config)
-    paths = {k: pinned(v, k) for k, v in config["inputs"].items()}
-    gc = load_graph_core(config["graph_core"])
+def prepare(config, paths, gc):
+    """Context of the Trash run: episodes, segments, closures; and the anchor cross-check."""
     frozen = json.loads(paths["frozen_config"].read_text(encoding="utf-8"))
     fa = json.loads(paths["failure_application_config"].read_text(encoding="utf-8"))
-    st = config["statistics"]
 
     ctx = Context()
     ctx.gc, ctx.config, ctx.fps = gc, config, frozen["fps"]
@@ -502,6 +496,19 @@ def run(config_path, output_root, command, lockfile):
     anchors_match = all(float(prior[k]) == v for k, v in mine.items() if k in prior) and set(
         prior
     ) <= set(mine)
+
+    return ctx, anchors_match, mine, excluded
+
+
+def run(config_path, output_root, command, lockfile):
+    if git("status", "--porcelain"):
+        raise RuntimeError("working tree has uncommitted changes; commit before the run")
+    config = json.loads(Path(config_path).read_text(encoding="utf-8"))
+    validate("failure-relations-config", config)
+    paths = {k: pinned(v, k) for k, v in config["inputs"].items()}
+    gc = load_graph_core(config["graph_core"])
+    ctx, anchors_match, mine, excluded = prepare(config, paths, gc)
+    st = config["statistics"]
 
     executed_at = datetime.now(UTC)
     run_id = f"{executed_at:%Y%m%dT%H%M%SZ}-{config['run_label']}-{uuid4().hex[:8]}"
@@ -640,7 +647,7 @@ def run(config_path, output_root, command, lockfile):
         ),
         (
             "29 body joints, 5 regions",
-            len(ctx.joint_ids) == 29 and len(region_order) == 5,
+            len(ctx.joint_ids) == 29 and len(ctx.region_order) == 5,
             f"{len(ctx.joint_ids)}",
         ),
         (

@@ -34,6 +34,7 @@ EXPECTED = sorted(
         "cause-features",
         "failure-relations",
         "sim-failure-relations",
+        "graph-features",
     ]
 )
 
