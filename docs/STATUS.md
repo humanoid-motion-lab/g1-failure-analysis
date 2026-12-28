@@ -86,3 +86,4 @@
 - 추가(같은 날, 브랜치 feat/penalty-trash-failure): 유도 실패 적용 run `outputs/A06/20261228T052517Z-penalty-trash-failure-check-5a757da9`(commit bb0eaba, 사전 가설 3개 중 R4 빈손 1개 지지 → run FAIL 표기). R4 빈손 쥠 16/17 에피소드(정상 기대 1.2), R3 0건. 결과 `docs/analysis/PENALTY_TRASH_FAILURE_20261228.md`.
 - 추가: v2 run `outputs/A06/20261228T053002Z-penalty-trash-failure-check-v2-cd96aa4b`(commit 57bcb75). 드는 중 미끄러짐 3건 평가 가능해짐. 새 후보 R7은 정상에서도 같은 길이 안에 약 40% 발동 → 기준점을 정상 쥠 전체 분포로 다시 잡아야 함. R3 여전히 0건.
 - 추가: v3 run `outputs/A06/20261228T053404Z-penalty-trash-failure-check-v3-13af0807`(commit a5f2155, post-hoc). R7 기준점 0.0587 rad(정상 쥠 바닥값 p5), 정상 오탐 4/72·1/9. 실패 발동: 이탈 5/9, 빈손 14/15, 드는 중 미끄러짐 1/2 에피소드(표본 부족).
+- 추가: 실패 유형 F1–F10, penalty 기준 R1–R8, 데이터 매핑 run `outputs/A06/20261228T054355Z-failure-penalty-type-map-2d650ba1`(PASS, commit e60ca21, 시뮬 241·Trash 33·WBT 33 단위). 결과 `docs/analysis/FAILURE_TYPES_PENALTY_20261228.md`.
