@@ -1,0 +1,72 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A01",
+  "run_label": "taxonomy-v1-self-agreement",
+  "description": "Self agreement of the taxonomy v1 judgements (same rater). Primary: the first judgement (replay judge folder 702c2aa6) against the blind self re-rating (34c61fb7) of the 8 rerate clips, joined by the admin new-to-old clip ID map. Clip level: failure present or not (a clip the rater left out as a success counts as 'no failure' in both rounds; first round: excluded_success_clips.json; re-rating: JUDGE_NOTES.md). Attempt level: attempts of one clip are paired greedily by the largest frame-interval IoU (both rounds judged the same clip file, so clip frames are comparable); pairs need IoU > min_iou; unpaired attempts are counted, not guessed. Per axis on the pairs: agreement count and proportion, Cohen's kappa between the two rounds (self agreement, not the second-rater kappa of the taxonomy rerating block), and the full label pairs. Frame boundaries: |first - first| and |last - last| in frames and seconds. Secondary: episodes 6 and 7, judged in 702c2aa6 (extra clips added 2026-12-21) and again in the natural-failure folder (8c491e71) as a consistency recheck; the two clip files have different windows whose start frames are not recorded for the 702c2aa6 clips, so only stage 1 (failure present), attempt counts and the labels of attempts paired by attempt order are compared, without frame boundaries. Fixed before the run; no threshold or pairing rule is changed after seeing results.",
+  "taxonomy": {
+    "path": "configs/taxonomy/failure_mode.json",
+    "sha256": "52dcf7fc7e3350e0922f198aaaf8831979e8be888b12d1ac7933f343fe347e48"
+  },
+  "fps": 50,
+  "axes": ["stage", "manner", "bag_position", "hand_state", "posture", "recovery"],
+  "secondary_fields": ["confidence", "occlusion", "unresolved_codes"],
+  "matching": {"method": "greedy_max_frame_iou", "min_iou": 0.0},
+  "rerate": {
+    "first_sheet": {
+      "path": "~/.local/share/humanoid-motion-lab/review/taxonomy-v1/20261218T105556Z-taxonomy-v1-replay-judge-702c2aa6/judge_sheet.csv",
+      "sha256": "dde22732a8073144bacaddc765d1de79ffa45be0a09101e9be1762464bdcc6c0"
+    },
+    "first_excluded": {
+      "path": "~/.local/share/humanoid-motion-lab/review/taxonomy-v1/20261218T105556Z-taxonomy-v1-replay-judge-702c2aa6/excluded_success_clips.json",
+      "sha256": "ebe2f598a4e1536810f7094a614e74c785f1bbc92bc56b180f11b0fe88122df5"
+    },
+    "rerate_sheet": {
+      "path": "~/.local/share/humanoid-motion-lab/review/taxonomy-v1/20261228T064327Z-taxonomy-v1-rerate-judge-34c61fb7/judge_sheet.csv",
+      "sha256": "4152e8999e74f89c8d3deb0dbe43109527fff57e726710450eaf45faa093822a"
+    },
+    "rerate_map": {
+      "path": "~/humanoid/outputs/A01/20261228T064327Z-taxonomy-v1-rerate-judge-34c61fb7/admin/rerate_map.csv",
+      "sha256": "c7438c48ab850a6c1000c016556ec9de64bd4f0a959faeb93ec12b2b8d584393"
+    },
+    "rerate_run_json": {
+      "path": "~/humanoid/outputs/A01/20261228T064327Z-taxonomy-v1-rerate-judge-34c61fb7/run.json",
+      "sha256": "e4710782779de3b8907680de65bba06963c6494b33a7c15f6ae757bd705d6eb9"
+    },
+    "judge_notes": {
+      "path": "~/humanoid/outputs/A01/20261228T064327Z-taxonomy-v1-rerate-judge-34c61fb7/admin/JUDGE_NOTES.md",
+      "sha256": "e8afabfa045d0d52aaeed448dc937913f06769776bd7b46eca3b14f99facc77b"
+    },
+    "rerate_no_failure_clips": ["R-82d5d7"]
+  },
+  "natural": {
+    "sheet": {
+      "path": "~/.local/share/humanoid-motion-lab/review/taxonomy-v1/20261228T070501Z-taxonomy-v1-natural-judge-8c491e71/judge_sheet.csv",
+      "sha256": "910dc5c94f993dd731e9d407ff8bb6fdf8542ffcd6d800296756fadbc5c8981d"
+    },
+    "outcomes": {
+      "path": "~/.local/share/humanoid-motion-lab/review/taxonomy-v1/20261228T070501Z-taxonomy-v1-natural-judge-8c491e71/clip_outcomes.csv",
+      "sha256": "d123108d0396039614343dfc422b3a6203fc4fbcee3f598399616f8096161880"
+    },
+    "clip_map": {
+      "path": "~/humanoid/outputs/A01/20261228T070501Z-taxonomy-v1-natural-judge-8c491e71/admin/clip_map.csv",
+      "sha256": "86859abbaaf178e90e1ebffb022ffa519f060974d5271024f7d021dac240f527"
+    },
+    "run_json": {
+      "path": "~/humanoid/outputs/A01/20261228T070501Z-taxonomy-v1-natural-judge-8c491e71/run.json",
+      "sha256": "84072e90281b6002b75bdfaaa3a20a9ef7d4d1c868b50cac7660fe4901ec8605"
+    },
+    "first_extra": {
+      "path": "~/.local/share/humanoid-motion-lab/review-admin/extra-clips/702c2aa6_extra_20261221T070753Z.json",
+      "sha256": "98d7f66d1c6efa6f2ead3c063d3c5203659ce6fbe4d7990650ab4e2d2c7bf7d6"
+    },
+    "episodes": [6, 7]
+  },
+  "limitations": [
+    "같은 판정자의 두 번 판정이다. 두 번째 판정자 기준(팀원 2의 Cohen's kappa)을 대신하지 않으며 자기 일치도로만 보고한다.",
+    "주 비교 클립은 8개(실패 판정 7개)이고 시도 쌍도 그 정도라, kappa는 표본이 매우 작아 불안정하다. 신뢰구간은 내지 않고 개수와 범주 쌍을 함께 낸다.",
+    "축 6개와 보조 항목 3개를 비교했다(다중 비교). 축별 결과는 탐색적 기술이다.",
+    "재판정의 시도 수가 첫 판정과 다르면 남는 시도는 쌍을 만들지 않고 개수로만 센다.",
+    "재판정 폴더는 1단계 칸이 없어서, 실패 없음으로 본 클립(R-82d5d7)은 판정자의 말을 적은 관리자 메모를 근거로 한다.",
+    "6·7번은 두 클립 파일의 자른 구간이 다르고 702c2aa6 쪽 시작 프레임이 기록에 없어, 프레임 경계를 비교하지 않고 시도 순서로만 짝을 짓는다. 6·7번의 주 판정은 702c2aa6이다."
+  ]
+}

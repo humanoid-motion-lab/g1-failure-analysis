@@ -280,7 +280,14 @@ def main(argv=None):
         "--config", type=Path, default=Path("configs/taxonomy/natural_folder.json")
     )
     natural_folder.add_argument("--workers", type=int, default=None)
-    for extra_folder in (rerate_folder, natural_folder):
+    agreement_parser = commands.add_parser(
+        "review-agreement",
+        help="Self agreement of taxonomy v1 judgements: first round vs blind re-rating",
+    )
+    agreement_parser.add_argument(
+        "--config", type=Path, default=Path("configs/taxonomy/rerate_agreement.json")
+    )
+    for extra_folder in (rerate_folder, natural_folder, agreement_parser):
         extra_folder.add_argument("--output-root", type=Path, default=Path("outputs"))
         extra_folder.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     sim_gen = commands.add_parser(
@@ -335,6 +342,11 @@ def main(argv=None):
 
         out, folder = folders.rerate_folder(args.config, args.output_root, command, args.lockfile)
         print(f"{out}\njudge folder: {folder}")
+        return
+    if args.operation == "review-agreement":
+        from g1_failure.taxonomy import agreement
+
+        print(agreement.run(args.config, args.output_root, command, args.lockfile))
         return
     if args.operation == "review-natural-folder":
         from g1_failure.taxonomy import folders
