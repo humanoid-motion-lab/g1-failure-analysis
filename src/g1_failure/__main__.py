@@ -24,6 +24,7 @@ from g1_failure.simfail import calibrate as sim_calibrate
 from g1_failure.simfail import generate as sim_generate
 from g1_failure.simfail import real_failure as penalty_failure
 from g1_failure.simfail import real_normal as penalty_normal
+from g1_failure.simfail import typemap as penalty_types
 from g1_failure.taxonomy import clips, consistency, review
 from g1_failure.validation import validate
 
@@ -156,6 +157,7 @@ def main(argv=None):
             "sim-penalty-calibration-config",
             "penalty-normal-recalibration-config",
             "penalty-failure-check-config",
+            "failure-penalty-types-config",
         ),
     )
     checker.add_argument("path", type=Path)
@@ -299,7 +301,17 @@ def main(argv=None):
     )
     pen_fail.add_argument("--output-root", type=Path, default=Path("outputs"))
     pen_fail.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    type_map = commands.add_parser(
+        "penalty-type-map",
+        help="Map failure units to failure types and attach penalty-criterion firing",
+    )
+    type_map.add_argument("--config", type=Path, default=Path("configs/failure_penalty_types.json"))
+    type_map.add_argument("--output-root", type=Path, default=Path("outputs"))
+    type_map.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     args = parser.parse_args(command)
+    if args.operation == "penalty-type-map":
+        print(penalty_types.run(args.config, args.output_root, command, args.lockfile))
+        return
     if args.operation == "penalty-failure-check":
         print(penalty_failure.run(args.config, args.output_root, command, args.lockfile))
         return

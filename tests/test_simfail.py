@@ -284,3 +284,57 @@ def test_r7_threshold_from_normal_hold_floor():
     holds = [(None, None, idx, None, x * k, "reference") for k in (1.0, 2.0, 3.0)]
     holds.append((None, None, idx, None, x * 0.01, "confirm"))  # confirm never used for fitting
     assert rf.r7_threshold(holds, 15, 50) == pytest.approx(0.2)
+
+
+def test_failure_types_cover_every_label_once():
+    from g1_failure.simfail import typemap as tm
+
+    cfg = json.loads((ROOT / "configs" / "failure_penalty_types.json").read_text())
+    validate("failure-penalty-types-config", cfg)
+    taxonomy = json.loads((ROOT / "configs" / "taxonomy" / "failure_mode.json").read_text())
+    axes = {
+        a["id"]: [c["code"] for c in a["categories"]]
+        for a in taxonomy["axes"]
+        if a["id"] in ("stage", "manner")
+    }
+    for stage in axes["stage"]:
+        for manner in axes["manner"]:
+            label = {"stage": stage, "manner": manner}
+            if tm.excluded(cfg, "taxonomy_v1", label):
+                continue
+            assert len(tm.assign(cfg["types"], "taxonomy_v1", label)) == 1, label
+    for lab in ("NO_CONTACT", "LIFT_SLIP", "DROP", "ONE_HAND", "FALL", "TOPPLE", "OTHER_FAIL"):
+        assert len(tm.assign(cfg["types"], "sim", {"label": lab})) == 1, lab
+    assert tm.excluded(cfg, "sim", {"label": "SUCCESS"})
+    # SYNTHETIC_FIXTURE units
+    units = [
+        {
+            "source": "x",
+            "unit_id": "R-000000",
+            "attempt": "1",
+            "label_source": "taxonomy_v1",
+            "label": {"stage": "LIFTING", "manner": "SLIP_OR_DROP"},
+            "fired": {},
+        },
+        {
+            "source": "x",
+            "unit_id": "R-000001",
+            "attempt": "1",
+            "label_source": "taxonomy_v1",
+            "label": {"stage": "UNDETERMINED", "manner": "NO_REACH"},
+            "fired": {},
+        },
+        {
+            "source": "x",
+            "unit_id": "R-000002",
+            "attempt": "1",
+            "label_source": "taxonomy_v1",
+            "label": {"stage": "LIFTING", "manner": "EMPTY_CLOSE"},
+            "fired": {},
+            "out_of_scope": True,
+        },
+    ]
+    rows, problems, skipped = tm.map_units(cfg, units)
+    assert [r["type_id"] for r in rows] == ["F4_SLIP_AT_LIFT"] and not problems
+    assert sum(skipped.values()) == 2
+    assert tm.flag("True") == "1" and tm.flag("") == "" and tm.flag(False) == "0"
