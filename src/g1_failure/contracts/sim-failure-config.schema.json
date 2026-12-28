@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Synthetic grasp failure generation config",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "data_category",
+    "description",
+    "models",
+    "task",
+    "jitter",
+    "families",
+    "runs_per_family",
+    "seed_stride",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "model_file": {
+      "type": "object",
+      "required": [
+        "path",
+        "source",
+        "version",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "analysis_id": {
+      "const": "A06"
+    },
+    "run_label": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "data_category": {
+      "const": "SIM_FAILURE"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "models": {
+      "type": "object",
+      "required": [
+        "scene",
+        "robot_xml",
+        "balance_policy",
+        "walk_policy"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "scene": {
+          "$ref": "#/$defs/model_file"
+        },
+        "robot_xml": {
+          "$ref": "#/$defs/model_file"
+        },
+        "balance_policy": {
+          "$ref": "#/$defs/model_file"
+        },
+        "walk_policy": {
+          "$ref": "#/$defs/model_file"
+        }
+      }
+    },
+    "task": {
+      "type": "object",
+      "required": [
+        "box_half",
+        "box_x",
+        "grasp_dx",
+        "mass",
+        "mu",
+        "squeeze",
+        "pos_err",
+        "left_off",
+        "close",
+        "lift",
+        "hold_s",
+        "walk_vx",
+        "push_N",
+        "push_dir",
+        "push_t",
+        "early_release"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "box_half": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "box_x": {
+          "type": "number"
+        },
+        "grasp_dx": {
+          "type": "number"
+        },
+        "mass": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "mu": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "squeeze": {
+          "type": "number"
+        },
+        "pos_err": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "left_off": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "close": {
+          "type": "number"
+        },
+        "lift": {
+          "type": "number"
+        },
+        "hold_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "walk_vx": {
+          "type": "number"
+        },
+        "push_N": {
+          "type": "number",
+          "minimum": 0
+        },
+        "push_dir": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "push_t": {
+          "type": "number"
+        },
+        "early_release": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3
+            }
+          ]
+        }
+      }
+    },
+    "jitter": {
+      "type": "object"
+    },
+    "families": {
+      "type": "object",
+      "minProperties": 1,
+      "required": [
+        "nominal"
+      ],
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "runs_per_family": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "seed_stride": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    }
+  }
+}

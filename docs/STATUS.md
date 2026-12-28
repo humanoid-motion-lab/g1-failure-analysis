@@ -76,3 +76,10 @@
 | docs/literature-evidence | 689577c | 689577c (worktree `~/humanoid-worktrees/docs-literature-evidence` 함께 정리) |
 | feat/t1-1-reference-envelope | ccf35c0 | ccf35c0 |
 | docs/verify-before-push | 0d800c4 | 0d800c4 |
+
+## 파지 실패 penalty 기준점 (2026-12-28, 탐색적, 브랜치 feat/sim-penalty)
+- 결과: `docs/analysis/SIM_PENALTY_20261228.md`, 후보표 `docs/analysis/sim_penalty_reward_candidates_20261228.csv`(A06 형식).
+- 합성 생성 run `outputs/A06/20261228T031401Z-sim-box-squeeze-e7ed1520`(360회, 오류 0), 보정 run `outputs/A06/20261228T034405Z-sim-penalty-calibration-9f7e6e10`(PASS). 두 run 모두 커밋된 깨끗한 작업 트리에서 실행.
+- A03·A05 승인 전이므로 registry의 A06 상태는 NOT_STARTED 유지. 시뮬 결과는 SIM_FAILURE/simulated이며 실제 실패로 쓰지 않는다.
+- 남은 일: R3·R4·R5 기준점을 Trash Dex3 정상 데이터로 재보정, SONIC 제어기·변형체 물체로 재확인, PR #15와 uv.lock 충돌 로컬 정리.
+- 추가(같은 날): Trash Dex3 정상 재보정 run `outputs/A06/20261228T034958Z-penalty-trash-normal-78727c3e`(PASS, commit 4562db1). 실패 검출률은 유도 실패 판정 잠금 해제 후 확인.

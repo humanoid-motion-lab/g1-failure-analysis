@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Penalty-candidate re-fit on real normal episodes",
+  "type": "object",
+  "required": ["schema_version", "analysis_id", "run_label", "data_category", "description", "dataset", "split", "fps", "left_arm_joints", "left_finger_joints", "debounce_frames", "settle_frames", "close_check_frames", "low_pct", "high_pct", "episode_low_pct", "sustain_frames", "tilt_sustain_frames", "min_frames_per_mode", "sim_thresholds", "limitations"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A06"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "data_category": {"const": "UNKNOWN"},
+    "description": {"type": "string", "minLength": 1},
+    "dataset": {
+      "type": "object", "required": ["id", "revision", "root"], "additionalProperties": false,
+      "properties": {"id": {"type": "string"}, "revision": {"type": "string", "pattern": "^[a-f0-9]{40}$"}, "root": {"type": "string"}}
+    },
+    "split": {
+      "type": "object", "required": ["path", "sha256"], "additionalProperties": false,
+      "properties": {"path": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}
+    },
+    "fps": {"type": "number", "exclusiveMinimum": 0},
+    "left_arm_joints": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 1},
+    "left_finger_joints": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 1},
+    "debounce_frames": {"type": "integer", "minimum": 0},
+    "settle_frames": {"type": "integer", "minimum": 0},
+    "close_check_frames": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2, "maxItems": 2},
+    "low_pct": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 50},
+    "high_pct": {"type": "number", "exclusiveMinimum": 50, "exclusiveMaximum": 100},
+    "episode_low_pct": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 50},
+    "sustain_frames": {"type": "integer", "minimum": 1},
+    "tilt_sustain_frames": {"type": "integer", "minimum": 1},
+    "min_frames_per_mode": {"type": "integer", "minimum": 1},
+    "sim_thresholds": {"type": "object"},
+    "limitations": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}
+  }
+}
