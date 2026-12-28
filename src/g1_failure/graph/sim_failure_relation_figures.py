@@ -121,7 +121,7 @@ def draw_all(out, ctx, primary, sim_r, real, sim_real, p1, density):
             f" Mantel p {row['mantel_p']:.3f}",
             fontsize=9,
         )
-    fig.suptitle("시뮬과 실측의 팔 관계 구조 유사도 (기술 결과, 과제가 다름)", fontsize=11)
+    fig.suptitle(f"시뮬과 실측의 {sub}관계 구조 유사도 (기술 결과, 과제가 다름)", fontsize=11)
     fig.tight_layout(rect=(0, 0, 1, 0.92))
     fig.savefig(out / "fig3_sim_real_similarity.png", dpi=160)
     plt.close(fig)
