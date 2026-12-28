@@ -25,9 +25,6 @@ F5_DROP_AFTER_LIFT,sim_box_squeeze,R2_hand_contact_loss,55,57
 F5_DROP_AFTER_LIFT,sim_box_squeeze,R3_load_loss_arm_residual,41,57
 F5_DROP_AFTER_LIFT,sim_box_squeeze,R4_empty_grasp_finger_residual,0,57
 F5_DROP_AFTER_LIFT,sim_box_squeeze,R5_body_tilt,32,57
-F6_RELEASE,trash_dex3,R3_load_loss_arm_residual,0,2
-F6_RELEASE,trash_dex3,R4_empty_grasp_finger_residual,1,2
-F6_RELEASE,trash_dex3,R7_finger_closure_while_holding,1,2
 F7_ONE_HAND_LOSS,sim_box_squeeze,R1_object_slip_in_hand,19,19
 F7_ONE_HAND_LOSS,sim_box_squeeze,R2_hand_contact_loss,19,19
 F7_ONE_HAND_LOSS,sim_box_squeeze,R3_load_loss_arm_residual,19,19
