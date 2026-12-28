@@ -163,3 +163,10 @@ def test_detection_on_fixture():
         assert bad[k] is not None
     assert bad["R4_empty_grasp_residual"] is None
     assert t["slip_m"] == -0.02
+
+
+def test_calibration_config_validates():
+    path = ROOT / "configs" / "sim_penalty_calibration.json"
+    config = json.loads(path.read_text())
+    validate("sim-penalty-calibration-config", config)
+    assert config["slip_fixed_m"] > 0 and len(config["candidates"]) >= 5
