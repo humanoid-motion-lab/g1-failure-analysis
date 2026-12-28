@@ -6,7 +6,8 @@ set -euo pipefail
 commands=(
   validate smoke frame-channels review-clips review-validate
   envelope-calibrate envelope-freeze envelope-freeze-merge envelope-confirm
-  review-consistency failure-apply l1-reference sim-generate sim-calibrate penalty-normal-recalibrate
+  review-consistency failure-apply l1-reference review-replay review-gui
+  sim-generate sim-calibrate penalty-normal-recalibrate
 )
 for command in "${commands[@]}"; do
   uv run --locked python -m g1_failure "$command" --help > /dev/null

@@ -10,6 +10,7 @@ import json
 import platform
 import shutil
 import sys
+import warnings
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -101,6 +102,9 @@ def read_signals(channels_path, a02_path, episodes, finger_joints, fps):
             "frame": frame,
             "task_index": ch["task_index"].to_numpy(),
             "hand_closed": np.abs(hand).sum(axis=1) > 0,
+            # diagnostic only: teleop.left_hand_joints[0] is constant 0 in all normal episodes
+            "hand_element0": hand[:, 0],
+            "hand_closed_6": np.abs(hand[:, 1:]).sum(axis=1) > 0,
             "finger_gap": gap.loc[str(e)].reindex(frame).to_numpy(),
         }
     return out
@@ -142,6 +146,40 @@ def attempt_signals(row, s, debounce, fps):
         "max_task_index_in_attempt": int(s["task_index"][inside].max()) if inside.any() else None,
         "next_close_edge_after_attempt_s": float((later[0] - last) / fps) if len(later) else None,
     }
+
+
+DIAGNOSTIC_SIGNALS = (
+    "close_edges_in_attempt",
+    "open_edges_in_attempt",
+    "hand_closed_at_attempt_end",
+)
+
+
+def hand_element_diagnostic(rows, signals, debounce, fps):
+    """Diagnostic only (the frozen config and the 7-element check are unchanged).
+
+    For each judged attempt: frames where teleop.left_hand_joints[0] is non-zero, and whether
+    closure detection with elements 1-6 differs from the 7-element signal used by the check.
+    """
+    out = []
+    for row in rows:
+        s = signals[row["episode_index"]]
+        inside = (s["frame"] >= row["log_frame_first"]) & (s["frame"] <= row["log_frame_last"])
+        seven = attempt_signals(row, s, debounce, fps)
+        six = attempt_signals(row, s | {"hand_closed": s["hand_closed_6"]}, debounce, fps)
+        differs = [k for k in DIAGNOSTIC_SIGNALS if seven[k] != six[k]]
+        out.append(
+            {
+                "episode_index": row["episode_index"],
+                "attempt": row["attempt"],
+                "element0_nonzero_frames": int((s["hand_element0"][inside] != 0).sum()),
+                **{f"{k}_7": seven[k] for k in DIAGNOSTIC_SIGNALS},
+                **{f"{k}_6": six[k] for k in DIAGNOSTIC_SIGNALS},
+                "closure_detection_differs": bool(differs),
+                "differing_signals": ",".join(differs),
+            }
+        )
+    return out
 
 
 def check_condition(condition, values, thresholds):
@@ -234,6 +272,16 @@ def run(
     q25, n_ref = reference_threshold(signals, meta, references, debounce, fps, 1.0, 0.25)
     thresholds = {"finger_gap_while_closed_q25": q25}
     listed, counts = evaluate(rows, signals, config, thresholds, debounce, fps)
+    diagnostic = hand_element_diagnostic(rows, signals, debounce, fps)
+    nonzero = [d for d in diagnostic if d["element0_nonzero_frames"]]
+    differs = [d for d in diagnostic if d["closure_detection_differs"]]
+    differing = ", ".join(f"{d['episode_index']}:{d['attempt']}" for d in differs)
+    for d in nonzero:
+        warnings.warn(
+            f"episode {d['episode_index']} attempt {d['attempt']}: teleop.left_hand_joints[0]"
+            f" non-zero in {d['element0_nonzero_frames']} frames (zero in all normal episodes)",
+            stacklevel=2,
+        )
 
     executed_at = datetime.now(UTC)
     run_id = f"{executed_at:%Y%m%dT%H%M%SZ}-signal-consistency-{uuid4().hex[:8]}"
@@ -247,6 +295,7 @@ def run(
         json.dumps({"finger_gap_while_closed_q25": q25, "reference_episodes_used": n_ref}, indent=2)
         + "\n"
     )
+    pd.DataFrame(diagnostic).to_csv(out / "hand_element0_diagnostic.csv", index=False)
     shutil.copyfile(config_path, out / "signal_consistency.json")
     judgement_sha = sha256(judgements_path)
     tests = [
@@ -303,6 +352,10 @@ def run(
             "The attempt end (log_frame_last) stands in for the bag-separation frame.",
             "Mismatches are listed only; judgements are not changed and the list is not"
             " an analysis input.",
+            f"Diagnostic (hand_element0_diagnostic.csv): teleop.left_hand_joints[0] non-zero in"
+            f" {len(nonzero)} judged attempts; 6- vs 7-element closure detection differs in"
+            f" {len(differs)}: {differing or 'none'}. The check itself still uses the 7-element"
+            " signal (frozen config).",
         ],
         "next_stage_ready": False,
     }
