@@ -144,6 +144,8 @@ def main(argv=None):
             "review-clips-config",
             "signal-consistency",
             "failure-application-config",
+            "replay-config",
+            "replay-judge-config",
             "reference-split",
             "envelope-config",
         ),
@@ -236,7 +238,47 @@ def main(argv=None):
     l1_builder.add_argument("--config", type=Path, default=Path("configs/failure_application.json"))
     l1_builder.add_argument("--output-root", type=Path, default=Path("outputs"))
     l1_builder.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    replayer = commands.add_parser(
+        "review-replay",
+        help="Kinematic MuJoCo replay for judging support (needs: uv run --group replay)",
+    )
+    replayer.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="trial: configs/taxonomy/replay.json; judge: configs/taxonomy/replay_judge.json",
+    )
+    replayer.add_argument("--mode", choices=("trial", "judge"), default="trial")
+    replayer.add_argument("--output-root", type=Path, default=Path("outputs"))
+    replayer.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    gui_parser = commands.add_parser(
+        "review-gui", help="Local judging GUI on 127.0.0.1 (judge folder or replay-trial folder)"
+    )
+    gui_parser.add_argument("folder", type=Path)
+    gui_parser.add_argument("--port", type=int, default=8765)
+    gui_parser.add_argument(
+        "--gui-config", type=Path, default=Path("configs/taxonomy/review_gui.json")
+    )
     args = parser.parse_args(command)
+    if args.operation == "review-gui":
+        from g1_failure.taxonomy import gui
+
+        gui.serve(args.folder, args.port, args.gui_config)
+        return
+    if args.operation == "review-replay":
+        if args.mode == "judge":
+            from g1_failure.replay import judge as replay_judge
+
+            config = args.config or Path("configs/taxonomy/replay_judge.json")
+            out, folder = replay_judge.judge(config, args.output_root, command, args.lockfile)
+            print(f"{out}\n{folder}")
+            return
+        from g1_failure.replay import run as replay_run
+
+        config = args.config or Path("configs/taxonomy/replay.json")
+        out, videos = replay_run.trial(config, args.output_root, command, args.lockfile)
+        print(f"{out}\n{videos}")
+        return
     if args.operation == "l1-reference":
         print(l1_reference.run(args.config, args.output_root, command, args.lockfile))
         return

@@ -15,6 +15,10 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=9,<10", "ruff>=0.16,<1"]
+replay = [
+    "mujoco>=3.3,<4",
+    "pyopengl>=3.1,<4",
+]
 
 [build-system]
 requires = ["hatchling==1.27.0"]
