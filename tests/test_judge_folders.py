@@ -44,6 +44,14 @@ def test_natural_config_pool_is_reference_only_and_videos_pinned():
     assert {int(k) for k in natural["videos"]["sha256"]} == every
     assert {int(k) for k in natural["videos"]["size"]} == every
     assert natural["reference_example"]["episode"] in natural["exclude_episodes"]
+    candidates = natural["candidates"]
+    assert set(candidates["consistency_only"]) <= set(candidates["episodes"])
+
+
+def test_roles():
+    assert folders.role(6, [6, 9], [6]) == "natural_failure_candidate_consistency_recheck"
+    assert folders.role(9, [6, 9], [6]) == "natural_failure_candidate"
+    assert folders.role(3, [6, 9], [6]) == "c3_success_normal"
 
 
 def test_folder_texts_name_no_episode():

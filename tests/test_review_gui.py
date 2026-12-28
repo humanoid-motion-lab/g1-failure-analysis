@@ -13,7 +13,7 @@ import pytest
 from g1_failure import __main__ as cli
 from g1_failure.replay import kinematic as km
 from g1_failure.taxonomy import clips as clip_tools
-from g1_failure.taxonomy import gui, review
+from g1_failure.taxonomy import gui, outcomes, review
 
 ROOT = Path(__file__).resolve().parents[1]
 GUI_CONFIG = ROOT / "configs" / "taxonomy" / "review_gui.json"
@@ -304,6 +304,76 @@ def test_blank_attempt_is_never_saved_and_clip_stays_pending(folder):
     # a filled attempt next to a blank one: only the filled one is kept
     result = session.save(CLIPS[0], [valid_attempt(), blank | {"attempt": 2}], "a", True)
     assert result["status"] == "done" and len(session.drafts["clips"][CLIPS[0]]["attempts"]) == 1
+
+
+def two_stage(folder):
+    _, sha = review.load_taxonomy(TAXONOMY)
+    outcomes.write(folder / outcomes.FILE_NAME, outcomes.blank_rows(CLIPS, sha))
+    return gui.Session(folder, GUI_CONFIG)
+
+
+def test_one_stage_folder_has_no_outcomes(folder):
+    assert gui.Session(folder, GUI_CONFIG).payload()["outcomes"] is None
+
+
+def test_two_stage_no_and_undetermined_complete_without_attempts(folder):
+    session = two_stage(folder)
+    assert session.payload()["outcomes"][CLIPS[0]]["has_failure"] == ""
+    assert session.status(CLIPS[0]) == "pending"
+    # attempts are refused before stage 1 says YES
+    with pytest.raises(gui.FolderRefused):
+        session.save(CLIPS[0], [valid_attempt()], "rater-a", mark_done=True)
+    # NO needs evidence; UNDETERMINED needs a taxonomy reason code
+    assert not session.save_outcome(CLIPS[0], "NO", "", "", "rater-a")["ok"]
+    assert not session.save_outcome(CLIPS[1], "UNDETERMINED", "", "가려짐", "rater-a")["ok"]
+    assert not session.save_outcome(CLIPS[1], "UNDETERMINED", "MADE_UP", "가려짐", "r")["ok"]
+    assert session.save_outcome(CLIPS[0], "NO", "", "한 번에 쥐고 들어 올림", "rater-a")["ok"]
+    out = session.save_outcome(CLIPS[1], "UNDETERMINED", "OUT_OF_FRAME", "손이 화면 밖", "rater-a")
+    assert out["ok"] and {c["status"] for c in out["clips"]} == {"done"}
+    columns, rows = outcomes.read(folder / outcomes.FILE_NAME)
+    _, sha = review.load_taxonomy(TAXONOMY)
+    reasons = {c["code"] for c in review.load_taxonomy(TAXONOMY)[0]["unresolved_codes"]}
+    errors, summary = outcomes.validate_file(columns, rows, reasons, sha, CLIPS)
+    assert not errors and summary == {"YES": 0, "NO": 1, "UNDETERMINED": 1, "pending": 0}
+    # the taxonomy sheet is untouched: both rows stay blank, NOT_REPRESENTABLE count unchanged
+    _, sheet_rows = review.read_csv(folder / "judge_sheet.csv")
+    assert all(review.is_pending(r) for r in sheet_rows)
+    assert session.not_representable() == 0
+    assert (folder / "backups" / "clip_outcomes_original.csv").exists()
+    # reopening keeps the stage-1 answers
+    assert gui.Session(folder, GUI_CONFIG).status(CLIPS[0]) == "done"
+
+
+def test_two_stage_yes_then_attempts_and_switch_guard(folder):
+    session = two_stage(folder)
+    assert (
+        session.save_outcome(CLIPS[0], "YES", "IGNORED", "", "rater-a")["row"]["unresolved_code"]
+        == ""
+    )
+    assert session.status(CLIPS[0]) == "pending"  # YES alone is not complete
+    result = session.save(CLIPS[0], [valid_attempt()], "rater-a", mark_done=True)
+    assert result["status"] == "done"
+    # NO is refused while saved attempts exist
+    with pytest.raises(gui.FolderRefused):
+        session.save_outcome(CLIPS[0], "NO", "", "없음", "rater-a")
+    with pytest.raises(gui.FolderRefused):
+        session.save_outcome(CLIPS[0], "MAYBE", "", "", "rater-a")
+
+
+def test_two_stage_outcome_file_must_match_clips(folder):
+    _, sha = review.load_taxonomy(TAXONOMY)
+    outcomes.write(folder / outcomes.FILE_NAME, outcomes.blank_rows(CLIPS[:1], sha))
+    with pytest.raises(gui.FolderRefused):
+        gui.Session(folder, GUI_CONFIG)
+
+
+def test_page_has_stage_one_buttons():
+    page = gui.STATIC.read_text(encoding="utf-8")
+    assert 'id="outcomeBox"' in page and '"/api/outcome"' in page
+    assert 'YES: "있음", NO: "없음", UNDETERMINED: "판정 불가"' in page
+    assert (
+        'for (const id of ["attemptTabs", "attempts", "attemptRow"]) $(id).hidden = !yes;' in page
+    )
 
 
 def test_page_judging_panel_timeline_rules_and_remembered_settings():

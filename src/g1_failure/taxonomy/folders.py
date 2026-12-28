@@ -8,10 +8,12 @@ review-rerate-folder
     folder under outputs/).
 
 review-natural-folder
-    Natural-failure candidates (normal episodes judged as empty grasps by team member 2) mixed
-    with seeded randomly chosen normal episodes that team member 2 judged clean (C3 success,
-    reference split only). Clips are cut with the review-clips settings; replays use the judge
-    replay settings. Source videos must already sit in the extra video folder with the pinned
+    Natural-failure candidates (normal-split episodes judged C3 failures by team member 2)
+    mixed with seeded randomly chosen normal episodes that team member 2 judged clean (C3
+    success, reference split only). Two-stage judging: a blank clip_outcomes.csv (stage 1,
+    is there a failure?) sits next to the unchanged blank taxonomy sheet (stage 2, YES clips
+    only). Clips are cut with the review-clips settings; replays use the judge replay
+    settings. Source videos must already sit in the extra video folder with the pinned
     SHA-256 (downloaded only after approval). The clip-to-episode map stays in admin/.
 
 Both folders open in review-gui with the same taxonomy v1 file. Folders named in the GUI
@@ -33,7 +35,7 @@ from g1_failure.reference import calibrate as v1
 from g1_failure.reference import data
 from g1_failure.replay import judge as rj
 from g1_failure.replay import run as rr
-from g1_failure.taxonomy import clips, review
+from g1_failure.taxonomy import clips, outcomes, review
 from g1_failure.taxonomy.gui import Session
 from g1_failure.validation import validate
 
@@ -160,14 +162,22 @@ def link_examples(config, judge_dir):
     return ok, trial_run, sorted(expected)
 
 
-def gui_opens(judge_dir, gui_path, clip_ids):
+def gui_opens(judge_dir, gui_path, clip_ids, two_stage=False):
     try:
         session = Session(judge_dir, gui_path)
     except Exception as error:  # noqa: BLE001 - reported as a failed check
         return False, f"{type(error).__name__}: {error}"
     ok = session.mode == "judge" and sorted(c["clip_id"] for c in session.clips) == sorted(clip_ids)
+    ok &= (session.outcomes is not None) == two_stage
     replays = sum(1 for c in session.clips if c["replay"])
-    return ok, f"mode {session.mode}; {len(session.clips)} clips, {replays} with replay"
+    stage = "two-stage" if session.outcomes is not None else "one-stage"
+    return ok, f"mode {session.mode} {stage}; {len(session.clips)} clips, {replays} with replay"
+
+
+def role(episode, candidates, consistency_only):
+    if episode in consistency_only:
+        return "natural_failure_candidate_consistency_recheck"
+    return "natural_failure_candidate" if episode in candidates else "c3_success_normal"
 
 
 def record(
@@ -495,7 +505,7 @@ def natural_folder(config_path, output_root, command, lockfile, workers=None):
             {
                 "clip_id": ids[e],
                 "episode_index": e,
-                "role": "natural_failure_candidate" if e in candidates else "c3_success_normal",
+                "role": role(e, candidates, config["candidates"]["consistency_only"]),
                 "start_frame": start_frame,
                 "end_frame": end_frame,
                 "frames": frames,
@@ -517,6 +527,8 @@ def natural_folder(config_path, output_root, command, lockfile, workers=None):
     review.write_csv(
         sheet, review.SHEET_COLUMNS, clips.blank_sheet_rows(ids.values(), taxonomy_sha)
     )
+    outcome_file = judge_dir / outcomes.FILE_NAME
+    outcomes.write(outcome_file, outcomes.blank_rows(ids.values(), taxonomy_sha))
     readme = judge_dir / "README_JUDGE.md"
     readme.write_text(
         rj.judge_readme(clips.judge_readme(taxonomy, taxonomy_sha), rules_body, notes_path.name)
@@ -545,10 +557,21 @@ def natural_folder(config_path, output_root, command, lockfile, workers=None):
     sheet_errors, sheet_summary = review.validate_sheet(
         columns, rows, taxonomy, taxonomy_sha, set(ids.values())
     )
-    opens, opens_evidence = gui_opens(judge_dir, gui_path, list(ids.values()))
+    opens, opens_evidence = gui_opens(judge_dir, gui_path, list(ids.values()), two_stage=True)
+    outcome_errors, outcome_summary = outcomes.validate_file(
+        *outcomes.read(outcome_file),
+        {c["code"] for c in taxonomy["unresolved_codes"]},
+        taxonomy_sha,
+        list(ids.values()),
+    )
     top_level = {p.name for p in judge_dir.iterdir()}
     dirty = v1.git("status", "--porcelain")
     tests = [
+        (
+            "blank-clip-outcomes",
+            not outcome_errors and outcome_summary["pending"] == len(ids),
+            f"{len(ids)} stage-1 rows pending",
+        ),
         (
             "normal-pool-in-reference-split",
             not bad_pool and not set(normals) & set(split["confirm"]),
@@ -577,7 +600,11 @@ def natural_folder(config_path, output_root, command, lockfile, workers=None):
             not name_leaks and not text_leaks and not byte_leaks,
             f"{len(files)} files",
         ),
-        ("judge-folder-contents", top_level == FOLDER_TOP_LEVEL, f"top level {sorted(top_level)}"),
+        (
+            "judge-folder-contents",
+            top_level == FOLDER_TOP_LEVEL | {outcomes.FILE_NAME},
+            f"top level {sorted(top_level)}",
+        ),
         ("gui-opens-folder", opens, opens_evidence),
         (
             "clean-working-tree",

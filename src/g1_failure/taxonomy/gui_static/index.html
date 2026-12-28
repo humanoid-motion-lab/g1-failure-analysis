@@ -91,6 +91,9 @@
   .timeline .mark.drag { cursor:ew-resize; width:8px; margin-left:-3px; background-clip:content-box; padding:0 3px; }
   .status-trial { color:var(--muted); }
   .status-pending { color:var(--muted); } .status-draft { color:var(--warn); } .status-done { color:var(--ok); }
+  .outcome { border:1px solid var(--muted); border-radius:6px; padding:6px 8px; margin-bottom:8px; }
+  .outcome .q { font-weight:bold; margin-bottom:4px; }
+  .outcome button.on { outline:2px solid var(--ok); font-weight:bold; }
   .msg { padding:6px 10px; border-radius:6px; margin:6px 0; display:none; }
   .msg.show { display:block; } .msg.ok { background:#e8f5ec; } .msg.bad { background:#fdecea; outline:none; }
   .warnbar { background:#fdecea; color:var(--err); padding:6px 10px; border-radius:6px; display:none; }
@@ -141,9 +144,17 @@
     </details>
   </section>
   <aside id="judgeArea" hidden>
+    <div class="outcome" id="outcomeBox" hidden>
+      <div class="q">1단계 · 이 클립에 실패가 있는가?</div>
+      <div class="row" id="outcomeButtons"></div>
+      <div class="row" id="outcomeCodeRow" hidden>판정 불가 사유 <select id="outcomeCode"></select></div>
+      <div class="row"><input id="outcomeEvidence" size="34" placeholder="근거 메모 (없음·판정 불가일 때 필수)"></div>
+      <div class="row"><button class="primary" id="outcomeSave">1단계 저장</button><span id="outcomeState"></span></div>
+      <div class="msg" id="outcomeMsg"></div>
+    </div>
     <div class="tabs" id="attemptTabs"></div>
     <div id="attempts"></div>
-    <div class="row">
+    <div class="row" id="attemptRow">
       <button id="save">저장</button>
       <button class="primary" id="done">완료 표시</button>
       <span id="clipStatus"></span>
@@ -551,6 +562,50 @@ async function save(markDone) {
   return true;
 }
 
+// ---- stage 1 (two-stage folders only): does this clip show a failure? -----------------------
+const OUTCOME = { YES: "있음", NO: "없음", UNDETERMINED: "판정 불가" };
+let outcomeChoice = "";
+function outcomeRow() { return S.outcomes ? S.outcomes[clip.clip_id] || {} : null; }
+function renderOutcome() {
+  const row = outcomeRow();
+  if (!row) return;
+  $("outcomeBox").hidden = false;
+  const saved = row.has_failure || "";
+  const buttons = $("outcomeButtons"); buttons.replaceChildren();
+  for (const [value, label] of Object.entries(OUTCOME)) {
+    buttons.append(el("button", { class: outcomeChoice === value ? "on" : "", text: label,
+      onclick: () => { outcomeChoice = value; renderOutcome(); } }));
+  }
+  $("outcomeCodeRow").hidden = outcomeChoice !== "UNDETERMINED";
+  $("outcomeState").textContent = saved ? ` 저장된 답: ${OUTCOME[saved]}` : " 저장된 답 없음";
+  // 2단계(시도별 taxonomy 판정)는 1단계에서 "있음"을 저장한 클립에만 보인다.
+  const yes = saved === "YES";
+  for (const id of ["attemptTabs", "attempts", "attemptRow"]) $(id).hidden = !yes;
+}
+function loadOutcome() {
+  const row = outcomeRow();
+  if (!row) return;
+  outcomeChoice = row.has_failure || "";
+  $("outcomeEvidence").value = row.evidence || "";
+  $("outcomeCode").value = row.unresolved_code || S.taxonomy.unresolved_codes[0].code;
+  $("outcomeMsg").className = "msg";
+  renderOutcome();
+}
+async function saveOutcome() {
+  if (!outcomeChoice) { showOutcomeMsg("있음·없음·판정 불가 중 하나를 고르세요.", false); return; }
+  const res = await fetch("/api/outcome", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ clip_id: clip.clip_id, has_failure: outcomeChoice, unresolved_code: $("outcomeCode").value,
+      evidence: $("outcomeEvidence").value, rater: $("rater").value }) });
+  const out = await res.json();
+  if (!res.ok) { showOutcomeMsg("저장 실패: " + out.error, false); return; }
+  if (!out.ok) { showOutcomeMsg("저장 안 됨: " + out.errors.join(" / "), false); return; }
+  S.outcomes[clip.clip_id] = out.row;
+  for (const c of out.clips) S.clips.find((x) => x.clip_id === c.clip_id).status = c.status;
+  showOutcomeMsg(outcomeChoice === "YES" ? "1단계 저장됨 · 아래에서 시도별로 판정하세요" : "1단계 저장됨 · 이 클립은 완료", true);
+  renderHeader(); renderOutcome(); renderAttempts();
+}
+function showOutcomeMsg(text, ok) { const m = $("outcomeMsg"); m.textContent = text; m.className = "msg show " + (ok ? "ok" : "bad"); }
+
 async function openClip(id) {
   if (clip && clip.clip_id === id) return;
   const c = S.clips.find((x) => x.clip_id === id);
@@ -565,7 +620,7 @@ async function openClip(id) {
   // 판정 입력을 처음부터 보이게: 시도가 없으면 빈 시도 1을 만든다(저장하지 않음, 상태는 미판정).
   if (!attempts.length) attempts.push(blankAttempt(1));
   active = 0; axisIndex = 0; errors = []; dirty = false; $("msg").className = "msg";
-  loadVideos(c); renderHeader(); renderAttempts();
+  loadVideos(c); renderHeader(); renderAttempts(); loadOutcome();
 }
 function nextPending() {
   // 판정자 폴더의 정해진 순서(시트 순서)에서 현재 클립 다음의 첫 미판정 클립.
@@ -622,6 +677,10 @@ function setupJudge() {
   }
   $("save").onclick = () => save(false);
   $("done").onclick = () => save(true);
+  if (S.outcomes) {
+    for (const c of S.taxonomy.unresolved_codes) $("outcomeCode").append(el("option", { value: c.code, text: `${c.code} ${c.label_ko}` }));
+    $("outcomeSave").onclick = saveOutcome;
+  }
   window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
   openClip(S.clips[0].clip_id);
 }

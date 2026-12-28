@@ -5,7 +5,8 @@ and writes judgements that pass the same checks as review-validate.
 
 Blinding and independence:
 - Only files inside the judge folder (clips, replays and their tile-layout sidecars, the
-  normal reference examples, judge_sheet.csv, README_JUDGE.md, the GUI's own drafts and
+  normal reference examples, judge_sheet.csv, the stage-1 clip_outcomes.csv of two-stage
+  folders, README_JUDGE.md, the GUI's own drafts and
   backups) and the taxonomy file are read. The browser receives only the
   taxonomy parts needed for judging (axes, categories, video criteria, reason codes, operating
   rules); signal descriptions (auxiliary_event), the blinding episode list and the scope text
@@ -25,7 +26,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from g1_failure.taxonomy import clips as clip_tools
-from g1_failure.taxonomy import review
+from g1_failure.taxonomy import outcomes, review
 from g1_failure.validation import validator
 
 STATIC = Path(__file__).with_name("gui_static") / "index.html"
@@ -268,9 +269,38 @@ class Session:
                 )
                 clip["attempts"].append(attempt_from_row(row, self.gui))
                 self.drafts["rater"] = self.drafts["rater"] or row["rater"].strip()
+        # Two-stage folders carry clip_outcomes.csv (stage 1: is there a failure?).
+        self.outcomes = None
+        outcome_path = self.folder / outcomes.FILE_NAME
+        if outcome_path.exists():
+            columns, outcome_rows = outcomes.read(outcome_path)
+            errors, _ = outcomes.validate_file(
+                columns, outcome_rows, self.reasons, self.taxonomy_sha, self.order
+            )
+            if errors:
+                raise FolderRefused(f"clip_outcomes.csv does not validate: {errors[:3]}")
+            self.outcomes = {r["clip_id"]: r for r in outcome_rows}
+            stray = [
+                c
+                for c, d in self.drafts["clips"].items()
+                if d["attempts"] and self.outcome(c) in outcomes.WITHOUT_ATTEMPTS
+            ]
+            if stray:
+                raise FolderRefused("clips with stage-1 NO/UNDETERMINED also have attempts")
 
     # ---- state -------------------------------------------------------------------------
+    def outcome(self, clip_id):
+        if self.outcomes is None:
+            return None
+        return (self.outcomes[clip_id].get("has_failure") or "").strip()
+
     def status(self, clip_id):
+        if self.outcomes is not None:
+            value = self.outcome(clip_id)
+            if value in outcomes.WITHOUT_ATTEMPTS:
+                return "done"
+            if not value:
+                return "pending"
         clip = self.drafts["clips"].get(clip_id)
         if not clip or not clip["attempts"]:
             return "pending"
@@ -292,6 +322,7 @@ class Session:
             "drafts": self.drafts["clips"],
             "not_representable": self.not_representable(),
             "examples": self.examples,
+            "outcomes": self.outcomes,
         }
 
     def not_representable(self):
@@ -398,6 +429,8 @@ class Session:
             raise FolderRefused(f"unknown clip {clip_id}")
         # A blank attempt (nothing entered) is never saved; with none left the clip stays pending.
         attempts = [a for a in attempts if not is_blank_attempt(a)]
+        if attempts and self.outcomes is not None and self.outcome(clip_id) != "YES":
+            raise FolderRefused("stage 1 first: attempts are saved only for clips marked YES")
         today = date.today().isoformat()
         for attempt in attempts:
             attempt["reviewed_at"] = attempt.get("reviewed_at") or today
@@ -433,6 +466,52 @@ class Session:
             "mark_done_refused": bool(mark_done and not valid),
             "summary": summary,
             "not_representable": self.not_representable(),
+            "clips": [{"clip_id": c, "status": self.status(c)} for c in self.order],
+        }
+
+    def save_outcome(self, clip_id, has_failure, unresolved_code, evidence, rater):
+        """Stage 1: YES / NO / UNDETERMINED for one clip, written to clip_outcomes.csv."""
+        if self.mode != "judge" or self.outcomes is None:
+            raise FolderRefused("this folder has no stage-1 outcome file")
+        if clip_id not in self.frames:
+            raise FolderRefused(f"unknown clip {clip_id}")
+        if has_failure not in outcomes.VALUES:
+            raise FolderRefused(f"has_failure must be one of {outcomes.VALUES}")
+        draft = self.drafts["clips"].get(clip_id)
+        if has_failure in outcomes.WITHOUT_ATTEMPTS and draft and draft["attempts"]:
+            raise FolderRefused(
+                "delete the saved attempts of this clip before choosing NO/UNDETERMINED"
+            )
+        row = {
+            "clip_id": clip_id,
+            "has_failure": has_failure,
+            "unresolved_code": (unresolved_code or "").strip()
+            if has_failure == "UNDETERMINED"
+            else "",
+            "evidence": (evidence or "").strip(),
+            "rater": (rater or "").strip(),
+            "reviewed_at": date.today().isoformat(),
+            "taxonomy_sha256": self.taxonomy_sha,
+        }
+        errors = outcomes.row_errors(row, self.reasons, self.taxonomy_sha)
+        if errors:
+            return {"ok": False, "errors": errors, "row": self.outcomes[clip_id]}
+        self.outcomes[clip_id] = row
+        if rater:
+            self.drafts["rater"] = rater.strip()
+        path = self.folder / outcomes.FILE_NAME
+        backups = self.folder / self.gui["layout"]["backups_dir"]
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        backups.mkdir(exist_ok=True)
+        original = backups / "clip_outcomes_original.csv"
+        if not original.exists():
+            shutil.copyfile(path, original)
+        outcomes.write(path, [self.outcomes[c] for c in sorted(self.outcomes)])
+        shutil.copyfile(path, backups / f"clip_outcomes_{stamp}.csv")
+        return {
+            "ok": True,
+            "errors": [],
+            "row": row,
             "clips": [{"clip_id": c, "status": self.status(c)} for c in self.order],
         }
 
@@ -510,16 +589,23 @@ def make_handler(session):
         do_HEAD = do_GET
 
         def do_POST(self):
-            if urlparse(self.path).path != "/api/save":
+            path = urlparse(self.path).path
+            if path not in ("/api/save", "/api/outcome"):
                 self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
                 return
             length = int(self.headers.get("Content-Length") or 0)
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
-                result = session.save(
-                    body["clip_id"], body.get("attempts", []), body.get("rater", ""),
-                    bool(body.get("mark_done")),
-                )  # fmt: skip
+                if path == "/api/outcome":
+                    result = session.save_outcome(
+                        body["clip_id"], body.get("has_failure"), body.get("unresolved_code"),
+                        body.get("evidence"), body.get("rater", ""),
+                    )  # fmt: skip
+                else:
+                    result = session.save(
+                        body["clip_id"], body.get("attempts", []), body.get("rater", ""),
+                        bool(body.get("mark_done")),
+                    )  # fmt: skip
             except (FolderRefused, KeyError, ValueError, TypeError) as error:
                 self._json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
                 return

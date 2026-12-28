@@ -63,10 +63,11 @@
     "reference_split": {"$ref": "#/$defs/pin"},
     "candidates": {
       "type": "object",
-      "required": ["episodes", "source"],
+      "required": ["episodes", "consistency_only", "source"],
       "additionalProperties": false,
       "properties": {
         "episodes": {"$ref": "#/$defs/episodes", "minItems": 1},
+        "consistency_only": {"$ref": "#/$defs/episodes"},
         "source": {"type": "string", "minLength": 1}
       }
     },

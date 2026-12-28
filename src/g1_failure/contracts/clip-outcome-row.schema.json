@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Clip outcome row (stage 1 of two-stage judging)",
+  "description": "One row per clip: does the clip show a failure? YES clips are judged per attempt in the taxonomy judge sheet (stage 2); NO and UNDETERMINED clips have no attempt rows. The taxonomy file and the judge sheet schema are unchanged.",
+  "type": "object",
+  "required": [
+    "clip_id",
+    "has_failure",
+    "unresolved_code",
+    "evidence",
+    "rater",
+    "reviewed_at",
+    "taxonomy_sha256"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "clip_id": {"type": "string", "pattern": "^R-[0-9a-f]{6}$"},
+    "has_failure": {"enum": ["YES", "NO", "UNDETERMINED"]},
+    "unresolved_code": {"type": "string", "pattern": "^([A-Z_]+)?$"},
+    "evidence": {"type": "string"},
+    "rater": {"type": "string", "minLength": 1},
+    "reviewed_at": {"type": "string", "format": "date", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "taxonomy_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"has_failure": {"const": "UNDETERMINED"}}},
+      "then": {"properties": {"unresolved_code": {"minLength": 1}}},
+      "else": {"properties": {"unresolved_code": {"const": ""}}}
+    },
+    {
+      "if": {"properties": {"has_failure": {"enum": ["NO", "UNDETERMINED"]}}},
+      "then": {"properties": {"evidence": {"minLength": 1}}}
+    }
+  ]
+}
