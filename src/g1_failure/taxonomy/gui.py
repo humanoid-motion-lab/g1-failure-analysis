@@ -14,8 +14,13 @@ Blinding and independence:
 - Media are served from an allowlist built at start-up; every other path is refused.
 - No category is suggested or pre-filled.
 - Folders listed in the GUI config's never_write (the final judge folder 446e80db) are refused.
+
+Save safety: the page polls /api/health. A save that cannot reach the server is kept in the
+browser's storage (save_queue.js, keyed by an opaque folder hash and the clip ID) and is sent
+again, through the same validation, when the same folder's server answers again.
 """
 
+import hashlib
 import json
 import re
 import shutil
@@ -30,6 +35,7 @@ from g1_failure.taxonomy import outcomes, review
 from g1_failure.validation import validator
 
 STATIC = Path(__file__).with_name("gui_static") / "index.html"
+SAVE_QUEUE = STATIC.with_name("save_queue.js")
 CLIP_ID = re.compile(r"^R-[0-9a-f]{6}$")
 MEDIA_CHUNK = 2 * 1024 * 1024  # 끝이 열린 Range 요청에 보내는 최대 바이트
 CHOICE_FIELDS = {"confidence": ("H", "M", "L"), "occlusion": ("Y", "N")}
@@ -306,8 +312,20 @@ class Session:
             return "pending"
         return clip["status"]
 
+    @property
+    def folder_key(self):
+        """Opaque folder identity for the browser's temporary save store and the health check.
+
+        A hash, so the judge never sees the folder name (it may say what kind of round it is).
+        """
+        return hashlib.sha256(self.folder.name.encode("utf-8")).hexdigest()[:16]
+
+    def health(self):
+        return {"ok": True, "mode": self.mode, "folder_key": self.folder_key}
+
     def payload(self):
         common = {"mode": self.mode, "fps": self.fps, "speeds": self.gui["speeds"]}
+        common["folder_key"] = self.folder_key
         common["labels"] = self.gui["labels"]
         common["replay_views"] = self.gui["replay_views"]
         if self.mode == "trial":
@@ -579,8 +597,13 @@ def make_handler(session):
             path = urlparse(self.path).path
             if path == "/":
                 self._send(HTTPStatus.OK, STATIC.read_bytes(), "text/html; charset=utf-8")
+            elif path == "/save_queue.js":
+                body = SAVE_QUEUE.read_bytes()
+                self._send(HTTPStatus.OK, body, "text/javascript; charset=utf-8")
             elif path == "/api/session":
                 self._json(HTTPStatus.OK, session.payload())
+            elif path == "/api/health":
+                self._json(HTTPStatus.OK, session.health())
             elif path.startswith("/media/"):
                 self._media(unquote(path[len("/media/") :]))
             else:

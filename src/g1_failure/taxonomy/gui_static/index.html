@@ -99,14 +99,19 @@
   .warnbar { background:#fdecea; color:var(--err); padding:6px 10px; border-radius:6px; display:none; }
   textarea { width:100%; min-height:44px; }
   .codes label { margin-right:10px; white-space:nowrap; }
+  .netbanner { position:sticky; top:0; z-index:50; background:#c62828; color:#fff; font-weight:bold; padding:6px 12px; text-align:center; }
+  .savestate { font-size:13px; padding:2px 8px; border-radius:10px; }
+  .savestate.saved { color:var(--ok); } .savestate.unsaved { color:#fff; background:var(--err); }
   kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; font-size:12px; }
 </style>
 </head>
 <body>
+<div class="netbanner" id="netBanner" role="alert" hidden>서버 연결 끊김, 저장되지 않음</div>
 <header>
   <div class="bar">
     <span class="title" id="title">판정 GUI</span>
     <span class="progress" id="progress"></span>
+    <span class="savestate" id="saveState" aria-live="polite"></span>
     <button id="nextPending" hidden>다음 미판정 클립 ▶</button>
     <button id="exampleBtn" hidden></button>
     <span id="raterBox" hidden>판정자 <input id="rater" size="10" placeholder="이름" title="한 번 적으면 이 브라우저에 기억합니다"></span>
@@ -162,6 +167,7 @@
     <div class="msg" id="msg"></div>
   </aside>
 </main>
+<script src="/save_queue.js"></script>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -179,6 +185,7 @@ const el = (tag, props = {}, ...kids) => {
 };
 const STATUS = { pending: "미판정", draft: "작성 중", done: "완료", trial: "시험" };
 let S = null, clip = null, attempts = [], active = 0, dirty = false, errors = [];
+let Q = null, outcomeDirty = false;  // Q: save queue (save_queue.js), judge mode only
 let view = "side", exampleMode = false, judgeClipId = null, axisMode = "one", axisIndex = 0;
 // 브라우저에 기억하는 값: 재생 시점(기본 측면), 축 표시 방식, 판정자 이름.
 const store = {
@@ -247,7 +254,7 @@ function setupTimeline() {
   });
   const moveTo = (n) => {
     seekFrame(n);
-    if (markKey && attempts[active]) { attempts[active][markKey] = n; dirty = true; renderMarks(); }
+    if (markKey && attempts[active]) { attempts[active][markKey] = n; markDirty(); renderMarks(); }
   };
   tl.addEventListener("pointermove", (e) => { if (dragging) moveTo(frameAt(e.clientX)); });
   const stop = (e) => {
@@ -373,7 +380,7 @@ function isBlank(a) {
     && !a.confidence && !a.occlusion && !(a.evidence || "").trim() && !a.replay_used
     && !(a.nr_memo || "").trim() && S.taxonomy.axes.every((ax) => !a[ax.id]);
 }
-function changed() { dirty = true; renderAttempts(); }
+function changed() { markDirty(); renderAttempts(); }
 function recordFrame(key) {
   if (!attempts.length) { attempts.push(blankAttempt(1)); active = 0; }
   attempts[active][key] = current();
@@ -468,9 +475,9 @@ function attemptCard(a, i) {
       el("li", { text: "실패가 정해진 프레임(봉투가 손에서 빠짐 · 빈손으로 닫힘이 보임 · 닿지 못하고 손을 거둠)에서 '끝' 버튼(또는 ] 키). 다시 잡으러 가는 동작은 끝 뒤다." }),
       el("li", { text: "타임라인의 초록(시작)·빨강(끝) 선을 끌어 고칠 수 있다. ←→ 키로 1프레임씩 맞춘다." }),
       el("li", { text: "같은 클립에서 다시 실패하면 '+ 시도 추가' 뒤 같은 방법으로 입력한다." })));
-  const replayBox = el("input", { type: "checkbox", onchange: (e) => { a.replay_used = e.target.checked; dirty = true; } });
+  const replayBox = el("input", { type: "checkbox", onchange: (e) => { a.replay_used = e.target.checked; markDirty(); } });
   replayBox.checked = !!a.replay_used;
-  const evidence = mark(el("textarea", { placeholder: "근거 메모", oninput: (e) => { a.evidence = e.target.value; dirty = true; } }), i, "evidence");
+  const evidence = mark(el("textarea", { placeholder: "근거 메모", oninput: (e) => { a.evidence = e.target.value; markDirty(); } }), i, "evidence");
   evidence.value = a.evidence || "";
   const shown = axisMode === "one" ? [axes[axisIndex]] : axes;
   const nav = axisMode === "one" ? el("div", { class: "axisnav" },
@@ -493,7 +500,7 @@ function attemptCard(a, i) {
         el("span", { class: "q", text: undetermined.length ? `필수: ${undetermined.join(", ")} 축이 UNDETERMINED` : "UNDETERMINED 축이 있을 때만" })),
       mark(codes, i, "unresolved_codes"), fieldErr(i, "unresolved_codes"),
       nr ? el("div", {}, el("div", { class: "q", text: "NOT_REPRESENTABLE 메모(필수)" }),
-        (() => { const t = mark(el("textarea", { oninput: (e) => { a.nr_memo = e.target.value; dirty = true; } }), i, "nr_memo");
+        (() => { const t = mark(el("textarea", { oninput: (e) => { a.nr_memo = e.target.value; markDirty(); } }), i, "nr_memo");
                  t.value = a.nr_memo || ""; return t; })(), fieldErr(i, "nr_memo")) : null),
     el("div", { class: "row" }, choice(a, i, "confidence", ["H", "M", "L"], "확신도"),
       choice(a, i, "occlusion", ["Y", "N"], "가림")),
@@ -543,22 +550,87 @@ function renderHeader() {
   $("nrWarn").textContent = `NOT_REPRESENTABLE ${nr}건: 판정을 멈추고 taxonomy v2를 검토하세요`;
 }
 
-async function save(markDone) {
-  // 빈 시도는 보내지 않는다(서버도 한 번 더 거른다). 남은 시도만 오류 표시와 짝을 맞춘다.
-  const kept = attempts.filter((a) => !isBlank(a));
-  const res = await fetch("/api/save", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ clip_id: clip.clip_id, attempts: kept, rater: $("rater").value, mark_done: markDone }) });
-  const out = await res.json();
-  if (!res.ok) { setMsg("저장 실패: " + out.error, false); return false; }
-  errors = attempts.map((a) => (isBlank(a) ? {} : out.errors[kept.indexOf(a)] || {})); dirty = false;
-  S.drafts[clip.clip_id] = { status: out.status, attempts: JSON.parse(JSON.stringify(kept)) };
+// ---- save state: connection banner, "저장됨 HH:MM:SS" / "저장 안 됨" -----------------------
+function markDirty() { dirty = true; renderSaveState(); }
+function hms(d) { return [d.getHours(), d.getMinutes(), d.getSeconds()].map((x) => String(x).padStart(2, "0")).join(":"); }
+function renderSaveState() {
+  if (!Q) return;
+  const kept = Q.entries(), refused = kept.filter((e) => e.refused).length;
+  const banner = $("netBanner");
+  banner.hidden = Q.online;
+  banner.textContent = "서버 연결 끊김, 저장되지 않음"
+    + (Q.mismatch ? " · 이 주소의 서버가 다른 판정 폴더를 열고 있습니다" : "")
+    + (kept.length ? ` · 이 브라우저에 임시 보관 ${kept.length}건(같은 폴더 서버가 다시 연결되면 자동 저장)` : "");
+  const st = $("saveState");
+  if (dirty || outcomeDirty || kept.length) {
+    st.textContent = "저장 안 됨" + (kept.length ? ` · 임시 보관 ${kept.length}건` : "") + (refused ? ` (서버 거부 ${refused}건)` : "");
+    st.className = "savestate unsaved";
+  } else if (Q.lastSaved) { st.textContent = "저장됨 " + hms(Q.lastSaved); st.className = "savestate saved"; }
+  else { st.textContent = ""; st.className = "savestate"; }
+}
+function saveBody(markDone) {
+  // 빈 시도는 보내지 않는다(서버도 한 번 더 거른다).
+  return { clip_id: clip.clip_id, attempts: attempts.filter((a) => !isBlank(a)), rater: $("rater").value, mark_done: markDone };
+}
+// 서버가 받은 저장을 화면 상태에 반영한다(직접 저장과 임시 보관본 재전송 공통).
+function applySaved(body, out) {
+  S.drafts[body.clip_id] = { status: out.status, attempts: JSON.parse(JSON.stringify(body.attempts)) };
   for (const c of out.clips) S.clips.find((x) => x.clip_id === c.clip_id).status = c.status;
   S.not_representable = out.not_representable;
+}
+function applyOutcome(out) {
+  S.outcomes[out.row.clip_id] = out.row;
+  for (const c of out.clips) S.clips.find((x) => x.clip_id === c.clip_id).status = c.status;
+}
+function stashedMsg(r) {
+  return r.status === "stashed"
+    ? "서버 연결 끊김: 저장되지 않음. 이 브라우저에 임시 보관했고, 같은 폴더의 서버가 다시 연결되면 자동으로 저장합니다."
+    : "서버 연결 끊김: 저장되지 않음. 브라우저 저장소도 쓸 수 없어 임시 보관하지 못했습니다. 이 창을 닫지 마세요.";
+}
+// 재연결 뒤 다시 보낸 임시 보관본의 결과를 반영한다.
+function applyFlushed(flushed) {
+  if (!flushed || !flushed.length) return;
+  for (const { entry, result } of flushed) {
+    if (result.status !== "saved") continue;
+    if (entry.kind === "outcome") applyOutcome(result.out);
+    else applySaved(entry.body, result.out);
+    if (clip && !exampleMode && entry.clip_id === clip.clip_id && !dirty) {
+      if (entry.kind === "save") {
+        const kept = attempts.filter((a) => !isBlank(a));
+        errors = attempts.map((a) => (isBlank(a) ? {} : result.out.errors[kept.indexOf(a)] || {}));
+      }
+    }
+  }
+  showFlushNote(flushed);
+  renderHeader();
+  if (clip && !exampleMode) { renderAttempts(); renderOutcome(); }
+}
+function showFlushNote(flushed) {
+  if (!flushed || !flushed.length) return;
+  const refused = flushed.filter((f) => f.result.status !== "saved").length;
+  setMsg(`서버 재연결: 임시 보관본 ${flushed.length - refused}건 자동 저장`
+    + (refused ? `, ${refused}건은 서버가 거부(해당 클립을 고친 뒤 다시 저장)` : ""), !refused);
+}
+
+async function save(markDone) {
+  const body = saveBody(markDone);
+  const r = await Q.send("save", body.clip_id, body);
+  if (r.status === "stashed" || r.status === "lost") {
+    // 다시 열면 보관한 내용이 보이게 화면 쪽 초안도 바꾼다(서버 상태는 재연결 뒤 저장될 때 바뀐다).
+    S.drafts[body.clip_id] = { status: (S.drafts[body.clip_id] || {}).status, attempts: JSON.parse(JSON.stringify(body.attempts)) };
+    if (r.status === "stashed") dirty = false;
+    setMsg(stashedMsg(r), false); renderSaveState(); renderAttempts();
+    return r.status === "stashed";
+  }
+  if (r.status === "refused") { setMsg("저장 실패: " + r.error, false); renderSaveState(); return false; }
+  const out = r.out;
+  errors = attempts.map((a) => (isBlank(a) ? {} : out.errors[body.attempts.indexOf(a)] || {})); dirty = false;
+  applySaved(body, out);
   const raterErr = errors.some((e) => e.rater);
   if (out.mark_done_refused) setMsg("완료 표시 불가: 빨간 칸을 고치세요." + (raterErr ? " (판정자 이름 필요)" : ""), false);
   else if (errors.some((e) => Object.keys(e).length)) setMsg("저장됨(작성 중). 빨간 칸은 완료 전에 고쳐야 합니다." + (raterErr ? " 판정자 이름 필요." : ""), false);
   else setMsg(out.status === "done" ? "저장됨 · 완료" : "저장됨 · 모든 칸 유효(완료 표시 가능)", true);
-  renderHeader(); renderAttempts();
+  renderHeader(); renderAttempts(); renderSaveState();
   return true;
 }
 
@@ -574,7 +646,7 @@ function renderOutcome() {
   const buttons = $("outcomeButtons"); buttons.replaceChildren();
   for (const [value, label] of Object.entries(OUTCOME)) {
     buttons.append(el("button", { class: outcomeChoice === value ? "on" : "", text: label,
-      onclick: () => { outcomeChoice = value; renderOutcome(); } }));
+      onclick: () => { outcomeChoice = value; outcomeDirty = true; renderOutcome(); renderSaveState(); } }));
   }
   $("outcomeCodeRow").hidden = outcomeChoice !== "UNDETERMINED";
   $("outcomeState").textContent = saved ? ` 저장된 답: ${OUTCOME[saved]}` : " 저장된 답 없음";
@@ -585,24 +657,32 @@ function renderOutcome() {
 function loadOutcome() {
   const row = outcomeRow();
   if (!row) return;
-  outcomeChoice = row.has_failure || "";
-  $("outcomeEvidence").value = row.evidence || "";
-  $("outcomeCode").value = row.unresolved_code || S.taxonomy.unresolved_codes[0].code;
+  // 서버에 아직 저장되지 않은 임시 보관본이 있으면 그 내용을 보여 준다.
+  const kept = Q.entry("outcome", clip.clip_id);
+  const src = kept ? kept.body : row;
+  outcomeChoice = src.has_failure || "";
+  $("outcomeEvidence").value = src.evidence || "";
+  $("outcomeCode").value = src.unresolved_code || S.taxonomy.unresolved_codes[0].code;
   $("outcomeMsg").className = "msg";
+  outcomeDirty = false;
+  if (kept) showOutcomeMsg(kept.refused ? `임시 보관본을 서버가 거부함: ${kept.refused}. 고친 뒤 다시 저장하세요.`
+    : "이 1단계 답은 아직 서버에 저장되지 않음(임시 보관 중, 재연결되면 자동 저장).", false);
   renderOutcome();
 }
 async function saveOutcome() {
   if (!outcomeChoice) { showOutcomeMsg("있음·없음·판정 불가 중 하나를 고르세요.", false); return; }
-  const res = await fetch("/api/outcome", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ clip_id: clip.clip_id, has_failure: outcomeChoice, unresolved_code: $("outcomeCode").value,
-      evidence: $("outcomeEvidence").value, rater: $("rater").value }) });
-  const out = await res.json();
-  if (!res.ok) { showOutcomeMsg("저장 실패: " + out.error, false); return; }
-  if (!out.ok) { showOutcomeMsg("저장 안 됨: " + out.errors.join(" / "), false); return; }
-  S.outcomes[clip.clip_id] = out.row;
-  for (const c of out.clips) S.clips.find((x) => x.clip_id === c.clip_id).status = c.status;
+  const body = { clip_id: clip.clip_id, has_failure: outcomeChoice, unresolved_code: $("outcomeCode").value,
+    evidence: $("outcomeEvidence").value, rater: $("rater").value };
+  const r = await Q.send("outcome", body.clip_id, body);
+  if (r.status === "stashed" || r.status === "lost") {
+    if (r.status === "stashed") outcomeDirty = false;
+    showOutcomeMsg(stashedMsg(r), false); renderSaveState(); return;
+  }
+  if (r.status === "refused") { showOutcomeMsg((r.out ? "저장 안 됨: " : "저장 실패: ") + r.error, false); renderSaveState(); return; }
+  outcomeDirty = false;
+  applyOutcome(r.out);
   showOutcomeMsg(outcomeChoice === "YES" ? "1단계 저장됨 · 아래에서 시도별로 판정하세요" : "1단계 저장됨 · 이 클립은 완료", true);
-  renderHeader(); renderOutcome(); renderAttempts();
+  renderHeader(); renderOutcome(); renderAttempts(); renderSaveState();
 }
 function showOutcomeMsg(text, ok) { const m = $("outcomeMsg"); m.textContent = text; m.className = "msg show " + (ok ? "ok" : "bad"); }
 
@@ -615,12 +695,17 @@ async function openClip(id) {
     return;
   }
   // 다른 클립으로 옮기기 전에 작성 중인 내용을 자동 저장한다. 저장이 거부되면 옮기지 않는다.
+  // 서버가 꺼져 있으면 이 브라우저에 임시 보관하고 옮긴다.
   if (clip && dirty && !(await save(false))) return;
-  attempts = JSON.parse(JSON.stringify((S.drafts[id] || {}).attempts || []));
+  // 서버에 아직 저장되지 않은 임시 보관본이 있으면 서버 초안보다 그것을 연다.
+  const kept = Q.entry("save", id);
+  attempts = JSON.parse(JSON.stringify(kept ? kept.body.attempts : (S.drafts[id] || {}).attempts || []));
   // 판정 입력을 처음부터 보이게: 시도가 없으면 빈 시도 1을 만든다(저장하지 않음, 상태는 미판정).
   if (!attempts.length) attempts.push(blankAttempt(1));
   active = 0; axisIndex = 0; errors = []; dirty = false; $("msg").className = "msg";
-  loadVideos(c); renderHeader(); renderAttempts(); loadOutcome();
+  loadVideos(c); renderHeader(); renderAttempts(); loadOutcome(); renderSaveState();
+  if (kept) setMsg(kept.refused ? `임시 보관본을 서버가 거부함: ${kept.refused}. 고친 뒤 다시 저장하세요.`
+    : "이 클립의 작성 내용은 아직 서버에 저장되지 않음(임시 보관 중, 재연결되면 자동 저장).", false);
 }
 function nextPending() {
   // 판정자 폴더의 정해진 순서(시트 순서)에서 현재 클립 다음의 첫 미판정 클립.
@@ -660,7 +745,7 @@ function setupJudge() {
   $("judgeArea").hidden = false; $("rulesPanel").hidden = false;
   $("title").textContent = `판정 GUI · taxonomy ${S.taxonomy.version}`;
   $("rater").value = S.rater || store.get("g1-review-rater", "");
-  $("rater").oninput = () => { dirty = true; store.set("g1-review-rater", $("rater").value.trim()); };
+  $("rater").oninput = () => { markDirty(); store.set("g1-review-rater", $("rater").value.trim()); };
   for (const rule of S.rules) $("rules").append(el("li", { text: rule }));
   for (const rule of S.extra_rules) $("extraRules").append(el("li", { text: rule }));
   for (const ax of S.taxonomy.axes) $("evidenceRules").append(el("li", {}, `${ax.label_ko}: `, el("span", { class: `badge ${ax.evidence_kind}`, text: ax.evidence })));
@@ -680,8 +765,15 @@ function setupJudge() {
   if (S.outcomes) {
     for (const c of S.taxonomy.unresolved_codes) $("outcomeCode").append(el("option", { value: c.code, text: `${c.code} ${c.label_ko}` }));
     $("outcomeSave").onclick = saveOutcome;
+    $("outcomeEvidence").oninput = () => { outcomeDirty = true; renderSaveState(); };
+    $("outcomeCode").onchange = () => { outcomeDirty = true; renderSaveState(); };
   }
-  window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+  // 창을 닫을 때 브라우저 기본 팝업은 쓰지 않는다. 저장 안 된 시도 입력은 임시 보관해
+  // 다음에 열 때 자동 저장한다(작성 중 저장, 완료 표시는 하지 않음). 1단계 답은 저장 버튼으로만.
+  window.addEventListener("pagehide", () => {
+    if (dirty && clip && !exampleMode) Q.stash("save", clip.clip_id, saveBody(false));
+  });
+  setInterval(async () => { applyFlushed((await Q.ping()).flushed); renderSaveState(); }, 3000);
   openClip(S.clips[0].clip_id);
 }
 
@@ -697,7 +789,16 @@ function setupTrial() {
   $("replayLabel").textContent = "MuJoCo 재생 — 보조 자료";
   $("replayBand").textContent = S.labels.replay;
   setupControls();
-  if (S.mode === "judge") setupJudge(); else setupTrial();
+  if (S.mode === "judge") {
+    Q = SaveQueue.createSaveQueue({ fetch: window.fetch.bind(window), storage: window.localStorage,
+      folderKey: S.folder_key, onState: renderSaveState });
+    // 지난번에 서버가 꺼져 남은 임시 보관본을 먼저 보낸다(서버가 같은 시트 규칙으로 검증).
+    // 화면 상태를 먼저 갱신한 뒤 첫 클립을 연다(열린 클립이 옛 초안을 읽지 않게).
+    const first = await Q.ping();
+    applyFlushed(first.flushed);
+    setupJudge();
+    showFlushNote(first.flushed);
+  } else setupTrial();
 })();
 </script>
 </body>

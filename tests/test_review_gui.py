@@ -1,6 +1,8 @@
 """Judging GUI on a synthetic judge folder only (SYNTHETIC_FIXTURE)."""
 
 import json
+import shutil
+import subprocess
 import sys
 import threading
 import urllib.error
@@ -369,7 +371,8 @@ def test_two_stage_outcome_file_must_match_clips(folder):
 
 def test_page_has_stage_one_buttons():
     page = gui.STATIC.read_text(encoding="utf-8")
-    assert 'id="outcomeBox"' in page and '"/api/outcome"' in page
+    assert 'id="outcomeBox"' in page and 'Q.send("outcome"' in page
+    assert 'outcome: "/api/outcome"' in gui.SAVE_QUEUE.read_text(encoding="utf-8")
     assert 'YES: "있음", NO: "없음", UNDETERMINED: "판정 불가"' in page
     assert (
         'for (const id of ["attemptTabs", "attempts", "attemptRow"]) $(id).hidden = !yes;' in page
@@ -390,3 +393,148 @@ def test_page_judging_panel_timeline_rules_and_remembered_settings():
     assert 'store.set("g1-review-rater"' in page and 'store.get("g1-review-rater", "")' in page
     # blank attempts are filtered before saving
     assert "attempts.filter((a) => !isBlank(a))" in page
+
+
+# ---- save safety: server down while judging -> browser stash -> automatic resend --------------
+NODE = shutil.which("node")
+DRIVER = Path(__file__).with_name("js") / "save_queue_driver.js"
+
+
+class Server:
+    """A review-gui server on a fixed port that can be stopped and started again."""
+
+    def __init__(self, folder, port=0):
+        self.session = gui.Session(folder, GUI_CONFIG)
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", port), gui.make_handler(self.session))
+        self.port = self.httpd.server_port
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def stop(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+def drive(port, folder_key, storage, steps):
+    spec = {
+        "queue": str(gui.SAVE_QUEUE),
+        "base": f"http://127.0.0.1:{port}",
+        "folderKey": folder_key,
+        "storageFile": str(storage),
+        "steps": steps,
+    }
+    done = subprocess.run(
+        [NODE, str(DRIVER), json.dumps(spec)], capture_output=True, text=True, timeout=60
+    )
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+def test_health_and_folder_key_do_not_show_the_folder_name(folder):
+    server = Server(folder)
+    try:
+        status, body, _ = get(server.port, "/api/health")
+        health = json.loads(body)
+        assert status == 200 and health["ok"] and health["mode"] == "judge"
+        assert health["folder_key"] == server.session.payload()["folder_key"]
+        assert folder.name not in body.decode() and "rerat" not in body.decode()
+        status, body, headers = get(server.port, "/save_queue.js")
+        assert status == 200 and b"createSaveQueue" in body
+        assert headers["Content-Type"].startswith("text/javascript")
+    finally:
+        server.stop()
+
+
+def test_page_shows_connection_banner_and_save_state_without_browser_popups():
+    page = gui.STATIC.read_text(encoding="utf-8")
+    assert 'id="netBanner"' in page and "서버 연결 끊김, 저장되지 않음" in page
+    assert 'id="saveState"' in page and '"저장됨 " + hms(Q.lastSaved)' in page
+    assert 'st.textContent = "저장 안 됨"' in page
+    assert '<script src="/save_queue.js"></script>' in page and "setInterval(" in page
+    for popup in ("alert(", "confirm(", "prompt(", "beforeunload"):
+        assert popup not in page
+    assert 'fetch("/api/save"' not in page  # every save goes through the queue
+
+
+@pytest.mark.skipif(NODE is None, reason="node is needed to run the page's save queue")
+def test_save_while_server_down_is_stashed_then_resent_on_reconnect(folder, tmp_path):
+    two_stage(folder)  # stage 1 + attempts: the resend order matters (YES before attempts)
+    storage = tmp_path / "browser_storage.json"
+    server = Server(folder)
+    port, key = server.port, server.session.folder_key
+    server.stop()  # server goes down while judging
+    yes = {"clip_id": CLIPS[0], "has_failure": "YES", "unresolved_code": "", "evidence": "",
+           "rater": "rater-a"}  # fmt: skip
+    attempt = {"clip_id": CLIPS[0], "attempts": [valid_attempt()], "rater": "rater-a",
+               "mark_done": True}  # fmt: skip
+    unknown = {"clip_id": "R-ffffff", "attempts": [valid_attempt()], "rater": "rater-a",
+               "mark_done": False}  # fmt: skip
+    out = drive(port, key, storage, [
+        {"op": "send", "kind": "outcome", "clipId": CLIPS[0], "body": yes},
+        {"op": "send", "kind": "save", "clipId": CLIPS[0], "body": attempt},
+        {"op": "send", "kind": "save", "clipId": "R-ffffff", "body": unknown},
+        {"op": "ping"},
+    ])  # fmt: skip
+    assert [r["status"] for r in out["results"][:3]] == ["stashed"] * 3
+    assert out["results"][3] == {"op": "ping", "online": False, "mismatch": False, "flushed": []}
+    assert len(out["entries"]) == 3 and not out["online"] and not out["saved"]
+    assert not (folder / "backups").exists()  # nothing reached the folder
+
+    # another judge folder's server on the same address: nothing is sent to it
+    other = folder.with_name(folder.name + "-other")
+    shutil.copytree(folder, other)
+    server = Server(other, port)
+    try:
+        out = drive(port, key, storage, [{"op": "ping"}])
+    finally:
+        server.stop()
+    assert out["results"][0] == {"op": "ping", "online": False, "mismatch": True, "flushed": []}
+    assert len(out["entries"]) == 3 and not (other / "backups").exists()
+
+    # the same folder's server is back: stashed saves are sent, oldest first, and removed
+    server = Server(folder, port)
+    try:
+        out = drive(port, key, storage, [{"op": "ping"}, {"op": "ping"}])
+        assert server.session.status(CLIPS[0]) == "done"
+    finally:
+        server.stop()
+    first, second = out["results"]
+    assert first["online"] and first["flushed"] == [
+        {"clip_id": CLIPS[0], "status": "saved"},
+        {"clip_id": CLIPS[0], "status": "saved"},
+        {"clip_id": "R-ffffff", "status": "refused"},
+    ]
+    assert second["flushed"] == []  # a refused entry is kept, marked, and not retried
+    assert out["entries"] == [
+        {"kind": "save", "clip_id": "R-ffffff", "refused": "unknown clip R-ffffff"}
+    ]
+    assert out["online"] and out["saved"]
+    # the resent save passed the usual sheet validation
+    columns, rows = review.read_csv(folder / "judge_sheet.csv")
+    taxonomy, sha = review.load_taxonomy(TAXONOMY)
+    errors, summary = review.validate_sheet(columns, rows, taxonomy, sha, set(CLIPS))
+    assert errors == [] and summary["judged"] == 1
+    _, outcome_rows = outcomes.read(folder / outcomes.FILE_NAME)
+    assert {r["clip_id"]: r["has_failure"] for r in outcome_rows}[CLIPS[0]] == "YES"
+
+
+@pytest.mark.skipif(NODE is None, reason="node is needed to run the page's save queue")
+def test_resent_save_still_follows_the_sheet_rules(folder, tmp_path):
+    """A stash refused by the server's validation (stage 1 not YES) stays and is not retried."""
+    two_stage(folder)
+    storage = tmp_path / "browser_storage.json"
+    server = Server(folder)
+    port, key = server.port, server.session.folder_key
+    server.stop()
+    attempt = {"clip_id": CLIPS[1], "attempts": [valid_attempt()], "rater": "rater-a",
+               "mark_done": True}  # fmt: skip
+    drive(port, key, storage, [{"op": "send", "kind": "save", "clipId": CLIPS[1], "body": attempt}])
+    server = Server(folder, port)
+    try:
+        out = drive(port, key, storage, [{"op": "ping"}])
+        assert server.session.status(CLIPS[1]) == "pending"
+    finally:
+        server.stop()
+    assert out["results"][0]["flushed"] == [{"clip_id": CLIPS[1], "status": "refused"}]
+    assert out["entries"][0]["refused"].startswith("stage 1 first")
+    _, rows = review.read_csv(folder / "judge_sheet.csv")
+    assert all(review.is_pending(row) for row in rows)
