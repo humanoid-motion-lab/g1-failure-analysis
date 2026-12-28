@@ -15,6 +15,10 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=9,<10", "ruff>=0.16,<1"]
+sim = [
+    "mujoco>=3.3,<4",
+    "onnxruntime>=1.20,<2",
+]
 
 [build-system]
 requires = ["hatchling==1.27.0"]

@@ -1,0 +1,42 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A06",
+  "run_label": "sim-box-squeeze",
+  "data_category": "SIM_FAILURE",
+  "description": "Synthetic bimanual squeeze-lift of a box from a table by a WBC-balanced G1 with 3-finger hands and a scripted operator. Failure families inject one perturbation each; outcomes are labelled from privileged simulator state. Synthetic data only, never reported as real robot failures.",
+  "models": {
+    "scene": {"path": "~/.local/share/humanoid-motion-lab/models/menagerie-g1-0b8773a/unitree_g1/scene_with_hands.xml", "source": "github.com/google-deepmind/mujoco_menagerie unitree_g1/scene_with_hands.xml", "version": "0b8773ab17a2472e819ac366cd9f73d4df352435", "sha256": "8c42984b0c53a71792758be8f4623c14283bb01473b48f2f5176b990617eee4c"},
+    "robot_xml": {"path": "~/.local/share/humanoid-motion-lab/models/menagerie-g1-0b8773a/unitree_g1/g1_with_hands.xml", "source": "github.com/google-deepmind/mujoco_menagerie unitree_g1/g1_with_hands.xml", "version": "0b8773ab17a2472e819ac366cd9f73d4df352435", "sha256": "a6d88c9efde50e9715c71e590ce1a8d3515a0099df7f36e62add8204dae758ad"},
+    "balance_policy": {"path": "~/.local/share/humanoid-motion-lab/models/gr00t-wbc-1e1ec4f/src/GR00T-WholeBodyControl-1e1ec4f5f27e6c3e03048f693bd7c60cce04afda/decoupled_wbc/sim2mujoco/resources/robots/g1/policy/GR00T-WholeBodyControl-Balance.onnx", "source": "github.com/NVlabs/GR00T-WholeBodyControl decoupled_wbc Balance ONNX (NVIDIA Open Model License)", "version": "1e1ec4f5f27e6c3e03048f693bd7c60cce04afda", "sha256": "f645da599d4ca3d29ed273c8f4712620bb680d34977469ca3aeabe5bb9631c18"},
+    "walk_policy": {"path": "~/.local/share/humanoid-motion-lab/models/gr00t-wbc-1e1ec4f/src/GR00T-WholeBodyControl-1e1ec4f5f27e6c3e03048f693bd7c60cce04afda/decoupled_wbc/sim2mujoco/resources/robots/g1/policy/GR00T-WholeBodyControl-Walk.onnx", "source": "github.com/NVlabs/GR00T-WholeBodyControl decoupled_wbc Walk ONNX (NVIDIA Open Model License)", "version": "1e1ec4f5f27e6c3e03048f693bd7c60cce04afda", "sha256": "7c82255b6905ffcc4468fa7f8ddcf7b70db168cf1042107ccab887cb6a8e5407"}
+  },
+  "task": {
+    "box_half": [0.07, 0.11, 0.08], "box_x": 0.25, "grasp_dx": 0.0, "mass": 1.0, "mu": 1.0, "squeeze": 0.03,
+    "pos_err": [0.0, 0.0, 0.0], "left_off": [0.0, 0.0, 0.0], "close": 0.3, "lift": 0.15, "hold_s": 3.0,
+    "walk_vx": 0.0, "push_N": 0.0, "push_dir": [1.0, 0.0], "push_t": 1.0, "early_release": null
+  },
+  "jitter": {
+    "mass": {"uniform": [0.7, 1.3]},
+    "mu": {"uniform": [0.8, 1.2]},
+    "pos_err": [{"uniform": [-0.01, 0.01]}, {"uniform": [-0.01, 0.01]}, 0.0]
+  },
+  "families": {
+    "nominal": {},
+    "low_friction": {"mu": {"uniform": [0.05, 0.6]}},
+    "heavy": {"mass": {"uniform": [1.5, 5.0]}},
+    "weak_squeeze": {"squeeze": {"uniform": [-0.04, 0.015]}},
+    "box_pos_error": {"pos_err": [{"uniform": [-0.12, 0.12]}, {"uniform": [-0.08, 0.08]}, 0.0]},
+    "one_hand_offset": {"left_off": [{"uniform": [-0.04, 0.04]}, {"uniform": [0.0, 0.06]}, {"uniform": [-0.08, 0.08]}]},
+    "early_release": {"early_release": [{"choice": ["lift", "hold"]}, {"uniform": [0.2, 0.8]}, {"choice": ["left", "right", "both"]}]},
+    "push": {"push_N": {"uniform": [50, 400]}, "push_dir": {"unit_vector_2d": true}, "push_t": {"uniform": [0.5, 2.0]}},
+    "carry_walk": {"walk_vx": {"signed_uniform": [0.1, 0.4]}}
+  },
+  "runs_per_family": 40,
+  "seed_stride": 1000,
+  "limitations": [
+    "Synthetic data (provenance simulated); not real robot failures.",
+    "Rigid box; the grasp is a palm squeeze through four spring-mounted spheres per palm (the box collides only with these pads, the table and the floor). Deformable bags or cushions and finger grasps are not modelled.",
+    "Lower body from the GR00T decoupled WBC Balance/Walk policies, not GEAR-SONIC (the controller of the real data).",
+    "Scripted operator, one task; no regrasp behaviour."
+  ]
+}

@@ -20,6 +20,8 @@ from g1_failure.application import l1_reference
 from g1_failure.graph.export import export_graph
 from g1_failure.preprocessing import t1_0
 from g1_failure.reference import calibrate, calibrate_v2, confirm
+from g1_failure.simfail import calibrate as sim_calibrate
+from g1_failure.simfail import generate as sim_generate
 from g1_failure.taxonomy import clips, consistency, review
 from g1_failure.validation import validate
 
@@ -146,6 +148,8 @@ def main(argv=None):
             "failure-application-config",
             "reference-split",
             "envelope-config",
+            "sim-failure-config",
+            "sim-penalty-calibration-config",
         ),
     )
     checker.add_argument("path", type=Path)
@@ -236,7 +240,38 @@ def main(argv=None):
     l1_builder.add_argument("--config", type=Path, default=Path("configs/failure_application.json"))
     l1_builder.add_argument("--output-root", type=Path, default=Path("outputs"))
     l1_builder.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    sim_gen = commands.add_parser(
+        "sim-generate", help="Generate synthetic grasp runs with failure injection (MuJoCo)"
+    )
+    sim_gen.add_argument("--config", type=Path, default=Path("configs/sim_box_squeeze.json"))
+    sim_gen.add_argument("--output-root", type=Path, default=Path("outputs"))
+    sim_gen.add_argument("--derived-root", default=sim_generate.DEFAULT_DERIVED_ROOT)
+    sim_gen.add_argument("--workers", type=int, default=3)
+    sim_gen.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    sim_cal = commands.add_parser(
+        "sim-calibrate", help="Calibrate penalty-candidate thresholds on synthetic runs"
+    )
+    sim_cal.add_argument(
+        "--config", type=Path, default=Path("configs/sim_penalty_calibration.json")
+    )
+    sim_cal.add_argument("--output-root", type=Path, default=Path("outputs"))
+    sim_cal.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     args = parser.parse_args(command)
+    if args.operation == "sim-generate":
+        print(
+            sim_generate.run(
+                args.config,
+                args.output_root,
+                args.derived_root,
+                command,
+                args.lockfile,
+                args.workers,
+            )
+        )
+        return
+    if args.operation == "sim-calibrate":
+        print(sim_calibrate.run(args.config, args.output_root, command, args.lockfile))
+        return
     if args.operation == "l1-reference":
         print(l1_reference.run(args.config, args.output_root, command, args.lockfile))
         return

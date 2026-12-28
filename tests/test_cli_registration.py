@@ -31,6 +31,8 @@ EXPECTED = sorted(
         "review-consistency",
         "failure-apply",
         "l1-reference",
+        "sim-generate",
+        "sim-calibrate",
     ]
 )
 
@@ -91,6 +93,8 @@ def test_failure_apply_reaches_the_judgement_gate(tmp_path):
         (["failure-apply"], cli.failure_apply, "run"),
         (["l1-reference"], cli.l1_reference, "run"),
         (["envelope-confirm"], cli.confirm, "run"),
+        (["sim-generate"], cli.sim_generate, "run"),
+        (["sim-calibrate"], cli.sim_calibrate, "run"),
     ],
 )
 def test_handlers_return_without_falling_through(monkeypatch, argv, target, attribute):
