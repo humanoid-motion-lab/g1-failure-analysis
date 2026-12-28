@@ -64,12 +64,57 @@ def test_window_slice_anchor_and_stop_phase():
     assert sfr.window_slice(run, "lift", (0.0, 3.0), "release", 50) is None
 
 
-def test_config_is_schema_valid_and_simulated():
-    config = json.loads(
-        (ROOT / "configs/a04_sim_failure_relations_exploratory.json").read_text("utf-8")
-    )
+def test_load_runs_concatenates_blocks_and_checks_sha(tmp_path):
+    (tmp_path / "runs").mkdir()
+    n = 10
+    arrays = {
+        "phase": np.array(["squeeze"] * n),
+        "lower_target": np.ones((n, 15)),
+        "lower_q": np.zeros((n, 15)),
+        "arm_target": np.full((n, 14), 3.0),
+        "arm_q": np.full((n, 14), 1.0),
+    }
+    np.savez(tmp_path / "runs/a.npz", **arrays)
+    entry = {
+        "run_id": "a",
+        "family": "nominal",
+        "label": "SUCCESS",
+        "events": {},
+        "file": "runs/a.npz",
+        "sha256": sfr.fr.sha256(tmp_path / "runs/a.npz"),
+    }
+    (tmp_path / "manifest.jsonl").write_text(json.dumps(entry) + "\n")
+    runs, errors = sfr.load_runs(tmp_path / "manifest.jsonl", ("lower", "arm"))
+    assert not errors and runs[0].deviation.shape == (n, 29)
+    assert (runs[0].deviation[:, :15] == 1).all() and (runs[0].deviation[:, 15:] == 2).all()
+    runs, _ = sfr.load_runs(tmp_path / "manifest.jsonl")
+    assert runs[0].deviation.shape == (n, 14)
+    entry["sha256"] = "0" * 64
+    (tmp_path / "manifest.jsonl").write_text(json.dumps(entry) + "\n")
+    with pytest.raises(ValueError):
+        sfr.load_runs(tmp_path / "manifest.jsonl")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "a04_sim_failure_relations_exploratory.json",
+        "a04_sim_failure_relations_fullbody_exploratory.json",
+    ],
+)
+def test_config_is_schema_valid_and_simulated(name):
+    config = json.loads((ROOT / "configs" / name).read_text("utf-8"))
     validate("sim-failure-relations-config", config)
     assert config["status"] == "EXPLORATORY_BEFORE_PROFILE_AGREEMENT"
     assert config["inputs"]["frozen_config"]["sha256"].startswith("de920f6c")
     assert any("SIM_FAILURE" in line for line in config["limitations"])
     assert "/home/" not in json.dumps(config)
+
+
+def test_fullbody_config_records_the_frozen_body_joint_order():
+    config = json.loads(
+        (ROOT / "configs/a04_sim_failure_relations_fullbody_exploratory.json").read_text("utf-8")
+    )
+    frozen = json.loads((ROOT / "configs/t1_1_envelope_v4_frozen.json").read_text("utf-8"))
+    order = [j for part in config["sim"]["regions"] for j in frozen["parts"][part]]
+    assert config["sim"]["recorded_joints"] == order and len(order) == 29

@@ -2,7 +2,8 @@
 
 Same method as failure_relations (Trash): tracking deviation, closure-analogue window, per-window
 detrending, Pearson, Fisher z aggregation and region metrics from g1-graph-core at the pinned
-commit. The simulation records only the 14 arm joints, so the graph has 14 nodes and 2 regions.
+commit. The first box-squeeze set records only the 14 arm joints (graph of 14 nodes, 2 regions);
+the full-body set also records the 15 leg and waist joints (29 nodes, 5 regions, as Trash).
 Unit: one simulated run. Primary contrast: failure vs success inside the same perturbation
 family (labels permuted within family). See configs/a04_sim_failure_relations_exploratory.json.
 Synthetic results are never pooled with the real groups.
@@ -31,8 +32,11 @@ class SimRun:
         self.deviation, self.position, self.phase = deviation, position, phase
 
 
-def load_runs(manifest_path):
-    """Runs of the manifest; every array file is checked against its manifest SHA-256."""
+def load_runs(manifest_path, blocks=("arm",)):
+    """Runs of the manifest; every array file is checked against its manifest SHA-256.
+
+    blocks: recorded array prefixes concatenated in order (arm -> arm_target/arm_q,
+    lower -> lower_target/lower_q, the 15 leg and waist joints)."""
     root = Path(manifest_path).parent
     runs, errors = [], []
     for line in Path(manifest_path).read_text(encoding="utf-8").splitlines():
@@ -50,8 +54,8 @@ def load_runs(manifest_path):
                     entry["family"],
                     entry["label"],
                     entry.get("events", {}),
-                    z["arm_target"] - z["arm_q"],
-                    z["arm_q"].copy(),
+                    np.hstack([z[f"{b}_target"] - z[f"{b}_q"] for b in blocks]),
+                    np.hstack([z[f"{b}_q"] for b in blocks]),
                     z["phase"].copy(),
                 )
             )
@@ -77,11 +81,15 @@ def window_slice(run, anchor_phase, span_s, stop_phase, fps):
 
 
 # ---- metrics and tests -----------------------------------------------------------------------
-def sim_metrics(gc, r, joint_ids, regions, region_order):
+def sim_metrics(gc, r, joint_ids, regions, region_order, arm_trunk=None):
     rm = gc["metrics"].region_matrix(joint_ids, r, regions, region_order)
     out = {f"cell:{c.region_a}|{c.region_b}": c.mean_abs_r for c in rm.cells}
     out["global_strength"] = gc["metrics"].global_strength(r)
     out["modularity"] = gc["metrics"].modularity(joint_ids, r, regions)
+    if arm_trunk is not None:
+        set_a = [j for j in joint_ids if regions[j] in arm_trunk["set_a"]]
+        set_b = [j for j in joint_ids if regions[j] in arm_trunk["set_b"]]
+        out["left_arm_trunk"] = gc["metrics"].between_set_strength(joint_ids, r, set_a, set_b)
     return out
 
 
@@ -220,7 +228,9 @@ def compute_variant(ctx, variant):
             continue
         windows.append(wc)
         rs[run.run_id] = wc.r
-        metrics[run.run_id] = sim_metrics(gc, wc.r, ctx.joint_ids, ctx.regions, ctx.region_order)
+        metrics[run.run_id] = sim_metrics(
+            gc, wc.r, ctx.joint_ids, ctx.regions, ctx.region_order, ctx.arm_trunk
+        )
     return {"metrics": metrics, "r": rs, "frames": frames, "windows": windows}
 
 
@@ -279,7 +289,7 @@ def per_family_rows(ctx, result, families):
         runs = [r for r in ctx.runs if r.run_id in result["metrics"] and r.family == fam]
         fail = [r for r in runs if r.label != ctx.success]
         ok = [r for r in runs if r.label == ctx.success]
-        for name in GLOBALS:
+        for name in ctx.globals:
             a = [result["metrics"][r.run_id][name] for r in fail]
             b = [result["metrics"][r.run_id][name] for r in ok]
             rows.append(
@@ -393,7 +403,12 @@ def run(config_path, output_root, command, lockfile):
     ctx.region_order = list(sim["regions"])
     ctx.regions = {j: part for part in ctx.region_order for j in frozen["parts"][part]}
     ctx.joint_ids = tuple(j for part in ctx.region_order for j in frozen["parts"][part])
-    ctx.runs, errors = load_runs(paths["sim_manifest"])
+    blocks = tuple(sim.get("blocks", ["arm"]))
+    recorded = sim.get("recorded_joints", list(ctx.joint_ids))
+    ctx.arm_trunk = config.get("metrics", {}).get("left_arm_trunk")
+    ctx.globals = GLOBALS + (("left_arm_trunk",) if ctx.arm_trunk else ())
+    ctx.runs, errors = load_runs(paths["sim_manifest"], blocks)
+    width = {r.deviation.shape[1] for r in ctx.runs}
 
     counts = {}
     for r in ctx.runs:
@@ -530,7 +545,9 @@ def run(config_path, output_root, command, lockfile):
     sim_real = []
     for k, (name, a, b) in enumerate(comparisons):
         rho, p = mantel(a, b, st["permutations"], st["seed"] + 500 + k)
-        sim_real.append({"comparison": name, "spearman_over_91_pairs": rho, "mantel_p": p})
+        sim_real.append(
+            {"comparison": name, "n_pairs": len(iu[0]), "spearman_over_pairs": rho, "mantel_p": p}
+        )
     fr.write_csv(out / "sim_real_similarity.csv", sim_real)
 
     from g1_failure.graph import sim_failure_relation_figures as fig
@@ -575,7 +592,11 @@ def run(config_path, output_root, command, lockfile):
 
     tests = [
         ("no simulation run with an error", not errors, f"{len(errors)} errors"),
-        ("14 arm joints, 2 regions", len(ctx.joint_ids) == 14, f"{len(ctx.joint_ids)}"),
+        (
+            "recorded joint order equals the graph joint order",
+            list(recorded) == list(ctx.joint_ids) and width == {len(ctx.joint_ids)},
+            f"{len(ctx.joint_ids)} joints, {len(ctx.region_order)} regions, array width {width}",
+        ),
         (
             "all windows have the same length (length controlled)",
             len(lengths) == 1 and win is not None,

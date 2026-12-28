@@ -19,8 +19,9 @@ LABEL_KO = {
 }
 METRIC_KO = {
     "global_strength": "전체 연결 강도",
-    "modularity": "모듈성(왼팔/오른팔 분할)",
+    "modularity": "모듈성(부위 분할)",
     "cell:left_arm|right_arm": "왼팔–오른팔 강도",
+    "left_arm_trunk": "왼팔–몸통 강도",
 }
 
 
@@ -31,12 +32,13 @@ def draw_all(out, ctx, primary, sim_r, real, sim_real, p1, density):
     n_fail = sum(1 for r in ctx.runs if r.label != ctx.success)
     n_ok = len(ctx.runs) - n_fail
 
-    # 1. arm graphs: simulation and the Trash run restricted to the arm joints
+    sub = "팔 " if len(joints) == 14 else "몸통 "
+    # 1. graphs: simulation and the Trash run restricted to the arm joints
     panels = [
         (sim_r["success"], f"시뮬 성공 (run {n_ok})"),
         (sim_r["failure"], f"시뮬 실패 (run {n_fail})"),
-        (real["normal"], "실측 정상 참조 (팔 14관절만)"),
-        (real["failure_first"], "실측 실패 첫 시도 (팔 14관절만)"),
+        (real["normal"], f"실측 정상 참조 ({sub}{len(joints)}관절)"),
+        (real["failure_first"], f"실측 실패 첫 시도 ({sub}{len(joints)}관절)"),
     ]
     fig, axes = plt.subplots(1, 4, figsize=(19, 5.4))
     for ax, (r, title) in zip(axes, panels, strict=True):
@@ -49,9 +51,9 @@ def draw_all(out, ctx, primary, sim_r, real, sim_real, p1, density):
         plt.Line2D([], [], color="#b2182b", label="양의 상관"),
         plt.Line2D([], [], color="#2166ac", label="음의 상관"),
     ]
-    fig.legend(handles=handles, loc="lower center", ncol=4, fontsize=8, frameon=False)
+    fig.legend(handles=handles, loc="lower center", ncol=len(handles), fontsize=8, frameon=False)
     fig.suptitle(
-        f"팔 관절 관계 그래프: 추종 편차, 조이기(닫힘) -1~+3 s 창,"
+        f"{sub}관절 관계 그래프: 추종 편차, 조이기(닫힘) -1~+3 s 창,"
         f" 상위 {int(density * 100)}% 연결만 표시 (시뮬 합성 데이터와 실측은 따로 계산, 탐색적)",
         fontsize=11,
     )
@@ -65,8 +67,9 @@ def draw_all(out, ctx, primary, sim_r, real, sim_real, p1, density):
     labels = sorted({r.label for r in ctx.runs if r.label != ctx.success})
     groups += [(lab, lambda r, lab=lab: r.label == lab) for lab in labels]
     holm = {r["metric"]: r for r in p1}
-    fig, axes = plt.subplots(1, 3, figsize=(17, 4.8))
-    for ax, name in zip(axes, METRIC_KO, strict=True):
+    names_m = [m for m in METRIC_KO if m in next(iter(primary["metrics"].values()))]
+    fig, axes = plt.subplots(1, len(names_m), figsize=(5.7 * len(names_m), 4.8))
+    for ax, name in zip(axes, names_m, strict=True):
         rng = np.random.default_rng(0)
         for k, (gname, pick) in enumerate(groups):
             vals = [primary["metrics"][r.run_id][name] for r in ctx.runs if pick(r)]
@@ -91,7 +94,7 @@ def draw_all(out, ctx, primary, sim_r, real, sim_real, p1, density):
     fig.savefig(out / "fig2_sim_metrics_by_label.png", dpi=160)
     plt.close(fig)
 
-    # 3. sim vs real, 91 arm joint pairs
+    # 3. sim vs real, joint pairs
     iu = np.triu_indices(len(joints), k=1)
     sim_by = {r["comparison"]: r for r in sim_real}
     pairs = [
@@ -113,7 +116,8 @@ def draw_all(out, ctx, primary, sim_r, real, sim_real, p1, density):
         ax.set_xlabel(f"{xa}: 관절 쌍 r", fontsize=9)
         ax.set_ylabel(f"{xb}: 관절 쌍 r", fontsize=9)
         ax.set_title(
-            f"{xa} 대 {xb} (팔 관절 쌍 91개)\nSpearman {row['spearman_over_91_pairs']:+.2f},"
+            f"{xa} 대 {xb} (관절 쌍 {row['n_pairs']}개)\n"
+            f"Spearman {row['spearman_over_pairs']:+.2f},"
             f" Mantel p {row['mantel_p']:.3f}",
             fontsize=9,
         )
