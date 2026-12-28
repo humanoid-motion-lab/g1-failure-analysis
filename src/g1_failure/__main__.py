@@ -22,6 +22,7 @@ from g1_failure.preprocessing import t1_0
 from g1_failure.reference import calibrate, calibrate_v2, confirm
 from g1_failure.simfail import calibrate as sim_calibrate
 from g1_failure.simfail import generate as sim_generate
+from g1_failure.simfail import real_normal as penalty_normal
 from g1_failure.taxonomy import clips, consistency, review
 from g1_failure.validation import validate
 
@@ -150,6 +151,7 @@ def main(argv=None):
             "envelope-config",
             "sim-failure-config",
             "sim-penalty-calibration-config",
+            "penalty-normal-recalibration-config",
         ),
     )
     checker.add_argument("path", type=Path)
@@ -256,7 +258,17 @@ def main(argv=None):
     )
     sim_cal.add_argument("--output-root", type=Path, default=Path("outputs"))
     sim_cal.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    pen_norm = commands.add_parser(
+        "penalty-normal-recalibrate",
+        help="Re-fit observable penalty thresholds on real normal episodes",
+    )
+    pen_norm.add_argument("--config", type=Path, default=Path("configs/penalty_trash_normal.json"))
+    pen_norm.add_argument("--output-root", type=Path, default=Path("outputs"))
+    pen_norm.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     args = parser.parse_args(command)
+    if args.operation == "penalty-normal-recalibrate":
+        print(penalty_normal.run(args.config, args.output_root, command, args.lockfile))
+        return
     if args.operation == "sim-generate":
         print(
             sim_generate.run(

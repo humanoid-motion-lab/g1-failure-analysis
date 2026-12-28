@@ -170,3 +170,48 @@ def test_calibration_config_validates():
     config = json.loads(path.read_text())
     validate("sim-penalty-calibration-config", config)
     assert config["slip_fixed_m"] > 0 and len(config["candidates"]) >= 5
+
+
+def normal_fixture(load_loss=False, empty=False):
+    """SYNTHETIC_FIXTURE: one real-format normal episode (43 joints, 50 fps, 4 phase bounds)."""
+    from g1_failure.simfail import real_normal as rn
+
+    n = 600
+    state = np.zeros((n, 43))
+    target = np.zeros((n, 43))
+    hand = np.zeros((n, 7))
+    hand[150:450] = 0.5  # left hand closed 3.0-9.0 s
+    target[:, 15] = 0.1  # loaded arm: 0.1 rad residual
+    target[150:450, 22] = 0.4  # fingers blocked by the object
+    if load_loss:
+        target[300:, 15] = 0.0
+    if empty:
+        target[150:450, 22] = 0.0
+    grav = np.tile([0.0, 0.0, -1.0], (n, 1))
+    table = {
+        "observation.state": list(state),
+        "action.wbc": list(target),
+        "observation.projected_gravity": list(grav),
+        "teleop.left_hand_joints": list(hand),
+        "teleop.stream_mode": [[1]] * n,
+    }
+    c = json.loads((ROOT / "configs" / "penalty_trash_normal.json").read_text())
+    return rn.features(rn.episode_series(table, [2.0, 6.0, 8.0, 10.0], c), c), c
+
+
+def test_normal_recalibration_fixture():
+    from g1_failure.simfail import real_normal as rn
+
+    ok, c = normal_fixture()
+    validate("penalty-normal-recalibration-config", c)
+    t = rn.fit([ok, normal_fixture()[0]], c, [1])
+    assert abs(ok["hold_s"] - 6.0) < 1e-9 and ok["n_edges"] == 1
+    t["R3_load_loss_arm_residual"]["all"] = 0.05
+    t["R4_empty_grasp_residual"]["all"] = 0.2
+    fired_ok = rn.fires(ok, t, c)
+    assert not fired_ok["R3_load_loss_arm_residual"] and not fired_ok["R4_empty_grasp_residual"]
+    assert rn.fires(normal_fixture(load_loss=True)[0], t, c)["R3_load_loss_arm_residual"]
+    assert rn.fires(normal_fixture(empty=True)[0], t, c)["R4_empty_grasp_residual"]
+    assert (
+        abs(rn.tilt_deg(np.array([[0.0, np.sin(0.3), -np.cos(0.3)]]))[0] - np.degrees(0.3)) < 1e-6
+    )
