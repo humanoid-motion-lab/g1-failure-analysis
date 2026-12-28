@@ -240,3 +240,31 @@ def test_failure_attempt_eval_and_holm():
     assert ev["closure"] and ev["R3"] and ev["R4"]
     assert rf.attempt_eval(s, 320, 390, nc, t, 25, {"all": 0.15})["closure"] is False
     assert rf.holm([0.01, 0.04, 0.03]) == pytest.approx([0.03, 0.06, 0.06])
+
+
+def test_carried_closure_window_and_r7():
+    from g1_failure.simfail import real_failure as rf
+
+    c = json.loads((ROOT / "configs" / "penalty_trash_failure_check_v2.json").read_text())
+    validate("penalty-failure-check-config", c)
+    nc = json.loads((ROOT / "configs" / "penalty_trash_normal.json").read_text())
+    n = 400
+    state, target, hand = np.zeros((n, 43)), np.zeros((n, 43)), np.zeros((n, 7))
+    hand[50:350] = 0.5
+    target[:, 15] = 0.3  # SYNTHETIC_FIXTURE: loaded arm
+    target[50:250, 22] = 0.4  # fingers blocked by the object, then it slips out at 250
+    table = {
+        "observation.state": list(state),
+        "action.wbc": list(target),
+        "observation.projected_gravity": list(np.tile([0.0, 0.0, -1.0], (n, 1))),
+        "teleop.left_hand_joints": list(hand),
+        "teleop.stream_mode": [[1]] * n,
+    }
+    s = rf.raw_series(table, nc)
+    t = {"R4_empty_grasp_residual": {"all": 0.19}}
+    assert rf.attempt_eval(s, 150, 340, nc, t, 25, {"all": 0.15})["closure"] is False
+    ev = rf.attempt_eval(s, 150, 340, nc, t, 25, {"all": 0.15}, "active_or_rise")
+    assert ev["carried"] and ev["R4"] is None and ev["R7"] and not ev["R3"]
+    assert ev["r3_frames"] == 191
+    early = rf.attempt_eval(s, 150, 240, nc, t, 25, {"all": 0.15}, "active_or_rise")
+    assert early["R7"] is False

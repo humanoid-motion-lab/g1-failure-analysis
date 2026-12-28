@@ -2,30 +2,151 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Penalty-candidate check on judged real failure attempts",
   "type": "object",
-  "required": ["schema_version", "analysis_id", "run_label", "data_category", "description", "judgements", "taxonomy", "failure_range", "normal_config", "normal_summary", "split", "manner_groups", "hypotheses", "alpha", "settle_alternatives", "n_sim", "seed", "limitations"],
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "data_category",
+    "description",
+    "judgements",
+    "taxonomy",
+    "failure_range",
+    "normal_config",
+    "normal_summary",
+    "split",
+    "manner_groups",
+    "hypotheses",
+    "alpha",
+    "settle_alternatives",
+    "n_sim",
+    "seed",
+    "limitations"
+  ],
   "additionalProperties": false,
   "$defs": {
-    "file": {"type": "object", "required": ["path", "sha256"], "additionalProperties": false,
-             "properties": {"path": {"type": "string", "minLength": 1}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}}
+    "file": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    }
   },
   "properties": {
-    "schema_version": {"const": "0.1.0"},
-    "analysis_id": {"const": "A06"},
-    "run_label": {"type": "string", "pattern": "^[a-z0-9-]+$"},
-    "data_category": {"const": "REAL_G1_FAILURE"},
-    "description": {"type": "string", "minLength": 1},
-    "judgements": {"$ref": "#/$defs/file"},
-    "taxonomy": {"$ref": "#/$defs/file"},
-    "failure_range": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
-    "normal_config": {"$ref": "#/$defs/file"},
-    "normal_summary": {"$ref": "#/$defs/file"},
-    "split": {"$ref": "#/$defs/file"},
-    "manner_groups": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "array", "items": {"type": "string"}, "minItems": 1}},
-    "hypotheses": {"type": "array", "items": {"type": "string", "pattern": "^[a-z_]+:R[34]$"}, "minItems": 1},
-    "alpha": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
-    "settle_alternatives": {"type": "array", "items": {"type": "integer", "minimum": 0}},
-    "n_sim": {"type": "integer", "minimum": 1000},
-    "seed": {"type": "integer"},
-    "limitations": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "analysis_id": {
+      "const": "A06"
+    },
+    "run_label": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "data_category": {
+      "const": "REAL_G1_FAILURE"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "judgements": {
+      "$ref": "#/$defs/file"
+    },
+    "taxonomy": {
+      "$ref": "#/$defs/file"
+    },
+    "failure_range": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "normal_config": {
+      "$ref": "#/$defs/file"
+    },
+    "normal_summary": {
+      "$ref": "#/$defs/file"
+    },
+    "split": {
+      "$ref": "#/$defs/file"
+    },
+    "manner_groups": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "minItems": 1
+      }
+    },
+    "hypotheses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z_]+:R[347]$"
+      },
+      "minItems": 1
+    },
+    "alpha": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "settle_alternatives": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "n_sim": {
+      "type": "integer",
+      "minimum": 1000
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "window_rule": {
+      "enum": [
+        "rise_inside",
+        "active_or_rise"
+      ]
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "R3",
+          "R4",
+          "R7"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
   }
 }

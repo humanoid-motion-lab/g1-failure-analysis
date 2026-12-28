@@ -60,26 +60,59 @@ def r3_first(arm_res, mode, idx, thr, sustain):
     return None if k is None else int(idx[k])
 
 
-def attempt_eval(s, first, last, nc, t, settle, thr3):
-    """R3/R4 for one judged attempt; None marks 'not evaluable'."""
+def r7_fires(finger_res, idx, thr, sustain):
+    """R7 slip-in-hand: fingers close past the normal empty-grasp level while holding."""
+    if len(idx) < sustain:
+        return None
+    return rn.sustained(finger_res[idx] < thr, sustain) is not None
+
+
+def attempt_eval(s, first, last, nc, t, settle, thr3, rule="rise_inside"):
+    """R3/R4/R7 for one judged attempt; None marks 'not evaluable'.
+
+    rule "rise_inside": the first closure whose rising edge lies in the attempt window.
+    rule "active_or_rise": if there is none, the closure already active at the window start
+    (carried in from before the window); R4 is not evaluated for a carried closure because its
+    check window lies before the attempt.
+    """
     inside = [(r, rel) for r, rel in s["closures"] if first <= r <= last]
+    carried = False
+    if not inside and rule == "active_or_rise":
+        inside = [(r, rel) for r, rel in s["closures"] if r < first < rel]
+        carried = bool(inside)
     if not inside:
-        return {"closure": False, "R3": None, "R4": None, "r3_frames": 0}
+        return {
+            "closure": False,
+            "carried": False,
+            "R3": None,
+            "R4": None,
+            "R7": None,
+            "r3_frames": 0,
+        }
     rise, release = inside[0]
     lo, hi = nc["close_check_frames"]
-    w4 = np.arange(rise + lo, min(rise + hi, release, last + 1))
     r4 = None
-    if len(w4) >= 5:
-        r4 = bool(s["finger_res"][w4].mean() < t["R4_empty_grasp_residual"]["all"])
-    w3 = np.arange(rise + settle, min(release, last + 1))
+    if not carried:
+        w4 = np.arange(rise + lo, min(rise + hi, release, last + 1))
+        if len(w4) >= 5:
+            r4 = bool(s["finger_res"][w4].mean() < t["R4_empty_grasp_residual"]["all"])
+    w3 = np.arange(max(first, rise + settle) if carried else rise + settle, min(release, last + 1))
     r3 = None
     if len(w3) >= nc["sustain_frames"]:
         r3 = r3_first(s["arm_res"], s["mode"], w3, thr3, nc["sustain_frames"]) is not None
-    return {"closure": True, "R3": r3, "R4": r4, "r3_frames": int(len(w3))}
+    r7 = r7_fires(s["finger_res"], w3, t["R4_empty_grasp_residual"]["all"], nc["sustain_frames"])
+    return {
+        "closure": True,
+        "carried": carried,
+        "R3": r3,
+        "R4": r4,
+        "R7": r7,
+        "r3_frames": int(len(w3)),
+    }
 
 
 def normal_holds(root, sums, split, meta, nc, settle):
-    """(arm_res, mode, hold frame indices) for every normal episode."""
+    """(arm_res, mode, hold frame indices, R4 mean, finger_res) for every normal episode."""
     episodes = require_allowed(
         split["reference"] + split["confirm"], split, ["reference", "confirm"]
     )
@@ -90,13 +123,21 @@ def normal_holds(root, sums, split, meta, nc, settle):
         idx = np.arange(rise + settle, min(release, s["boundaries"][3]))
         lo, hi = nc["close_check_frames"]
         r4 = float(s["finger_res"][rise + lo : min(rise + hi, release)].mean())
-        out.append((s["arm_res"], s["mode"], idx, r4))
+        out.append((s["arm_res"], s["mode"], idx, r4, s["finger_res"]))
     return out
 
 
 def normal_rate_r3(holds, n_frames, thr3, sustain):
-    hits = [r3_first(a, m, idx[:n_frames], thr3, sustain) is not None for a, m, idx, _ in holds]
+    hits = [r3_first(h[0], h[1], h[2][:n_frames], thr3, sustain) is not None for h in holds]
     return float(np.mean(hits))
+
+
+def normal_rate_r7(holds, n_frames, thr, sustain):
+    return float(np.mean([bool(r7_fires(h[4], h[2][:n_frames], thr, sustain)) for h in holds]))
+
+
+def in_group(row, entries):
+    return row["manner"] in entries or f"{row['stage']}/{row['manner']}" in entries
 
 
 def poisson_binomial_tail(p, observed, n_sim, seed):
@@ -108,14 +149,17 @@ def poisson_binomial_tail(p, observed, n_sim, seed):
     return float((sims >= observed).mean())
 
 
-def summarise(rows, holds, nc, t, thr3, c, settle, groups):
+def summarise(rows, holds, nc, t, thr3, c, settle, groups, candidates=("R3", "R4")):
     """Per group: attempts fired / evaluable vs length-matched normal, and episode level."""
     out = {}
     for g, manners in groups.items():
-        for cand in ("R3", "R4"):
-            sel = [r for r in rows if r["manner"] in manners and r[cand] is not None]
+        for cand in candidates:
+            sel = [r for r in rows if in_group(r, manners) and r[cand] is not None]
             if cand == "R3":
                 p = [normal_rate_r3(holds, r["r3_frames"], thr3, nc["sustain_frames"]) for r in sel]
+            elif cand == "R7":
+                thr7 = t["R4_empty_grasp_residual"]["all"]
+                p = [normal_rate_r7(holds, r["r3_frames"], thr7, nc["sustain_frames"]) for r in sel]
             else:
                 base = float(np.mean([h[3] < t["R4_empty_grasp_residual"]["all"] for h in holds]))
                 p = [base] * len(sel)
@@ -200,6 +244,7 @@ def run(config_path, output_root, command, lockfile):
                 t,
                 settle,
                 thr3,
+                c.get("window_rule", "rise_inside"),
             )
             rows.append(
                 {
@@ -213,7 +258,9 @@ def run(config_path, output_root, command, lockfile):
                 }
             )
         holds = normal_holds(root, sums, split, meta, nc, settle)
-        results[name] = summarise(rows, holds, nc, t, thr3, c, settle, groups)
+        results[name] = summarise(
+            rows, holds, nc, t, thr3, c, settle, groups, tuple(c.get("candidates", ("R3", "R4")))
+        )
         if name == "main":
             main_rows = rows
     executed_at = datetime.now(UTC)
@@ -227,8 +274,10 @@ def run(config_path, output_root, command, lockfile):
         "manner",
         "hand_state",
         "closure",
+        "carried",
         "R3",
         "R4",
+        "R7",
         "r3_frames",
     ]
     with (out / "attempt_firing.csv").open("w", newline="", encoding="utf-8") as fh:
@@ -239,6 +288,8 @@ def run(config_path, output_root, command, lockfile):
         "n_attempts": len(main_rows),
         "n_episodes": len(episodes),
         "attempts_without_closure": sum(not r["closure"] for r in main_rows),
+        "attempts_with_carried_closure": sum(r["carried"] for r in main_rows),
+        "window_rule": c.get("window_rule", "rise_inside"),
         "by_manner": {
             m: {
                 "n": sum(r["manner"] == m for r in main_rows),
