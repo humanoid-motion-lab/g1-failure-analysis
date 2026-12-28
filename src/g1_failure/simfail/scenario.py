@@ -232,6 +232,8 @@ class BoxSqueeze:
                         "hand_q": d.qpos[s.hq].copy(),
                         "arm_target": s.arm_target.copy(),
                         "arm_q": d.qpos[s.bq[15:]].copy(),
+                        "lower_target": s.lower_target(),
+                        "lower_q": d.qpos[s.bq[:15]].copy(),
                         "palm_L": d.site_xpos[self.site["left"]].copy(),
                         "palm_R": d.site_xpos[self.site["right"]].copy(),
                         "box_pos": d.xpos[self.box].copy(),

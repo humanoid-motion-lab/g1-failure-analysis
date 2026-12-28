@@ -138,13 +138,17 @@ class BalancedG1:
         o[71:86] = self.action
         return o
 
+    def lower_target(self):
+        """PD target of the 15 leg and waist joints from the last policy action (BODY order)."""
+        return self.action * ACTION_SCALE + DEFAULT_LOWER
+
     def step(self):
         """One 50 Hz control step."""
         self.history.append(self.observation())
         x = np.concatenate(self.history).astype(np.float32)[None]
         name = "Balance" if np.linalg.norm(self.cmd) < 0.05 else "Walk"
         self.action = self.policy[name].run(None, {"input": x})[0][0].astype(float)
-        target = np.concatenate([self.action * ACTION_SCALE + DEFAULT_LOWER, self.arm_target])
+        target = np.concatenate([self.lower_target(), self.arm_target])
         d = self.d
         for _ in range(DECIMATION):
             d.ctrl[self.ba] = KP * (target - d.qpos[self.bq]) - KD * d.qvel[self.bv]
