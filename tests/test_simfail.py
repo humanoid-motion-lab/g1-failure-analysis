@@ -363,3 +363,9 @@ def test_v4_excludes_induced_release_and_description_only_types():
     }  # SYNTHETIC_FIXTURE
     rows, _, _ = tm.map_units(cfg, [unit])
     assert rows[0]["type_id"] == "F6_RELEASE" and rows[0]["fired"] == {}
+
+
+def test_type_map_v2_config():
+    cfg = json.loads((ROOT / "configs" / "failure_penalty_types_v2.json").read_text())
+    validate("failure-penalty-types-config", cfg)
+    assert cfg["description_only_types"] == ["F6_RELEASE"]
