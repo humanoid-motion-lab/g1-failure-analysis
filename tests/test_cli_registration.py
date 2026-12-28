@@ -33,6 +33,7 @@ EXPECTED = sorted(
         "l1-reference",
         "cause-features",
         "failure-relations",
+        "sim-failure-relations",
     ]
 )
 

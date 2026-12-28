@@ -240,6 +240,15 @@ def main(argv=None):
     )
     relations.add_argument("--output-root", type=Path, default=Path("outputs"))
     relations.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    sim_relations = commands.add_parser(
+        "sim-failure-relations",
+        help="A04 exploratory joint-relation graphs of synthetic failures (before agreement)",
+    )
+    sim_relations.add_argument(
+        "--config", type=Path, default=Path("configs/a04_sim_failure_relations_exploratory.json")
+    )
+    sim_relations.add_argument("--output-root", type=Path, default=Path("outputs"))
+    sim_relations.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     l1_builder = commands.add_parser(
         "l1-reference", help="Fix the L1 operator normal reference from normal episodes only"
     )
@@ -280,6 +289,11 @@ def main(argv=None):
         from g1_failure.graph import failure_relations
 
         print(failure_relations.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "sim-failure-relations":
+        from g1_failure.graph import sim_failure_relations
+
+        print(sim_failure_relations.run(args.config, args.output_root, command, args.lockfile))
         return
     if args.operation == "envelope-confirm":
         print(confirm.run(args.config, args.output_root, command, args.lockfile))

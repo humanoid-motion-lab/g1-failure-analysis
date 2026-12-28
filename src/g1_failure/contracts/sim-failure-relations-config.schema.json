@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A04 exploratory synthetic-failure joint-relation config",
+  "type": "object",
+  "required": [
+    "schema_version", "analysis_id", "run_label", "status", "description", "graph_core",
+    "inputs", "sim", "windows", "correlation", "statistics", "figures", "limitations"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "span": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {"type": "number"}
+    }
+  },
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A04"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "status": {"const": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT"},
+    "description": {"type": "string"},
+    "graph_core": {
+      "type": "object",
+      "required": ["path", "commit"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "commit": {"type": "string", "pattern": "^[a-f0-9]{40}$"}
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "required": [
+        "frozen_config", "sim_manifest", "sim_run", "real_run", "real_group_r_normal",
+        "real_group_r_failure_first", "real_group_r_regrasp_first", "real_joint_pairs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "frozen_config": {"$ref": "#/$defs/pin"},
+        "sim_manifest": {"$ref": "#/$defs/pin"},
+        "sim_run": {"$ref": "#/$defs/pin"},
+        "real_run": {"$ref": "#/$defs/pin"},
+        "real_group_r_normal": {"$ref": "#/$defs/pin"},
+        "real_group_r_failure_first": {"$ref": "#/$defs/pin"},
+        "real_group_r_regrasp_first": {"$ref": "#/$defs/pin"},
+        "real_joint_pairs": {"$ref": "#/$defs/pin"}
+      }
+    },
+    "sim": {
+      "type": "object",
+      "required": [
+        "fps", "regions", "success_label", "reference_family", "min_runs_per_cell",
+        "half_split_seed"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "fps": {"type": "number", "exclusiveMinimum": 0},
+        "regions": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+        "success_label": {"type": "string"},
+        "reference_family": {"type": "string"},
+        "min_runs_per_cell": {"type": "integer", "minimum": 2},
+        "half_split_seed": {"type": "integer"}
+      }
+    },
+    "windows": {
+      "type": "object",
+      "required": [
+        "anchor_phase", "anchor_s", "lift_phase", "lift_s", "stop_phase", "min_frames",
+        "shift_s", "truncate_s"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "anchor_phase": {"type": "string"},
+        "anchor_s": {"$ref": "#/$defs/span"},
+        "lift_phase": {"type": "string"},
+        "lift_s": {"$ref": "#/$defs/span"},
+        "stop_phase": {"type": "string"},
+        "min_frames": {"type": "integer", "minimum": 3},
+        "shift_s": {"type": "array", "items": {"type": "number"}},
+        "truncate_s": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "correlation": {
+      "type": "object",
+      "required": [
+        "method", "detrend_degree", "smoothing_sigma_frames", "weighting",
+        "detrend_sensitivity", "method_sensitivity"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "method": {"enum": ["pearson", "spearman"]},
+        "detrend_degree": {"type": "integer", "minimum": 0, "maximum": 3},
+        "smoothing_sigma_frames": {"type": "null"},
+        "weighting": {"const": "equal"},
+        "detrend_sensitivity": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 3}
+        },
+        "method_sensitivity": {"enum": ["pearson", "spearman"]}
+      }
+    },
+    "statistics": {
+      "type": "object",
+      "required": ["permutations", "bootstrap_resamples", "confidence_level", "seed", "alpha"],
+      "additionalProperties": false,
+      "properties": {
+        "permutations": {"type": "integer", "minimum": 99},
+        "bootstrap_resamples": {"type": "integer", "minimum": 99},
+        "confidence_level": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "seed": {"type": "integer"},
+        "alpha": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}
+      }
+    },
+    "figures": {
+      "type": "object",
+      "required": ["visual_density"],
+      "additionalProperties": false,
+      "properties": {
+        "visual_density": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+      }
+    },
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+  }
+}
