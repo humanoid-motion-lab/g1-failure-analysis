@@ -83,3 +83,4 @@
 - A03·A05 승인 전이므로 registry의 A06 상태는 NOT_STARTED 유지. 시뮬 결과는 SIM_FAILURE/simulated이며 실제 실패로 쓰지 않는다.
 - 남은 일: R3·R4·R5 기준점을 Trash Dex3 정상 데이터로 재보정, SONIC 제어기·변형체 물체로 재확인, PR #15와 uv.lock 충돌 로컬 정리.
 - 추가(같은 날): Trash Dex3 정상 재보정 run `outputs/A06/20261228T034958Z-penalty-trash-normal-78727c3e`(PASS, commit 4562db1). 실패 검출률은 유도 실패 판정 잠금 해제 후 확인.
+- 추가(같은 날, 브랜치 feat/penalty-trash-failure): 유도 실패 적용 run `outputs/A06/20261228T052517Z-penalty-trash-failure-check-5a757da9`(commit bb0eaba, 사전 가설 3개 중 R4 빈손 1개 지지 → run FAIL 표기). R4 빈손 쥠 16/17 에피소드(정상 기대 1.2), R3 0건. 결과 `docs/analysis/PENALTY_TRASH_FAILURE_20261228.md`.
