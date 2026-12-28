@@ -367,6 +367,14 @@
         "minLength": 1
       },
       "minItems": 1
+    },
+    "description_only_types": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^F[0-9]+_[A-Z_]+$"
+      },
+      "uniqueItems": true
     }
   }
 }

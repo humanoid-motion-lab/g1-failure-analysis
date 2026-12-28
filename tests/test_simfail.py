@@ -338,3 +338,28 @@ def test_failure_types_cover_every_label_once():
     assert [r["type_id"] for r in rows] == ["F4_SLIP_AT_LIFT"] and not problems
     assert sum(skipped.values()) == 2
     assert tm.flag("True") == "1" and tm.flag("") == "" and tm.flag(False) == "0"
+
+
+def test_v4_excludes_induced_release_and_description_only_types():
+    from g1_failure.simfail import real_failure as rf
+    from g1_failure.simfail import typemap as tm
+
+    c = json.loads((ROOT / "configs" / "penalty_trash_failure_check_v4.json").read_text())
+    validate("penalty-failure-check-config", c)
+    for entries in c["manner_groups"].values():
+        assert not any("INDUCED_RELEASE" in e for e in entries)
+    row = {"stage": "LIFTING", "manner": "INDUCED_RELEASE"}
+    assert not any(rf.in_group(row, e) for e in c["manner_groups"].values())
+    cfg = json.loads((ROOT / "configs" / "failure_penalty_types.json").read_text())
+    cfg["description_only_types"] = ["F6_RELEASE"]
+    validate("failure-penalty-types-config", cfg)
+    unit = {
+        "source": "x",
+        "unit_id": "R-000000",
+        "attempt": "1",
+        "label_source": "taxonomy_v1",
+        "label": {"stage": "LIFTING", "manner": "INDUCED_RELEASE"},
+        "fired": {"R7_finger_closure_while_holding": "1"},
+    }  # SYNTHETIC_FIXTURE
+    rows, _, _ = tm.map_units(cfg, [unit])
+    assert rows[0]["type_id"] == "F6_RELEASE" and rows[0]["fired"] == {}

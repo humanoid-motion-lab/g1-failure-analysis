@@ -143,7 +143,10 @@ def map_units(cfg, units):
         if len(hits) != 1:
             problems.append((u["source"], u["unit_id"], u["attempt"], u["label"], hits))
             continue
-        rows.append({**u, "type_id": hits[0]})
+        row = {**u, "type_id": hits[0]}
+        if hits[0] in cfg.get("description_only_types", []):
+            row["fired"] = {}  # distribution and case description only, no detection rates
+        rows.append(row)
     return rows, problems, skipped
 
 
@@ -245,6 +248,7 @@ def run(config_path, output_root, command, lockfile):
         "units_skipped": {f"{s}:{why}": n for (s, why), n in sorted(skipped.items())},
         "type_counts": {t: dict(counts[t]) for t in type_ids},
         "types_without_units": [t for t in type_ids if not counts[t]],
+        "description_only_types": cfg.get("description_only_types", []),
     }
     (out / "type_map_summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
