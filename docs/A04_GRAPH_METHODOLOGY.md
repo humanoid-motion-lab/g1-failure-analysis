@@ -74,14 +74,16 @@
 | 실측 상관 그래프 | `20261228T093839Z-a04-failure-relations-exploratory-bc4f6ea6` | 37abce4 |
 | 시뮬 팔 14관절 | `20261228T102713Z-a04-sim-failure-relations-exploratory-7e8d6d80` | d171f53 |
 | 시뮬 29관절 | `20261228T112513Z-a04-sim-failure-relations-fullbody-exploratory-4f47fb38` | 4f01ed1 |
-| 그래프 특성, 실측 | `20261228T114549Z-a04-graph-features-exploratory-real-8cb7b219` | 01b8b1f |
-| 그래프 특성, 시뮬 | `20261228T114614Z-a04-graph-features-exploratory-sim-30c8a9db` | 01b8b1f |
+| 그래프 특성 v1, 실측 | `20261228T114549Z-a04-graph-features-exploratory-real-8cb7b219` | 01b8b1f |
+| 그래프 특성 v1, 시뮬 | `20261228T114614Z-a04-graph-features-exploratory-sim-30c8a9db` | 01b8b1f |
+| 그래프 특성 v2(민감도 확장), 실측 | `20261228T115406Z-a04-graph-features-exploratory-v2-real-cb9edb22` | 174596e |
+| 그래프 특성 v2(민감도 확장), 시뮬 | `20261228T115437Z-a04-graph-features-exploratory-v2-sim-9e7ffa14` | 174596e |
 
 ```bash
 uv run --locked python -m g1_failure failure-relations --output-root <outputs>
 uv run --locked python -m g1_failure sim-failure-relations --config configs/a04_sim_failure_relations_fullbody_exploratory.json --output-root <outputs>
-uv run --locked python -m g1_failure graph-features --dataset real --output-root <outputs>
-uv run --locked python -m g1_failure graph-features --dataset sim --output-root <outputs>
+uv run --locked python -m g1_failure graph-features --dataset real --config configs/a04_graph_features_exploratory_v2.json --output-root <outputs>
+uv run --locked python -m g1_failure graph-features --dataset sim --config configs/a04_graph_features_exploratory_v2.json --output-root <outputs>
 ```
 
 - 시뮬 생성은 `uv run --locked --group sim python -m g1_failure sim-generate`로 한다(브랜치 `feat/sim-full-body-log`). `--group sim`이 없으면 모든 run이 오류로 끝난다.
@@ -118,7 +120,32 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
 - 이 환경에는 Gephi가 설치돼 있지 않아, 파일 생성과 형식 검사(XML 파싱, networkx 읽기, 계약 스키마)까지만 했다. Gephi 버전은 연 사람이 기록한다.
 
 ## 9. 탐색 결과 요약 (합의 전, 인용 금지)
-<!-- RESULTS -->
+최종 run은 v2 config(`configs/a04_graph_features_exploratory_v2.json`)로 돌렸다.
+- 실측: `20261228T115406Z-a04-graph-features-exploratory-v2-real-cb9edb22`
+- 시뮬: `20261228T115437Z-a04-graph-features-exploratory-v2-sim-9e7ffa14`
+- v2는 v1과 정의가 같고, v1에서 빠졌던 NBS·노드 지표 민감도를 더했다. 독립 통계 검토의 지적을 반영해 v1 결과를 본 뒤 추가한 것이다.
+- 주 결과 파일은 v1과 바이트 단위로 같다.
+
+**실측: 실패 첫 시도 대 첫 재파지, 17 에피소드**
+- 전체 지표 6개와 노드 지표 116개(지표별 29관절 Holm, BH 병기) 중 보정 뒤 남은 것은 없다.
+- 평균 군집 계수는 실패에서 조금 낮았다(−0.023, p 0.059). 추세를 제거하지 않으면 Holm p 0.031이 되고, 나머지 민감도에서는 기준을 넘지 못한다.
+- NBS(406쌍, 임계값 3개 탐색):
+  - |t| > 3.0인 쌍은 19개로, 우연 기대(약 3개)보다 많았다. 최대 성분은 17개 엣지이고 FWER p ≤ 1/5001이다.
+  - 창 길이·추세 차수·창 이동과 에피소드 하나씩 제외 17가지에서 모두 p ≤ 0.012로 유지됐다.
+  - 해석 범위: 실패와 재파지 사이에 쌍별 상관 차이가 어딘가에 있다는 전체(omnibus) 근거일 뿐이다.
+    - 개별 쌍이나 성분 모양은 해석하지 않는다.
+    - 성분 안 엣지의 부호가 섞여 있다(+9/−8).
+    - 실패는 항상 재파지보다 먼저 오고, 창에 미끄러짐 동작이 들어갈 수 있다.
+- 집단 그래프의 탐지 모듈은 2–3개이고, 해부 부위와의 일치도는 낮다(ARI 0.07–0.20).
+
+**시뮬(합성): 같은 섭동 계열 안 실패 대 성공, 200 run**
+- 노드 지표 8개가 지표별 Holm을 통과했다(허리 pitch 강도·참여·군집 감소, 손목 yaw 매개 중심성 증가, 오른팔꿈치·오른손목 pitch 참여 감소 등).
+  - 민감도 14가지에서 Holm 유지는 3–8개에 그쳤다.
+  - 한 손 위치 오차(`one_hand_offset`) 계열을 빼면 모두 사라졌다. 이 결과는 그 계열에 기댄 것이다.
+- NBS: 15개 엣지, p 0.022. `one_hand_offset` 계열을 빼면 p 0.085로 사라진다.
+- 시뮬 라벨이 섭동 크기와 겹칠 수 있고 팔 궤적은 스크립트다. 실측 해석에 쓰지 않는다.
+
+**비교 수:** 대비마다 전체 6개와 노드 116개, NBS 임계값 3개다. 민감도 행 수는 run 폴더의 `sensitivity_*.csv`를 본다. 원인은 미확정이다.
 
 ## 10. 팀원 2와 맞춰야 할 것
 1. 정상 집단: 정상 64(8건 모두 제외) 또는 69(6·7·36만 제외).
