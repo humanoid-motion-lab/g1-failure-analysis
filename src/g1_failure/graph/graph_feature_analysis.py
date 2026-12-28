@@ -326,6 +326,86 @@ def contrast_gexf(path, title, ctx, t, mean_dz, component_of, node_rows, radius)
     )
 
 
+# ---- contract export (docs/JOINT_GRAPH_CONTRACT.md) ------------------------------------------
+def _m(kind, outcome, category, provenance):
+    return {
+        "graph_kind": kind,
+        "outcome": outcome,
+        "data_category": category,
+        "provenance": provenance,
+    }
+
+
+CONTRACT_META = {
+    "real": {
+        "phase": "pick_closure_window_minus1_plus3s",
+        "real_normal": _m("NORMAL", "UNKNOWN", "UNKNOWN", "robot_measured"),
+        "real_failure_first": _m("FAILURE", "FAILURE", "REAL_G1_FAILURE", "robot_measured"),
+        "real_regrasp_first": _m("FAILURE", "UNKNOWN", "REAL_G1_FAILURE", "robot_measured"),
+        "difference_meta": _m("DIFFERENCE", "UNKNOWN", "REAL_G1_FAILURE", "robot_measured"),
+    },
+    "sim": {
+        "phase": "squeeze_window_minus1_plus3s",
+        "sim_success": _m("NORMAL", "SUCCESS", "SIM_SUCCESS", "simulated"),
+        "sim_failure": _m("FAILURE", "FAILURE", "SIM_FAILURE", "simulated"),
+        "difference_meta": _m("DIFFERENCE", "UNKNOWN", "SIM_FAILURE", "simulated"),
+    },
+}
+
+
+def contract_export(directory, ctx, graph_id, r, delta, n_units, meta, phase):
+    """Group graph (r) or difference graph through graph.export: Weight is |r| or |delta|, signs
+    kept in signed_corr / signed_delta. delta is the primary-contrast mean Fisher z difference
+    (paired failure_first - regrasp_first; or within-family failure - success).
+    profile_sha256 is null: the common profile is not approved yet."""
+    from g1_failure.graph import export
+
+    directory.mkdir(parents=True)
+    nodes = [
+        {
+            "Id": j,
+            "Label": j.replace("_joint", ""),
+            "body_region": ctx.regions[j],
+            "mean_abs_error": None,
+            "valid_episodes": int(n_units),
+        }
+        for j in ctx.joint_ids
+    ]
+    edges = []
+    for i, j in zip(*np.triu_indices(len(ctx.joint_ids), k=1), strict=True):
+        value = r[i, j] if delta is None else delta[i, j]
+        if not np.isfinite(value):
+            continue
+        edges.append(
+            {
+                "Source": ctx.joint_ids[i],
+                "Target": ctx.joint_ids[j],
+                "Type": "Undirected",
+                "Weight": float(abs(value)),
+                "signed_corr": float(np.clip(value, -1, 1)) if delta is None else None,
+                "lag_ms": None,
+                "n_episodes": int(n_units),
+                "graph_kind": meta["graph_kind"],
+                "action_id": "pick",
+                "phase": phase,
+                "signed_delta": float(value) if delta is not None else None,
+            }
+        )
+    record = {
+        "schema_version": "0.1.0",
+        "graph_id": graph_id,
+        "action_id": "pick",
+        "phase": phase,
+        "directed": False,
+        "profile_sha256": None,
+        "window_id": None,
+        "nodes": nodes,
+        "edges": edges,
+    } | meta
+    export.export_graph(record, directory)
+    (directory / "graph.json").write_text(json.dumps(record, indent=1) + "\n", "utf-8")
+
+
 # ---- run -------------------------------------------------------------------------------------
 def summarise_loo(units, diff_fn, names, st):
     out = []
@@ -437,6 +517,8 @@ def run(config_path, dataset, output_root, command, lockfile):
             ("paired episodes >= 5", len(common) >= 5, f"{len(common)}"),
         ]
         units = {g: len(v) for g, v in feats.items()}
+        units_of = {f"real_{g}": n for g, n in units.items()}
+        contrast_units = len(common)
     else:
         feats, res = sim_features(ctx, {})
         names = list(next(iter(feats.values())))
@@ -506,6 +588,8 @@ def run(config_path, dataset, output_root, command, lockfile):
             ),
         ]
         units = {"failure": int(is_fail.sum()), "success": int((~is_fail).sum())}
+        units_of = {"sim_success": len(ok_ids), "sim_failure": len(fail_ids)}
+        contrast_units = len(runs)
 
     tests.append(
         ("29 body joints, 5 regions", n_nodes == 29 and len(ctx.region_order) == 5, f"{n_nodes}")
@@ -578,14 +662,37 @@ def run(config_path, dataset, output_root, command, lockfile):
         gx["layout_radius"],
     )
 
+    # contract exports (docs/JOINT_GRAPH_CONTRACT.md): nodes.csv, edges.csv, graph.gexf, graph.json
+    meta = CONTRACT_META[dataset]
+    for g, r in groups.items():
+        contract_export(out / "gephi" / g, ctx, g, r, None, units_of[g], meta[g], meta["phase"])
+    diff_name = (
+        "real_failure_first_minus_regrasp_first"
+        if dataset == "real"
+        else ("sim_failure_minus_success")
+    )
+    delta = np.zeros((n_nodes, n_nodes))
+    delta[iu] = edge_dz
+    delta = delta + delta.T
+    contract_export(
+        out / "gephi" / diff_name,
+        ctx,
+        diff_name,
+        None,
+        delta,
+        contrast_units,
+        meta["difference_meta"],
+        meta["phase"],
+    )
+
     import xml.etree.ElementTree as ET
 
-    gexf_files = sorted((out / "gexf").glob("*.gexf"))
+    gexf_files = sorted((out / "gexf").glob("*.gexf")) + sorted((out / "gephi").rglob("*.gexf"))
     parsed = 0
     for f in gexf_files:
         root = ET.parse(f).getroot()
-        ns = {"g": "http://gexf.net/1.3"}
-        parsed += len(root.findall(".//g:node", ns)) == len(ctx.joint_ids)
+        nodes = [e for e in root.iter() if e.tag.split("}")[-1] == "node"]
+        parsed += len(nodes) == len(ctx.joint_ids)
     tests.append(
         (
             "GEXF files parse and hold every joint as a node",
