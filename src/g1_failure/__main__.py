@@ -265,6 +265,24 @@ def main(argv=None):
     gui_parser.add_argument(
         "--gui-config", type=Path, default=Path("configs/taxonomy/review_gui.json")
     )
+    rerate_folder = commands.add_parser(
+        "review-rerate-folder",
+        help="Blind self re-rating judge folder: new clip IDs, hard links (needs --group replay)",
+    )
+    rerate_folder.add_argument(
+        "--config", type=Path, default=Path("configs/taxonomy/rerate_folder.json")
+    )
+    natural_folder = commands.add_parser(
+        "review-natural-folder",
+        help="Natural-failure candidate judge folder with mixed normals (needs --group replay)",
+    )
+    natural_folder.add_argument(
+        "--config", type=Path, default=Path("configs/taxonomy/natural_folder.json")
+    )
+    natural_folder.add_argument("--workers", type=int, default=None)
+    for extra_folder in (rerate_folder, natural_folder):
+        extra_folder.add_argument("--output-root", type=Path, default=Path("outputs"))
+        extra_folder.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     sim_gen = commands.add_parser(
         "sim-generate", help="Generate synthetic grasp runs with failure injection (MuJoCo)"
     )
@@ -311,6 +329,20 @@ def main(argv=None):
         from g1_failure.taxonomy import gui
 
         gui.serve(args.folder, args.port, args.gui_config)
+        return
+    if args.operation == "review-rerate-folder":
+        from g1_failure.taxonomy import folders
+
+        out, folder = folders.rerate_folder(args.config, args.output_root, command, args.lockfile)
+        print(f"{out}\njudge folder: {folder}")
+        return
+    if args.operation == "review-natural-folder":
+        from g1_failure.taxonomy import folders
+
+        out, folder = folders.natural_folder(
+            args.config, args.output_root, command, args.lockfile, args.workers
+        )
+        print(f"{out}\njudge folder: {folder}")
         return
     if args.operation == "review-replay":
         if args.mode == "judge":

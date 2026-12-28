@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Self re-rating judge folder config",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "description",
+    "taxonomy",
+    "gui_config",
+    "source_judge",
+    "clip_run_json",
+    "rerate_selection",
+    "id_seed",
+    "id_search_roots",
+    "review_root",
+    "reference_example",
+    "readme_title",
+    "readme_notes"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "example": {
+      "type": "object",
+      "required": ["trial_folder", "trial_run_json", "episode"],
+      "additionalProperties": false,
+      "properties": {
+        "trial_folder": {"type": "string", "minLength": 1},
+        "trial_run_json": {"$ref": "#/$defs/pin"},
+        "episode": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A01"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "description": {"type": "string"},
+    "taxonomy": {"$ref": "#/$defs/pin"},
+    "gui_config": {"$ref": "#/$defs/pin"},
+    "source_judge": {
+      "type": "object",
+      "required": ["folder", "run_json"],
+      "additionalProperties": false,
+      "properties": {
+        "folder": {"type": "string", "minLength": 1},
+        "run_json": {"$ref": "#/$defs/pin"}
+      }
+    },
+    "clip_run_json": {"$ref": "#/$defs/pin"},
+    "rerate_selection": {"$ref": "#/$defs/pin"},
+    "id_seed": {"type": "integer"},
+    "id_search_roots": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "review_root": {"type": "string", "minLength": 1},
+    "reference_example": {"$ref": "#/$defs/example"},
+    "readme_title": {"type": "string", "minLength": 1},
+    "readme_notes": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+  }
+}

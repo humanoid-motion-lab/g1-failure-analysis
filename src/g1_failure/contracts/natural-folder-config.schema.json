@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Natural-failure candidate judge folder config",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "description",
+    "taxonomy",
+    "gui_config",
+    "replay_config",
+    "readme_rules",
+    "reference_split",
+    "candidates",
+    "normal_pool",
+    "exclude_episodes",
+    "videos",
+    "clip_seed",
+    "id_search_roots",
+    "review_root",
+    "reference_example",
+    "workers",
+    "readme_title",
+    "readme_notes",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "episodes": {
+      "type": "array",
+      "items": {"type": "integer", "minimum": 0},
+      "uniqueItems": true
+    }
+  },
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A01"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "description": {"type": "string"},
+    "taxonomy": {"$ref": "#/$defs/pin"},
+    "gui_config": {"$ref": "#/$defs/pin"},
+    "replay_config": {"$ref": "#/$defs/pin"},
+    "readme_rules": {
+      "type": "object",
+      "required": ["path", "sha256", "heading"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "heading": {"type": "string", "minLength": 1}
+      }
+    },
+    "reference_split": {"$ref": "#/$defs/pin"},
+    "candidates": {
+      "type": "object",
+      "required": ["episodes", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "episodes": {"$ref": "#/$defs/episodes", "minItems": 1},
+        "source": {"type": "string", "minLength": 1}
+      }
+    },
+    "normal_pool": {
+      "type": "object",
+      "required": ["episodes", "source", "seed", "count"],
+      "additionalProperties": false,
+      "properties": {
+        "episodes": {"$ref": "#/$defs/episodes", "minItems": 1},
+        "source": {"type": "string", "minLength": 1},
+        "seed": {"type": "integer"},
+        "count": {"type": "integer", "minimum": 1}
+      }
+    },
+    "exclude_episodes": {"$ref": "#/$defs/episodes"},
+    "videos": {
+      "type": "object",
+      "required": ["dataset", "revision", "root", "relative_path", "url_template", "sha256", "size"],
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {"type": "string", "minLength": 1},
+        "revision": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+        "root": {"type": "string", "minLength": 1},
+        "relative_path": {"type": "string", "minLength": 1},
+        "url_template": {"type": "string", "minLength": 1},
+        "sha256": {
+          "type": "object",
+          "additionalProperties": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        },
+        "size": {
+          "type": "object",
+          "additionalProperties": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "clip_seed": {"type": "integer"},
+    "id_search_roots": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "review_root": {"type": "string", "minLength": 1},
+    "reference_example": {
+      "type": "object",
+      "required": ["trial_folder", "trial_run_json", "episode"],
+      "additionalProperties": false,
+      "properties": {
+        "trial_folder": {"type": "string", "minLength": 1},
+        "trial_run_json": {"$ref": "#/$defs/pin"},
+        "episode": {"type": "integer", "minimum": 0}
+      }
+    },
+    "workers": {"type": "integer", "minimum": 1},
+    "readme_title": {"type": "string", "minLength": 1},
+    "readme_notes": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+    "limitations": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+  }
+}

@@ -33,6 +33,8 @@ EXPECTED = sorted(
         "l1-reference",
         "review-replay",
         "review-gui",
+        "review-rerate-folder",
+        "review-natural-folder",
         "sim-generate",
         "sim-calibrate",
         "penalty-normal-recalibrate",

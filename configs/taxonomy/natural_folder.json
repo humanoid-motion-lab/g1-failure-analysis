@@ -1,0 +1,96 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A01",
+  "run_label": "taxonomy-v1-natural-judge",
+  "description": "Judge folder for Trash natural-failure candidates: normal episodes 6, 7 and 36, which team member 2 judged as empty grasps (C3 failure), mixed with 3 normal episodes chosen at random (seed 20261228) from those team member 2 judged clean (C3 success) within the reference split. Taxonomy v1 and the GUI are unchanged; this is a scope extension of taxonomy v1 (its scope is the induced episodes 81-117), recorded in the README and run.json. Clips use the review-clips settings, replays the judge replay settings. Source videos are downloaded only after approval and checked against the LFS SHA-256 of the pinned revision.",
+  "taxonomy": {
+    "path": "configs/taxonomy/failure_mode.json",
+    "sha256": "52dcf7fc7e3350e0922f198aaaf8831979e8be888b12d1ac7933f343fe347e48"
+  },
+  "gui_config": {
+    "path": "configs/taxonomy/review_gui.json",
+    "sha256": "291093c059daa1c2e10e9189c08a85d7139d96037f36c5e55a90aba6621774ad"
+  },
+  "replay_config": {
+    "path": "configs/taxonomy/replay.json",
+    "sha256": "12babb2d6ef6845c5cf9fd8deb5f39d1b6d12fa837fe9e8b614e879d56aee395"
+  },
+  "readme_rules": {
+    "path": "docs/taxonomy/BLINDING_NOTES.md",
+    "sha256": "bb99b97822b43e144050e8e5f24ad8f99d50a88b4fe6821929a91fcbca5d479f",
+    "heading": "## 판정 보조 자료: MuJoCo 운동학 재생"
+  },
+  "reference_split": {
+    "path": "configs/reference_split.json",
+    "sha256": "28a3cd5c2cae27492e020582b2dca2e3af235042b2b18d30dc846ae68ab812be"
+  },
+  "candidates": {
+    "episodes": [6, 7, 36],
+    "source": "team member 2, g1-success-analysis reports/success_criteria.md (branch analysis/issue-1-success-criteria, 2026-12-28): C3 empty grasp (헛손질) failures in mncai Trash"
+  },
+  "normal_pool": {
+    "episodes": [3, 37, 38, 52, 77],
+    "source": "team member 2, reports/success_evidence.csv rows 'mncai-resample' (END_SEEN, '한 번에 쥐고(헛손질 없음)'): the Trash episodes explicitly judged without empty grasp; all five are in the reference split, none in confirm",
+    "seed": 20261228,
+    "count": 3
+  },
+  "exclude_episodes": [1],
+  "videos": {
+    "dataset": "mncai/G1_Dex3_Trash_LocoManipulation",
+    "revision": "353a0bfd9c375685de3076f60012db5425779005",
+    "root": "~/.local/share/humanoid-motion-lab/raw/353a0bf-extra",
+    "relative_path": "videos/chunk-000/observation.images.ego_view/episode_{episode:06d}.mp4",
+    "url_template": "https://huggingface.co/datasets/mncai/G1_Dex3_Trash_LocoManipulation/resolve/353a0bfd9c375685de3076f60012db5425779005/videos/chunk-000/observation.images.ego_view/episode_{episode:06d}.mp4",
+    "sha256": {
+      "3": "d6f76f7b4b872910cc31ca31a01055ae90213c57d0b85d98be46693743f9cb6a",
+      "6": "61bc87a69ca42c10ce1025ef7bd518486dc3f9247e9a1499bd7ec21b8e6607b7",
+      "7": "bfcbc2b8f86b052ea9ea442075c8264baf42e8167fb0425f687ecebeebc68b52",
+      "36": "81c664bd52286940a1b5fd0cf1717c7eab0c81ffcb6e125c03419eea5f492511",
+      "37": "a64f0cd698d3e2e97ab04b785ccdfe65d8bf2e8cb19265054bc21869cd393f9d",
+      "38": "68e3df00733004f8b735c2e949539ebf9179abe945889ffaa1f37e5259f5622b",
+      "52": "1e1e785e040c4b7dfeb8162a5b0e6ab5ad503068105aeb2c0b56262aadd30478",
+      "77": "ce34ad9432d91ce5a40958381e7d7f62d42bb3430ac4bbf437534188531d8145"
+    },
+    "size": {
+      "3": 17031784,
+      "6": 18485118,
+      "7": 20066413,
+      "36": 18460843,
+      "37": 18324153,
+      "38": 14878136,
+      "52": 18565227,
+      "77": 22679604
+    }
+  },
+  "clip_seed": 20261229,
+  "id_search_roots": [
+    "~/.local/share/humanoid-motion-lab/review",
+    "~/.local/share/humanoid-motion-lab/review-admin"
+  ],
+  "review_root": "~/.local/share/humanoid-motion-lab/review/taxonomy-v1",
+  "reference_example": {
+    "trial_folder": "~/.local/share/humanoid-motion-lab/review/replay-trial/20261218T103326Z-taxonomy-v1-replay-trial-9cbc3427",
+    "trial_run_json": {
+      "path": "~/humanoid/outputs/A01/20261218T103326Z-taxonomy-v1-replay-trial-9cbc3427/run.json",
+      "sha256": "d0cc8012a26e76d109a7811700e29ac4bbc48912d25a515668726aea40c87a78"
+    },
+    "episode": 1
+  },
+  "workers": 4,
+  "readme_title": "자연 실패 후보 판정 폴더 (taxonomy v1 범위 확장)",
+  "readme_notes": [
+    "범위 확장 메모: taxonomy v1의 판정 범위는 조작자 유도 실패다. 이 폴더는 같은 taxonomy와 GUI로 정상으로 분류된 에피소드의 자연 실패 후보를 판정한다. taxonomy 파일은 바꾸지 않았다.",
+    "클립 6개 가운데 일부는 다른 팀원이 실패로 본 자연 실패 후보이고, 나머지는 같은 팀원이 문제없다고 본 정상 클립이다. 어느 클립이 어느 쪽인지는 적지 않았다.",
+    "한계: 판정자는 이 폴더에 자연 실패 후보 3건이 들어 있다는 것을 알고 판정한다. 완전한 블라인드 판정이 아니다.",
+    "실패가 보이지 않는 클립: GUI는 시도 행이 없는 클립을 저장하지 않는다. attempt 1 행에 stage와 manner를 UNDETERMINED, 사유 코드 NOT_REPRESENTABLE로 두고, evidence를 '실패 없음:'으로 시작해 근거를 적는다. 다른 축은 보이는 대로 적는다.",
+    "이 폴더의 '실패 없음' 행은 운영 규칙의 NOT_REPRESENTABLE 3건(v2 검토) 집계에 넣지 않는다.",
+    "결과는 사례 기술에만 쓰고 통계 검정에는 쓰지 않는다."
+  ],
+  "limitations": [
+    "Scope extension: taxonomy v1 covers operator-induced failures; these clips are normal-split episodes judged with the same taxonomy file and GUI, unchanged.",
+    "Not fully blind: the rater knows the folder holds 3 natural-failure candidates among 6 clips; only which clip is which is hidden.",
+    "Two of the candidates were already judged once as extra clips in the replay judge folder (2026-12-21); this is their second judgement with new clips and IDs.",
+    "Candidate and normal labels come from team member 2's video review; the normal pool is the 5 Trash episodes explicitly reviewed as clean, so the 3 normals are not a random sample of all normals.",
+    "Results are for case description only (no statistical test)."
+  ]
+}
