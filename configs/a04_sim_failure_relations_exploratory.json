@@ -1,0 +1,89 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A04",
+  "run_label": "a04-sim-failure-relations-exploratory",
+  "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
+  "description": "Exploratory joint-relation graphs of the synthetic (MuJoCo) box-squeeze failures, with the same method as the Trash run a04-failure-relations-exploratory, computed before the graph profile is agreed with team member 2. Data category SIM_FAILURE / SIM_SUCCESS (provenance simulated); never mixed with the real groups. The simulation records only the 14 arm joints (left_arm and right_arm of the frozen envelope config), so the graph has 14 nodes and 2 regions. Signal: tracking deviation arm_target - arm_q, per window first-order detrended, Pearson, Fisher z mean over runs with equal weight (g1-graph-core at the pinned commit). Window: [-1, +3) s around the start of the scripted squeeze phase (the hand-closure analogue of the Trash closure window), cut before the release phase. Unit: one simulated run. Primary contrast: failure (any label except SUCCESS) vs SUCCESS inside the same perturbation family (families with at least 3 runs of each; permutation of the labels within family; statistic = mean over families of the within-family difference, weights n_s n_f / (n_s + n_f)); this keeps the perturbation condition fixed, as the within-episode pairing does for the Trash run. Secondary contrasts: each failure label vs SUCCESS of the nominal family (label permutation; the perturbation condition differs, so it is mixed in). Metrics per window: 3 region cells (mean |r|), global strength, fixed-partition modularity (left arm vs right arm). Holm within each table (3 cells one family, 2 global metrics one family) per contrast. Joint pairs (91) only as post-hoc exploration with BH-FDR. Sensitivities fixed here: window length (first 2 s), detrend 0 and 2, Spearman, window position (shift -0.5 / +0.5 s, and a lift window [0, +3) s from the start of the lift phase), reference change (all SUCCESS runs; two seeded halves of them), leave-one-family-out, position graph. Window lengths are equal for all runs (scripted timeline), which is checked. Sim-real similarity of the arm graphs (91 pairs, the Trash run's group graphs restricted to the 14 arm joints): Spearman over pairs with a Mantel node-permutation p, descriptive only.",
+  "graph_core": {
+    "path": "~/g1-graph-core",
+    "commit": "c9d55a8c7ff3626fd56c4896787e3166e3a32202"
+  },
+  "inputs": {
+    "frozen_config": {
+      "path": "configs/t1_1_envelope_v4_frozen.json",
+      "sha256": "de920f6c8775ce1e99b7f6c066a9259208def3bb4b1c078c384889e7836f0eb5"
+    },
+    "sim_manifest": {
+      "path": "~/.local/share/humanoid-motion-lab/derived/sim-failures/20261228T031401Z-sim-box-squeeze-e7ed1520/manifest.jsonl",
+      "sha256": "d48ae70c36c84267de91a2288dfcc1aa4de8d65b3c482d20503129c55e89a6ce"
+    },
+    "sim_run": {
+      "path": "~/humanoid-wt-simpen/outputs/A06/20261228T031401Z-sim-box-squeeze-e7ed1520/run.json",
+      "sha256": "be06a98294a423ef6e796e0a0681f8b86beb41bb059cf56a49bb19505190a089"
+    },
+    "real_run": {
+      "path": "~/humanoid/outputs/A04/20261228T093839Z-a04-failure-relations-exploratory-bc4f6ea6/run.json",
+      "sha256": "454efc949f6a4b8714333db2e3dfbcfeb4527e3eec4b4a690be22076d3c2ed11"
+    },
+    "real_group_r_normal": {
+      "path": "~/humanoid/outputs/A04/20261228T093839Z-a04-failure-relations-exploratory-bc4f6ea6/group_r_normal.csv",
+      "sha256": "e1af978ca95ee14d7a458133ab0ca3e44fedc8c47b095af879d05add011f3ca0"
+    },
+    "real_group_r_failure_first": {
+      "path": "~/humanoid/outputs/A04/20261228T093839Z-a04-failure-relations-exploratory-bc4f6ea6/group_r_failure_first.csv",
+      "sha256": "6d5ad41b2d1b188c5785941222ab37c5b063875b89434c0b00a076c232eb3c92"
+    },
+    "real_group_r_regrasp_first": {
+      "path": "~/humanoid/outputs/A04/20261228T093839Z-a04-failure-relations-exploratory-bc4f6ea6/group_r_regrasp_first.csv",
+      "sha256": "6912866dc2678c5a167e0a7512d870a91627c9bf3c553fae67ad4da00feb7c5d"
+    },
+    "real_joint_pairs": {
+      "path": "~/humanoid/outputs/A04/20261228T093839Z-a04-failure-relations-exploratory-bc4f6ea6/exploratory_joint_pairs_post_hoc.csv",
+      "sha256": "d9795d0b8a138765f32d3278c3dbddc446e49a0c3873c148b63716a268544d45"
+    }
+  },
+  "sim": {
+    "fps": 50,
+    "regions": ["left_arm", "right_arm"],
+    "success_label": "SUCCESS",
+    "reference_family": "nominal",
+    "min_runs_per_cell": 3,
+    "half_split_seed": 20261228
+  },
+  "windows": {
+    "anchor_phase": "squeeze",
+    "anchor_s": [-1.0, 3.0],
+    "lift_phase": "lift",
+    "lift_s": [0.0, 3.0],
+    "stop_phase": "release",
+    "min_frames": 100,
+    "shift_s": [-0.5, 0.5],
+    "truncate_s": 2.0
+  },
+  "correlation": {
+    "method": "pearson",
+    "detrend_degree": 1,
+    "smoothing_sigma_frames": null,
+    "weighting": "equal",
+    "detrend_sensitivity": [0, 2],
+    "method_sensitivity": "spearman"
+  },
+  "statistics": {
+    "permutations": 10000,
+    "bootstrap_resamples": 10000,
+    "confidence_level": 0.95,
+    "seed": 20261228,
+    "alpha": 0.05
+  },
+  "figures": {"visual_density": 0.15},
+  "limitations": [
+    "그래프 공통 프로필(팀원 2와 합의)이 아직 DRAFT일 때 계산한 탐색적 결과다. 확인 결과로 쓰지 않고, 합의한 프로필로 다시 계산해야 한다.",
+    "시뮬 합성 데이터(SIM_FAILURE, SIM_SUCCESS)다. 실제 실패로 표기하지 않으며 실측 집단과 섞지 않는다.",
+    "시뮬은 팔 14관절만 기록돼 있어 그래프가 14개 노드, 2부위다. 실측 29관절 그래프와 직접 같은 지표가 아니며, 실측과의 비교는 팔 14관절 부분만 쓴다.",
+    "과제가 다르다: 시뮬은 탁자 위 상자를 두 손으로 눌러 드는 스크립트 동작(IK 목표, PD, 중력 보상)이고, 실측은 원격조종으로 쓰레기 봉투를 집는 동작이다.",
+    "시뮬의 팔 목표는 스크립트 IK에서 오므로, 추종 편차 상관에는 스크립트 궤적의 영향이 섞인다.",
+    "실패 사건 다수는 분석 창(조이기 시작 -1~+3 s) 이후에 일어난다. 창은 실패 직전·직후가 아니라 파지 시점 구조를 본다. 사건 시점은 event_timing.csv에 따로 적는다.",
+    "정상 계열 대비 결과에는 섭동 조건(계열) 차이가 섞여 있다. 주 결과는 같은 계열 안의 실패 대 성공 비교다.",
+    "관절 쌍 91개 결과와 시뮬-실측 유사도는 post-hoc 탐색·기술 결과다. 관계는 관측 특징이며 원인은 미확정이다."
+  ]
+}

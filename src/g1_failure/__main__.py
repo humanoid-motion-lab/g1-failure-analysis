@@ -17,6 +17,7 @@ import networkx as nx
 
 from g1_failure.application import apply as failure_apply
 from g1_failure.application import l1_reference
+from g1_failure.causes import run as cause_run
 from g1_failure.graph.export import export_graph
 from g1_failure.preprocessing import t1_0
 from g1_failure.reference import calibrate, calibrate_v2, confirm
@@ -242,12 +243,115 @@ def main(argv=None):
     applier.add_argument("--config", type=Path, default=Path("configs/failure_application.json"))
     applier.add_argument("--output-root", type=Path, default=Path("outputs"))
     applier.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    relations = commands.add_parser(
+        "failure-relations",
+        help="A04 exploratory joint-relation graphs of failure attempts (before profile agreement)",
+    )
+    relations.add_argument(
+        "--config", type=Path, default=Path("configs/a04_failure_relations_exploratory.json")
+    )
+    relations.add_argument("--output-root", type=Path, default=Path("outputs"))
+    relations.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    sim_relations = commands.add_parser(
+        "sim-failure-relations",
+        help="A04 exploratory joint-relation graphs of synthetic failures (before agreement)",
+    )
+    sim_relations.add_argument(
+        "--config", type=Path, default=Path("configs/a04_sim_failure_relations_exploratory.json")
+    )
+    sim_relations.add_argument("--output-root", type=Path, default=Path("outputs"))
+    sim_relations.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    features = commands.add_parser(
+        "graph-features",
+        help="A04 exploratory graph-theoretic features (real or simulated; before agreement)",
+    )
+    features.add_argument("--dataset", choices=["real", "sim"], required=True)
+    features.add_argument(
+        "--config", type=Path, default=Path("configs/a04_graph_features_exploratory.json")
+    )
+    features.add_argument("--output-root", type=Path, default=Path("outputs"))
+    features.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    windows_sim = commands.add_parser(
+        "window-similarity",
+        help="A04 exploratory graph of behaviour windows by joint-graph similarity (real or sim)",
+    )
+    windows_sim.add_argument("--dataset", choices=["real", "sim"], required=True)
+    windows_sim.add_argument(
+        "--config", type=Path, default=Path("configs/a04_window_similarity_exploratory.json")
+    )
+    windows_sim.add_argument("--output-root", type=Path, default=Path("outputs"))
+    windows_sim.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    type_graphs = commands.add_parser(
+        "failure-type-graphs",
+        help="A04 exploratory joint-relation graphs by failure type (real or sim)",
+    )
+    type_graphs.add_argument("--dataset", choices=["real", "sim"], required=True)
+    type_graphs.add_argument(
+        "--config", type=Path, default=Path("configs/a04_failure_type_graphs_exploratory.json")
+    )
+    type_graphs.add_argument("--output-root", type=Path, default=Path("outputs"))
+    type_graphs.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    success = commands.add_parser(
+        "success-graphs",
+        help="Success (normal grasp) joint-relation graphs with the A04 methods (team member 2)",
+    )
+    success.add_argument("--config", type=Path, default=Path("configs/success_graphs.json"))
+    success.add_argument("--output-root", type=Path, default=Path("outputs"))
+    success.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    success.add_argument(
+        "--data-dir",
+        type=Path,
+        default=None,
+        help="folder holding standardized_joint_series.parquet, frame_channels.parquet and "
+        "episodes.jsonl (default: the paths in the config); SHA-256 is checked either way",
+    )
+    null_checks = commands.add_parser(
+        "graph-null-checks",
+        help="A04 exploratory null-model and mean |r| checks of the real joint-relation graphs",
+    )
+    null_checks.add_argument(
+        "--config", type=Path, default=Path("configs/a04_graph_null_checks_exploratory.json")
+    )
+    null_checks.add_argument("--output-root", type=Path, default=Path("outputs"))
+    null_checks.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    p1_order = commands.add_parser(
+        "p1-order-checks",
+        help="A04 exploratory descriptive checks around P1 (natural failure windows, attempt 2)",
+    )
+    p1_order.add_argument(
+        "--config", type=Path, default=Path("configs/a04_p1_order_checks_exploratory.json")
+    )
+    p1_order.add_argument("--output-root", type=Path, default=Path("outputs"))
+    p1_order.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    interaction = commands.add_parser(
+        "interaction-checks",
+        help="A04 exploratory interaction M1/M2: timing-matched induced failure vs normal success",
+    )
+    interaction.add_argument(
+        "--config", type=Path, default=Path("configs/a04_interaction_exploratory.json")
+    )
+    interaction.add_argument(
+        "--success-run",
+        type=Path,
+        required=True,
+        help="team member 2's success-graphs run folder (format-checked before the run)",
+    )
+    interaction.add_argument("--output-root", type=Path, default=Path("outputs"))
+    interaction.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     l1_builder = commands.add_parser(
         "l1-reference", help="Fix the L1 operator normal reference from normal episodes only"
     )
     l1_builder.add_argument("--config", type=Path, default=Path("configs/failure_application.json"))
     l1_builder.add_argument("--output-root", type=Path, default=Path("outputs"))
     l1_builder.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    causes = commands.add_parser(
+        "cause-features", help="Cause-candidate features for judged failure attempts"
+    )
+    causes.add_argument(
+        "--config", type=Path, default=Path("configs/causes/cause_features_v1.json")
+    )
+    causes.add_argument("--output-root", type=Path, default=Path("outputs"))
+    causes.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     replayer = commands.add_parser(
         "review-replay",
         help="Kinematic MuJoCo replay for judging support (needs: uv run --group replay)",
@@ -309,6 +413,9 @@ def main(argv=None):
     type_map.add_argument("--output-root", type=Path, default=Path("outputs"))
     type_map.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     args = parser.parse_args(command)
+    if args.operation == "cause-features":
+        print(cause_run.run(args.config, args.output_root, command, args.lockfile))
+        return
     if args.operation == "penalty-type-map":
         print(penalty_types.run(args.config, args.output_root, command, args.lockfile))
         return
@@ -369,6 +476,72 @@ def main(argv=None):
         return
     if args.operation == "failure-apply":
         print(failure_apply.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "failure-relations":
+        from g1_failure.graph import failure_relations
+
+        print(failure_relations.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "graph-features":
+        from g1_failure.graph import graph_feature_analysis
+
+        print(
+            graph_feature_analysis.run(
+                args.config, args.dataset, args.output_root, command, args.lockfile
+            )
+        )
+        return
+    if args.operation == "success-graphs":
+        from g1_failure.graph import success_graphs
+
+        print(
+            success_graphs.run(args.config, args.output_root, command, args.lockfile, args.data_dir)
+        )
+        return
+    if args.operation == "graph-null-checks":
+        from g1_failure.graph import graph_null_checks
+
+        print(graph_null_checks.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "p1-order-checks":
+        from g1_failure.graph import p1_order_checks
+
+        print(p1_order_checks.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "interaction-checks":
+        from g1_failure.graph import interaction_checks
+
+        try:
+            out = interaction_checks.run(
+                args.config, args.success_run, args.output_root, command, args.lockfile
+            )
+        except interaction_checks.InputFormatError as error:
+            print(error, file=sys.stderr)
+            raise SystemExit(2) from None
+        print(out)
+        return
+    if args.operation == "failure-type-graphs":
+        from g1_failure.graph import failure_type_graphs
+
+        print(
+            failure_type_graphs.run(
+                args.config, args.dataset, args.output_root, command, args.lockfile
+            )
+        )
+        return
+    if args.operation == "window-similarity":
+        from g1_failure.graph import window_similarity
+
+        print(
+            window_similarity.run(
+                args.config, args.dataset, args.output_root, command, args.lockfile
+            )
+        )
+        return
+    if args.operation == "sim-failure-relations":
+        from g1_failure.graph import sim_failure_relations
+
+        print(sim_failure_relations.run(args.config, args.output_root, command, args.lockfile))
         return
     if args.operation == "envelope-confirm":
         print(confirm.run(args.config, args.output_root, command, args.lockfile))

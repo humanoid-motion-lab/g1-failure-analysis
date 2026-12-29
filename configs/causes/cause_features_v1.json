@@ -1,0 +1,113 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A03",
+  "run_label": "cause-features-v1",
+  "data_category": "REAL_G1_FAILURE",
+  "description": "Cause-candidate features (CAUSE_CANDIDATES C01-C14 subset) for judged Trash failure attempts. Fixed from the DRAFT cause_features.draft.json on 2026-12-22 after judging finished and before the confirmation clips' signals were read. Primary: F1 finger tracking residual while holding, paired within episode (failure attempts vs the segment after the last judged attempt), exact one-sided sign test on confirmation clips only. alpha 0.05 with 6 confirmation clips means only 6/6 can pass (p=0.0156). Secondary features are descriptive. Trend removal is not applicable: F1 is a level and the secondaries are point values or fractions.",
+  "envelope_config": {
+    "path": "configs/t1_1_envelope_v4_frozen.json",
+    "sha256": "de920f6c8775ce1e99b7f6c066a9259208def3bb4b1c078c384889e7836f0eb5"
+  },
+  "judgments": {
+    "sheet": {
+      "path": "~/.local/share/humanoid-motion-lab/review/taxonomy-v1/20261218T105556Z-taxonomy-v1-replay-judge-702c2aa6/judge_sheet.csv",
+      "sha256": "dde22732a8073144bacaddc765d1de79ffa45be0a09101e9be1762464bdcc6c0"
+    },
+    "taxonomy_sha256": "52dcf7fc7e3350e0922f198aaaf8831979e8be888b12d1ac7933f343fe347e48"
+  },
+  "clip_sources": {
+    "clip_map_csv": {
+      "path": "~/humanoid/outputs/A01/20261218T053415Z-taxonomy-v1-clips-446e80db/admin/clip_map.csv",
+      "sha256": "d066612bc67b3de32bc25775e00ee4003346c6dd3f515bac99b36bfad07ff03b"
+    },
+    "extra": [
+      {
+        "admin_json": {
+          "path": "~/.local/share/humanoid-motion-lab/review-admin/extra-clips/702c2aa6_extra_20261221T070753Z.json",
+          "sha256": "98d7f66d1c6efa6f2ead3c063d3c5203659ce6fbe4d7990650ab4e2d2c7bf7d6"
+        },
+        "manifest_json": {
+          "path": "~/.local/share/humanoid-motion-lab/review/extra-failures/20261221-failure_to_04/extra_manifest.json",
+          "sha256": "3013a5026a9abf538c949456ce74f25b45c46c008f41676e37eb7459c3409c88"
+        }
+      }
+    ]
+  },
+  "exploratory_clips": [
+    "R-0c9191",
+    "R-0d47dd",
+    "R-0d9806",
+    "R-18e62f",
+    "R-315911",
+    "R-344007",
+    "R-35c066",
+    "R-35dcc4",
+    "R-3845fe",
+    "R-3d166b",
+    "R-45fe1b",
+    "R-493e92",
+    "R-79c6a8",
+    "R-7b9d2e",
+    "R-853e18",
+    "R-9105a3",
+    "R-a0b71e",
+    "R-acf1ab",
+    "R-be1657",
+    "R-d06722",
+    "R-d2d784",
+    "R-d825b2",
+    "R-dc6790",
+    "R-df934a",
+    "R-f928ca"
+  ],
+  "hand": {
+    "finger_joints": [
+      "left_hand_index_0_joint",
+      "left_hand_index_1_joint",
+      "left_hand_middle_0_joint",
+      "left_hand_middle_1_joint",
+      "left_hand_thumb_0_joint",
+      "left_hand_thumb_1_joint",
+      "left_hand_thumb_2_joint"
+    ],
+    "hold_start_s": 1.0
+  },
+  "primary": {
+    "feature": "F1_finger_residual_hold",
+    "test": "exact_sign_test_paired_within_episode",
+    "alternative": "control_greater",
+    "alpha": 0.05,
+    "set": "confirmation"
+  },
+  "normal_reference": {
+    "exclude_episodes": [
+      6,
+      7,
+      24,
+      53,
+      56,
+      73,
+      76
+    ],
+    "band_percentiles": [
+      5,
+      95
+    ]
+  },
+  "sensitivity": {
+    "hold_start_s": [
+      0.5,
+      1.5
+    ],
+    "hold_length_s": [
+      1.0,
+      2.0
+    ],
+    "normal_reference_all": true,
+    "leave_one_out": true,
+    "not_applicable": {
+      "trend_removal": "F1 is a level; secondaries are point values or fractions",
+      "normal_reference_change": "bands reported for 65 (primary) and all 72; the paired primary test does not use the normal reference"
+    }
+  }
+}

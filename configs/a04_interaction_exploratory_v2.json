@@ -1,0 +1,125 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A04",
+  "run_label": "a04-interaction-exploratory-v2",
+  "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
+  "description": "Interaction analysis M1 and M2 of 11-2 (timing-matched induced failure vs normal success), fixed before team member 2's success-graphs outputs arrive. Real data only (no simulation). Normal side: the success-graphs run folder given at run time (--success-run); its run.json, windows.csv, window_edges.csv and window_features.csv are format-checked first and the run stops with the list of differences if any check fails; the SHA-256 of these files is recorded. Normal window graphs come from window_edges.csv (406 pairs r per window); the window features are recomputed from those r with the A04 definitions and compared with window_features.csv. Failure side: first failed attempt windows with the window rule of the null-check run (window B [-1, +3) s around the closure rising edge, inside the pick phase, before the release, >= min_frames), anchors from the pinned failure-apply v2 segments table; their lengths must equal the null-check run's windows table. Pick boundaries of both sides: episodes.jsonl phase_boundaries_s x fps rounded, pick end exclusive (success_graphs.pick_columns). Timing match (primary): normal windows whose start_since_pick_s lies in match.seconds_range (the induced first-attempt range, inclusive); other normal windows are left out of the primary analysis. If fewer than match.min_matched_normal normal windows remain, M1 and M2 are not tested and only descriptive values are written. Features per window (18, one Holm family): mean clustering, global efficiency, mean |r| and the 15 cells of the fixed 5-region matrix (mean |r|, regions of the frozen envelope v4 parts). M1: per feature, OLS feature ~ intercept + failure label + window length (frames) + start_since_pick_s; statistic = failure coefficient; null by permuting the failure label over the windows (failure side one window per episode, normal side one window per episode), p two-sided (count + 1) / (n + 1), Holm over the 18. Per failure type (NO_REACH, CONTACT as grouped in the pinned failure-type config, manner of the first attempt from the segments table): descriptive means only. M2: Spearman over the 406 pairs between the matched normal group graph |r| (equal-weight Fisher z mean) and the per-pair Welch t of Fisher z (induced failure vs matched normal); null by permuting the 29 node labels of the t matrix (Mantel), p two-sided. One test. Sensitivities (fixed): window length (first 2 s), detrend 0 and 2, window shift -0.5 / +0.5 s (both sides recomputed from the signals; the primary normal windows recomputed this way must equal team member 2's r), normal reference: cohort 63 (episode 32 dropped from the matched set), all 64 normal windows (no timing match), pick-relative match (match.relative_range); for M2 also normal halves (group |r| from one seeded half, t from the other, both ways); leave one failure episode out. Signal and window variants keep the primary matched episode set. Verdict rules are fixed in verdict. v2 adds M1c (session control, secondary), added on 2026-12-29 after the right ankle roll offset check (run 20261229T054521Z-a04-joint-offset-check-811fcbe0) and before M1 was run (M1c는 2026-12-29 발목 점검 결과를 보고 M1 실행 전에 추가함). Everything else is unchanged from v1 (04de905). M1c: first regrasp windows (window rule of the null-check run, anchor = the earliest regrasp closure anchor of the pinned segments table, >= min_frames; their lengths must equal the null-check run's regrasp_first windows) vs ALL 64 normal windows (no timing match), the same 18 features and the same model (feature ~ intercept + regrasp label + window length + start_since_pick_s), regrasp label permuted over windows, permutations as the primary, Holm over the 18 M1c tests separately from M1. Limitation: regrasp windows start 6.36-21.62 s after the pick start and normal windows 0.04-5.20 s, so the two sides do not overlap in time; the regrasp label and start_since_pick_s are nearly collinear, the regrasp coefficient rests on extrapolation over time and M1c has low power. M1c verdict: Holm p < 0.05 and the sign kept when each regrasp episode is left out -> 'difference (provisional)'; Holm p < 0.05 with a sign change -> 'unstable'; otherwise 'not shown'. The joint reading rule of M1 and M1c is fixed in session_control.joint_reading.",
+  "base_configs": {
+    "real": {
+      "path": "configs/a04_failure_relations_exploratory.json",
+      "sha256": "9468f51de69d2ab38fd286b59a4dafda89c0fffa4165bb944f8a9cf3cae66587"
+    },
+    "failure_types": {
+      "path": "configs/a04_failure_type_graphs_exploratory.json",
+      "sha256": "4812679341c1d9b909f32d32c250cf328d1d7c66994ab77ff782124f1c3937b9"
+    }
+  },
+  "window_check": {
+    "path": "~/humanoid/outputs/A04/20261229T012314Z-a04-graph-null-checks-exploratory-real-a498abc3/windows.csv",
+    "sha256": "6adb603dbcedaf04f8a913b3001612dcaf9ee65bb75fdfd628eae87e3db4462a"
+  },
+  "success_run": {
+    "normal_cohort": "64",
+    "primary_window": "B",
+    "cohort_63_drop": [
+      32
+    ],
+    "windows_columns": [
+      "window_id",
+      "episode",
+      "anchor",
+      "phase",
+      "first_frame",
+      "last_frame",
+      "n_frames",
+      "stream_modes",
+      "kept",
+      "invalid_joints",
+      "pick_start_frame",
+      "pick_end_frame",
+      "start_since_pick_s",
+      "pick_rel_start"
+    ],
+    "edges_columns": [
+      "window_id",
+      "joint_a",
+      "joint_b",
+      "r",
+      "fisher_z"
+    ],
+    "features_required": [
+      "window_id",
+      "episode",
+      "mean_clustering",
+      "global_efficiency"
+    ],
+    "r_tolerance": 1e-06
+  },
+  "match": {
+    "primary": "seconds_since_pick",
+    "seconds_range": [
+      1.46,
+      4.82
+    ],
+    "relative_range": [
+      0.072,
+      0.219
+    ],
+    "min_matched_normal": 30
+  },
+  "features": {
+    "global": [
+      "mean_clustering",
+      "global_efficiency",
+      "mean_abs_r"
+    ],
+    "region_cells": true
+  },
+  "statistics": {
+    "permutations": 10000,
+    "permutations_sensitivity": 2000,
+    "seed": 20261229,
+    "alpha": 0.05
+  },
+  "sensitivities": {
+    "truncate_s": 2.0,
+    "detrend": [
+      0,
+      2
+    ],
+    "shift_s": [
+      -0.5,
+      0.5
+    ],
+    "normal_reference": [
+      "cohort_63",
+      "all_64",
+      "relative_match"
+    ],
+    "normal_halves_m2": true,
+    "leave_one_failure_episode_out": true
+  },
+  "verdict": {
+    "m1": "지표마다: 주 분석 Holm p < 0.05이고, 실패 계수의 부호가 주 민감도 8개(앞 2 s, 추세 0·2차, 창 이동 ±0.5 s, 정상 63, 정상 64 전체, 상대 위치 맞춤)와 실패 에피소드 하나씩 제외에서 모두 유지되면 '차이 있음(잠정)'. Holm p < 0.05이지만 부호가 한 번이라도 바뀌면 '차이 불안정'. 그 밖은 '차이 확인 안 됨'. 맞춤 정상 창이 30개 미만이면 '주 분석 안 함(기술 통계만)'.",
+    "m2": "Mantel p < 0.05이고, Spearman 부호가 같은 주 민감도 8개, 정상 반분 두 방향, 실패 에피소드 하나씩 제외에서 모두 유지되면 '관련 있음(잠정)'. p < 0.05이지만 부호가 바뀌면 '관련 불안정'. 그 밖은 '관련 확인 안 됨'.",
+    "interpretation": "차이·관련은 관절 사이 추종 오차(목표 − 실제) 공변까지만 뜻한다. 파지 창은 POSE 모드라 제어기 입력(조작자 자세) 공변일 수 있다(11-3절 5번). 유도 실패(81–117번)와 정상은 세션이 달라 세션 차이가 남는다. 원인은 미확정이다."
+  },
+  "limitations": [
+    "그래프 공통 프로필(팀원 2와 합의)이 아직 DRAFT일 때 고정한 탐색적 분석이다. 합의한 프로필로 다시 계산해야 한다.",
+    "유도 실패(81–117번)와 정상은 다른 세션이다. 시점을 맞춰도 세션 차이는 남는다.",
+    "실패 쪽은 18창이고 유형별로는 더 적다. 유형별 값은 기술 통계만 낸다. 차이가 없을 때 '없다'고 말할 수 없다.",
+    "M2는 같은 맞춤 정상 창을 |r|과 t 양쪽에 쓴다. 독립이 아니므로 정상 반분 민감도를 함께 본다.",
+    "맞춤 범위는 유도 실패 창 범위로 고정했고, 범위 밖 정상 창은 주 분석에서 뺀다. 신호·창 민감도에서도 주 분석의 맞춤 에피소드 집합을 쓴다.",
+    "결과는 추종 오차 공변까지의 관측이다. 토크·접촉력·무게중심 근거가 없으므로 원인은 미확정이다.",
+    "M1c는 결과를 보기 전이지만 발목 점검 결과를 본 뒤 추가한 보조 대조다(사후 추가, 탐색적).",
+    "M1c의 재파지 창(pick 시작 뒤 6.36–21.62 s)은 정상 창(0.04–5.20 s)과 시점이 겹치지 않는다. 재파지 여부와 pick 시작 이후 시각이 거의 공선이라 계수는 시간 외삽에 기대고 검정력이 낮다. 그래서 M1c '차이 확인 안 됨'은 세션 차이가 없다는 뜻이 아니며, 그 경우의 '실패와 관련된 차이 후보'도 약한 근거다.",
+    "재파지 창도 실패 뒤에 오므로 실패의 여파가 섞일 수 있다. M1c는 세션·자세 차이의 순수한 대조가 아니다."
+  ],
+  "session_control": {
+    "test": "M1c",
+    "comparison": "regrasp_first_vs_all_normal",
+    "added": "2026-12-29, 오른 발목·옆 점검(811fcbe0)에서 유도 세션이 pick 전에는 정상과 같지만 실패 창·재파지 창·pick 후에 같은 방향으로 어긋난 것을 보고, M1 실행 전에 추가함. M1(유도 실패 대 정상)의 차이가 실패 때문인지 세션의 잡는 동안 자세 때문인지 가르기 위한 보조 대조다.",
+    "verdict": "M1c 지표마다: M1c Holm(18개 안에서 따로) p < 0.05이고 재파지 계수 부호가 재파지 에피소드 하나씩 제외에서 모두 유지되면 '차이 있음(잠정)'. Holm p < 0.05이지만 부호가 한 번이라도 바뀌면 '차이 불안정'. 그 밖은 '차이 확인 안 됨'. 재파지 창은 정상 창과 시점이 겹치지 않아 시점 맞춤 없이 정상 64개 전체와 비교한다.",
+    "joint_reading": "M1에서 '차이 있음(잠정)'인 지표가 M1c에서도 같은 방향(계수 부호 같음)으로 '차이 있음(잠정)'이면 '세션·자세 차이와 구분되지 않음'. M1에서 '차이 있음(잠정)'이고 M1c에서 '차이 확인 안 됨'이면 '실패와 관련된 차이 후보(시점 맞춤 한계 있음)'. 그 밖은 M1 판정을 그대로 쓴다."
+  }
+}

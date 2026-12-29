@@ -1,0 +1,100 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A04",
+  "run_label": "a04-sim-failure-relations-fullbody-exploratory",
+  "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
+  "description": "Exploratory joint-relation graphs of the synthetic (MuJoCo) box-squeeze failures with all 29 body joints, the same method and the same node set as the Trash run a04-failure-relations-exploratory, computed before the graph profile is agreed with team member 2. Input: the box-squeeze set regenerated with leg and waist logging (A06 run 20261228T105935Z-sim-box-squeeze-7d7c4309, same config 4b013080 and seeds; labels, events, parameters and all previously recorded arrays are bit-identical to the arm-only set e7ed1520). Data category SIM_FAILURE / SIM_SUCCESS (provenance simulated); never mixed with the real groups. Signal: tracking deviation (PD target - position) of the 29 body joints in 5 regions of the frozen envelope config; leg and waist targets are the GR00T Balance/Walk policy action * 0.25 + default pose, arm targets the scripted IK. Window: [-1, +3) s around the start of the scripted squeeze phase, cut before the release phase. Per window first-order detrended, Pearson, Fisher z mean over runs with equal weight (g1-graph-core at the pinned commit). Unit: one simulated run. Primary contrast: failure vs SUCCESS inside the same perturbation family (families with at least 3 runs of each; labels permuted within family; weights n_s n_f / (n_s + n_f)). Secondary contrasts: each failure label vs SUCCESS of the nominal family (perturbation condition mixed in). Metrics: 15 region cells, global strength, fixed-partition modularity, left arm vs trunk (waist + legs) strength, as in the Trash run. Holm within each table per contrast. Joint pairs (406) only post-hoc with BH-FDR. Sensitivities: window length (first 2 s), detrend 0 and 2, Spearman, shift -0.5 / +0.5 s, lift window [0, +3) s, reference change (all SUCCESS; two seeded halves), leave-one-family-out, position graph. Sim-real similarity against the Trash run's 29-joint group graphs and its paired contrast: Spearman over the 406 pairs with a Mantel node-permutation p, descriptive only.",
+  "graph_core": {
+    "path": "~/g1-graph-core",
+    "commit": "c9d55a8c7ff3626fd56c4896787e3166e3a32202"
+  },
+  "inputs": {
+    "frozen_config": {
+      "path": "configs/t1_1_envelope_v4_frozen.json",
+      "sha256": "de920f6c8775ce1e99b7f6c066a9259208def3bb4b1c078c384889e7836f0eb5"
+    },
+    "sim_manifest": {
+      "path": "~/.local/share/humanoid-motion-lab/derived/sim-failures/20261228T105935Z-sim-box-squeeze-7d7c4309/manifest.jsonl",
+      "sha256": "b4e55a0363a2936c71cdee30c2c21656ac8d504666be46a3835b1f8c96b76cfd"
+    },
+    "sim_run": {
+      "path": "~/humanoid-wt-simfull/outputs/A06/20261228T105935Z-sim-box-squeeze-7d7c4309/run.json",
+      "sha256": "c88ceaba74f3acae9047881112329a5c609ee9699f5ace443686c4c901eb8303"
+    },
+    "real_run": {
+      "path": "~/humanoid/outputs/A04/20261228T093839Z-a04-failure-relations-exploratory-bc4f6ea6/run.json",
+      "sha256": "454efc949f6a4b8714333db2e3dfbcfeb4527e3eec4b4a690be22076d3c2ed11"
+    },
+    "real_group_r_normal": {
+      "path": "~/humanoid/outputs/A04/20261228T093839Z-a04-failure-relations-exploratory-bc4f6ea6/group_r_normal.csv",
+      "sha256": "e1af978ca95ee14d7a458133ab0ca3e44fedc8c47b095af879d05add011f3ca0"
+    },
+    "real_group_r_failure_first": {
+      "path": "~/humanoid/outputs/A04/20261228T093839Z-a04-failure-relations-exploratory-bc4f6ea6/group_r_failure_first.csv",
+      "sha256": "6d5ad41b2d1b188c5785941222ab37c5b063875b89434c0b00a076c232eb3c92"
+    },
+    "real_group_r_regrasp_first": {
+      "path": "~/humanoid/outputs/A04/20261228T093839Z-a04-failure-relations-exploratory-bc4f6ea6/group_r_regrasp_first.csv",
+      "sha256": "6912866dc2678c5a167e0a7512d870a91627c9bf3c553fae67ad4da00feb7c5d"
+    },
+    "real_joint_pairs": {
+      "path": "~/humanoid/outputs/A04/20261228T093839Z-a04-failure-relations-exploratory-bc4f6ea6/exploratory_joint_pairs_post_hoc.csv",
+      "sha256": "d9795d0b8a138765f32d3278c3dbddc446e49a0c3873c148b63716a268544d45"
+    }
+  },
+  "sim": {
+    "fps": 50,
+    "regions": ["left_leg", "right_leg", "waist", "left_arm", "right_arm"],
+    "success_label": "SUCCESS",
+    "reference_family": "nominal",
+    "min_runs_per_cell": 3,
+    "half_split_seed": 20261228,
+    "blocks": ["lower", "arm"],
+    "recorded_joints": [
+      "left_hip_pitch_joint", "left_hip_roll_joint", "left_hip_yaw_joint", "left_knee_joint", "left_ankle_pitch_joint", "left_ankle_roll_joint",
+      "right_hip_pitch_joint", "right_hip_roll_joint", "right_hip_yaw_joint", "right_knee_joint", "right_ankle_pitch_joint", "right_ankle_roll_joint",
+      "waist_yaw_joint", "waist_roll_joint", "waist_pitch_joint",
+      "left_shoulder_pitch_joint", "left_shoulder_roll_joint", "left_shoulder_yaw_joint", "left_elbow_joint", "left_wrist_roll_joint", "left_wrist_pitch_joint", "left_wrist_yaw_joint",
+      "right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_shoulder_yaw_joint", "right_elbow_joint", "right_wrist_roll_joint", "right_wrist_pitch_joint", "right_wrist_yaw_joint"
+    ]
+  },
+  "metrics": {
+    "left_arm_trunk": {"set_a": ["left_arm"], "set_b": ["waist", "left_leg", "right_leg"]}
+  },
+  "windows": {
+    "anchor_phase": "squeeze",
+    "anchor_s": [-1.0, 3.0],
+    "lift_phase": "lift",
+    "lift_s": [0.0, 3.0],
+    "stop_phase": "release",
+    "min_frames": 100,
+    "shift_s": [-0.5, 0.5],
+    "truncate_s": 2.0
+  },
+  "correlation": {
+    "method": "pearson",
+    "detrend_degree": 1,
+    "smoothing_sigma_frames": null,
+    "weighting": "equal",
+    "detrend_sensitivity": [0, 2],
+    "method_sensitivity": "spearman"
+  },
+  "statistics": {
+    "permutations": 10000,
+    "bootstrap_resamples": 10000,
+    "confidence_level": 0.95,
+    "seed": 20261228,
+    "alpha": 0.05
+  },
+  "figures": {"visual_density": 0.15},
+  "limitations": [
+    "그래프 공통 프로필(팀원 2와 합의)이 아직 DRAFT일 때 계산한 탐색적 결과다. 확인 결과로 쓰지 않고, 합의한 프로필로 다시 계산해야 한다.",
+    "시뮬 합성 데이터(SIM_FAILURE, SIM_SUCCESS)다. 실제 실패로 표기하지 않으며 실측 집단과 섞지 않는다.",
+    "다리·허리는 GR00T decoupled WBC Balance/Walk 정책이 제어한다. 실측 제어기(GEAR-SONIC)와 다르고, 실측 파지 구간처럼 조작자 전신 자세가 하체 입력으로 들어가지 않는다.",
+    "과제가 다르다: 시뮬은 탁자 위 상자를 두 손으로 눌러 드는 스크립트 동작(팔 IK 목표, PD, 중력 보상)이고, 실측은 원격조종으로 쓰레기 봉투를 집는 동작이다.",
+    "시뮬의 팔 목표는 스크립트 IK에서 오므로, 추종 편차 상관에는 스크립트 궤적의 영향이 섞인다.",
+    "실패 사건 다수는 분석 창(조이기 시작 -1~+3 s) 안이나 이후에 일어난다. 사건 시점은 event_timing.csv에 따로 적는다.",
+    "정상 계열 대비 결과에는 섭동 조건(계열) 차이가 섞여 있다. 주 결과는 같은 계열 안의 실패 대 성공 비교다.",
+    "관절 쌍 406개 결과와 시뮬-실측 유사도는 post-hoc 탐색·기술 결과다. 관계는 관측 특징이며 원인은 미확정이다."
+  ]
+}

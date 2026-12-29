@@ -1,0 +1,78 @@
+{
+  "status": "DRAFT",
+  "draft_id": "cause-features-v0",
+  "written": "2026-12-22",
+  "description": "Cause-candidate feature definitions for judged failure attempts. DRAFT: not schema-validated, not used by any code, no SHA frozen. The primary feature was chosen after an exploratory look at 25 judged Trash clips (post-hoc selection); confirmation must use attempts that were not part of that look.",
+  "dataset": {
+    "id": "mncai/G1_Dex3_Trash_LocoManipulation",
+    "revision": "353a0bfd9c375685de3076f60012db5425779005",
+    "fps": 50
+  },
+  "inputs": {
+    "joint_series_and_channels": "same as configs/t1_1_envelope_v4_frozen.json inputs",
+    "judgments": "taxonomy-v1 judge sheet (attempt windows in clip frames, log frame = clip start_frame + clip frame)",
+    "taxonomy_sha256": "52dcf7fc7e3350e0922f198aaaf8831979e8be888b12d1ac7933f343fe347e48"
+  },
+  "hand": {
+    "command_channel": "teleop.left_hand_joints",
+    "closed_rule": "sum of |left hand command| > 0 (same as v4 calibration)",
+    "finger_joints": [
+      "left_hand_index_0_joint", "left_hand_index_1_joint", "left_hand_middle_0_joint",
+      "left_hand_middle_1_joint", "left_hand_thumb_0_joint", "left_hand_thumb_1_joint",
+      "left_hand_thumb_2_joint"
+    ]
+  },
+  "primary_feature": {
+    "id": "F1_finger_residual_hold",
+    "candidate": "C05",
+    "definition": "median over hold frames of mean_j |position_j - target_j| on the 7 left finger joints (rad)",
+    "hold_frames": "frames where the hand is closed and at least 1.0 s has passed since the most recent closed rising edge",
+    "missing_rule": "attempt with no hold frame is reported as NO_HOLD, not imputed",
+    "expected_direction": "lower in failed attempts (fingers reach the closing target when little or nothing is in the hand)"
+  },
+  "secondary_features": [
+    {"id": "F2_finger_drift_hold", "candidate": "C06", "definition": "max over finger joints of peak-to-peak position during hold frames"},
+    {"id": "F3_wrist_z_close", "candidate": "C03", "definition": "eef_state left z at the first closed frame in the window (frame unverified)"},
+    {"id": "F4_tilt_close_deg", "candidate": "C09", "definition": "angle between projected gravity and vertical at the first closed frame"},
+    {"id": "F5_exceed_urdf_fraction", "candidate": "C08", "definition": "fraction of window frames with any joint target outside URDF range"},
+    {"id": "F6_lift_vz_max_closed", "candidate": "C10", "definition": "max d(eef z)/dt over closed frames"},
+    {"id": "F7_wrist_roll_close", "candidate": "C11", "definition": "left_wrist_roll_joint position at the first closed frame"},
+    {"id": "F8_wrist_pitch_close", "candidate": "C11", "definition": "left_wrist_pitch_joint position at the first closed frame"},
+    {"id": "F9_stream_modes", "candidate": "C13", "definition": "set of stream_mode values in the window"}
+  ],
+  "windows": {
+    "failure": "each judged attempt [clip_frame_first, clip_frame_last] mapped to log frames",
+    "within_episode_control": "same clip, from the frame after the last judged attempt to the clip end (expected final successful grasp)",
+    "normal": "publisher pick window [walk_end, pick_end] of normal reference episodes"
+  },
+  "normal_reference": {
+    "split": "configs/reference_split.json",
+    "primary": "reference episodes minus the 7 episodes reported as failures by team member 2 (6, 7, 24, 53, 56, 73, 76): 65 episodes",
+    "sensitivity": "all 72 reference episodes",
+    "band": "p5-p95"
+  },
+  "decision_rules": {
+    "unit": "episode; attempts within an episode are summarised by their median before any test",
+    "primary_test": "within-episode paired comparison of F1: control > failure-attempt median, sign test, one-sided",
+    "primary_threshold": "TBD at freeze (team review)",
+    "secondary": "descriptive only; report out-of-band rate against the 0.10 expected by construction"
+  },
+  "sensitivity": [
+    "window length control: F1 on fixed 1.0 s and 2.0 s hold sub-windows",
+    "trend removal: not applicable to F1 (level feature); F4/F5 with and without linear detrend over the window",
+    "window position: hold start at 0.5 s and 1.5 s instead of 1.0 s",
+    "normal reference change: 65 vs 72 episodes",
+    "leave-one-episode-out on the paired test"
+  ],
+  "multiple_comparisons": "1 primary feature; 8 secondary features reported descriptively. Exploratory look compared 15 features x 33 attempts.",
+  "confirmation_set": {
+    "rule": "only judged attempts from clips not in the exploratory look",
+    "exploratory_clips": "25 Trash induced-failure clips judged by 2026-12-22 (list kept outside the repo)",
+    "candidates": "remaining Trash induced-failure clips and the 7 team-member-2 Trash clips after judging; WBT pillow clips need a separate hand definition (BrainCo hand_state vs hand_cmd) and are not pooled"
+  },
+  "open_items": [
+    "primary threshold and alpha",
+    "whether to keep the 7 team-member-2 episodes out of the frozen v4 envelope (separate decision)",
+    "eef_state coordinate frame"
+  ]
+}
