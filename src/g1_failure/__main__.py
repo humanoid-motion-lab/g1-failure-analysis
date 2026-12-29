@@ -293,6 +293,15 @@ def main(argv=None):
         help="folder holding standardized_joint_series.parquet, frame_channels.parquet and "
         "episodes.jsonl (default: the paths in the config); SHA-256 is checked either way",
     )
+    null_checks = commands.add_parser(
+        "graph-null-checks",
+        help="A04 exploratory null-model and mean |r| checks of the real joint-relation graphs",
+    )
+    null_checks.add_argument(
+        "--config", type=Path, default=Path("configs/a04_graph_null_checks_exploratory.json")
+    )
+    null_checks.add_argument("--output-root", type=Path, default=Path("outputs"))
+    null_checks.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     l1_builder = commands.add_parser(
         "l1-reference", help="Fix the L1 operator normal reference from normal episodes only"
     )
@@ -349,6 +358,11 @@ def main(argv=None):
         print(
             success_graphs.run(args.config, args.output_root, command, args.lockfile, args.data_dir)
         )
+        return
+    if args.operation == "graph-null-checks":
+        from g1_failure.graph import graph_null_checks
+
+        print(graph_null_checks.run(args.config, args.output_root, command, args.lockfile))
         return
     if args.operation == "failure-type-graphs":
         from g1_failure.graph import failure_type_graphs

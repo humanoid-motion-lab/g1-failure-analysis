@@ -38,6 +38,7 @@ EXPECTED = sorted(
         "window-similarity",
         "failure-type-graphs",
         "success-graphs",
+        "graph-null-checks",
     ]
 )
 

@@ -1,0 +1,50 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A04",
+  "run_label": "a04-graph-null-checks-exploratory",
+  "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
+  "description": "Criteria 2 and 3 of docs/A04_GRAPH_METHODOLOGY.md section 11-3 applied to the real failure side only (Trash, REAL_G1_FAILURE): first failed attempt, first regrasp and the 64 normal reference windows. Windows, signal (tracking deviation), detrend degree, correlation and statistics come unchanged from the pinned real base config; graph definitions (weights |r|, edge length 1 / weight, leading-eigenvector communities, NBS threshold 3.0 with 5000 permutations) from the pinned graph-features v2 config; the P1 definition from the pinned window-similarity config. Criterion 2a (phase-randomised surrogates): per window, each joint's detrended series gets its own random Fourier phases (amplitude spectrum kept, DC and Nyquist kept), which removes the relations between joints and keeps each joint's spectrum; the surrogate graph is the Pearson matrix of the surrogate series. Per group, the mean over windows of each of the 6 global features and of mean |r| is compared with its distribution over surrogate sets (two-sided, centred on the surrogate mean; Holm over the 7 metrics within each group). Also on the surrogate sets: the paired failure - regrasp difference of the 7 metrics (does a spectrum-only difference reach the observed one), the NBS largest component at |t| > 3.0 (fraction of surrogate sets reaching the observed size) and P1 (window-similarity failure-state structure). Criterion 2b (strength-preserving rewiring): per window, null weight matrices from a Markov chain of four-node weight moves (w_ab and w_cd up by delta, w_ad and w_cb down by delta, delta uniform on the interval that keeps every weight in [0, 1]), which keeps every node strength exactly; per group, mean clustering, global efficiency and detected modularity are compared with the null distribution as in 2a (Holm over the 3 within each group). Criterion 3 (mean |r| control): (a) covariate: per paired episode, the failure - regrasp difference of each global feature is regressed on the difference of mean |r| with an intercept; the intercept (difference at equal mean |r|) is tested by sign flips applied to both differences (Holm over 6); NBS is repeated on the per-edge intercept t (edge z difference regressed on the mean |r| difference), with the same joint sign flips; P1 is recomputed on the residual similarity matrix after regressing pairwise similarity on the sum and the absolute difference of the two windows' mean |r|, with the original within-episode swap null; (b) strength-matched: per window the feature minus the mean of its strength-preserving nulls (clustering, efficiency, modularity), then the paired failure - regrasp test (Holm over 3). Sensitivities: window length (first 2 s), detrend 0 and 2, window shift -0.5 / +0.5 s (fewer surrogates and nulls), normal reference halves (normal-group and template-distance rows), leave one paired episode out. Verdict rules are fixed here before the run.",
+  "base_configs": {
+    "real": {
+      "path": "configs/a04_failure_relations_exploratory.json",
+      "sha256": "9468f51de69d2ab38fd286b59a4dafda89c0fffa4165bb944f8a9cf3cae66587"
+    },
+    "graph_features": {
+      "path": "configs/a04_graph_features_exploratory_v2.json",
+      "sha256": "2ce8947a018c4f0028e44527a421eab95b77521892ed5d2cecc8aed7c3abf5ac"
+    },
+    "window_similarity": {
+      "path": "configs/a04_window_similarity_exploratory.json",
+      "sha256": "2c5913f403356f857f2530b8c27447db1bba5b0bcf5af31d125ffc7dfc357cd4"
+    }
+  },
+  "groups": ["failure_first", "regrasp_first", "normal"],
+  "phase_surrogates": {
+    "n_primary": 1000,
+    "n_sensitivity": 200,
+    "seed": 20261229
+  },
+  "strength_null": {
+    "n_primary": 200,
+    "n_sensitivity": 50,
+    "moves_per_edge": 20,
+    "seed": 20261230,
+    "features": ["mean_clustering", "global_efficiency", "detected_modularity"]
+  },
+  "workers": 4,
+  "verdict": {
+    "alpha": 0.05,
+    "feature_relation": "A metric is 'relation-interpretable (criteria 2 and 3 only)' when, in the primary analysis, it differs from the phase surrogates (Holm p < alpha) in all three groups and, for clustering, efficiency and modularity, also from the strength-preserving null (Holm p < alpha) in all three groups, and in every window-variant sensitivity the surrogate difference keeps its sign with p < alpha in all three groups. Otherwise 'descriptive summary only'.",
+    "contrast_relation": "A failure - regrasp result (a global feature, NBS, P1) is 'not explained by mean |r|' when its criterion-3 test(s) give p < alpha (Holm where a family exists) with the same sign as the uncontrolled result, and the observed difference lies outside the central 95% of the spectrum-only surrogate differences (NBS: fewer than 5% of surrogate sets reach the observed largest component; P1: |P1| above 95% of surrogate |P1|). A result that was not below alpha without control is reported as 'no difference to explain'."
+  },
+  "limitations": [
+    "그래프 공통 프로필(팀원 2와 합의)이 아직 DRAFT일 때 계산한 탐색적 결과다. 확인 결과로 쓰지 않고, 합의한 프로필로 다시 계산해야 한다.",
+    "11-3절 기준 중 2(무작위 대조)와 3(평균 |r| 통제)만 실측 실패 쪽에 적용했다. 기준 1(재현성), 4(창 길이·순서), 5(제어기 입력 공변)는 이 run에서 판단하지 않으므로 '관계로 해석 가능' 판정은 잠정이다.",
+    "위상 무작위화 대리 신호는 관절 사이 관계를 모두 없앤다. 대리 그래프는 각 관절의 스펙트럼(자기상관)만으로 생기는 우연 상관이다. 실제 그래프가 이와 다르다는 것은 관절 사이 공변이 있다는 뜻이지, 그 공변이 기계적 결합인지 제어기 입력 공변인지는 알려 주지 않는다.",
+    "위상 무작위화는 창 안 정상성을 가정한다. 추세 제거 뒤에도 창 양 끝 불연속과 비정상 구간(미끄러짐 등)이 남을 수 있다.",
+    "강도 보존 재배선 null은 완전 가중 그래프에서 노드 강도를 정확히 유지하는 무작위 가중치다. 가중치 분포는 실제와 다를 수 있다.",
+    "실측 실패 첫 시도는 항상 재파지보다 앞서고, 창에 미끄러짐·낙하 동작이 들어갈 수 있다. 순서·동작 차이가 섞인 비교다.",
+    "실측 정상 그룹에는 세션 차이가 섞여 있다. 정상 그룹 행은 기술 비교다.",
+    "그래프 특성은 관측 특징이다. 토크·접촉력·무게중심 근거가 없으므로 원인은 미확정이다."
+  ]
+}
