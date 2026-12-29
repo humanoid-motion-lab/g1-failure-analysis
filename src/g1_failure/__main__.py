@@ -269,6 +269,16 @@ def main(argv=None):
     )
     windows_sim.add_argument("--output-root", type=Path, default=Path("outputs"))
     windows_sim.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    type_graphs = commands.add_parser(
+        "failure-type-graphs",
+        help="A04 exploratory joint-relation graphs by failure type (real or sim)",
+    )
+    type_graphs.add_argument("--dataset", choices=["real", "sim"], required=True)
+    type_graphs.add_argument(
+        "--config", type=Path, default=Path("configs/a04_failure_type_graphs_exploratory.json")
+    )
+    type_graphs.add_argument("--output-root", type=Path, default=Path("outputs"))
+    type_graphs.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     l1_builder = commands.add_parser(
         "l1-reference", help="Fix the L1 operator normal reference from normal episodes only"
     )
@@ -315,6 +325,15 @@ def main(argv=None):
 
         print(
             graph_feature_analysis.run(
+                args.config, args.dataset, args.output_root, command, args.lockfile
+            )
+        )
+        return
+    if args.operation == "failure-type-graphs":
+        from g1_failure.graph import failure_type_graphs
+
+        print(
+            failure_type_graphs.run(
                 args.config, args.dataset, args.output_root, command, args.lockfile
             )
         )

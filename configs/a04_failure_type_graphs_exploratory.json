@@ -1,0 +1,38 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A04",
+  "run_label": "a04-failure-type-graphs-exploratory",
+  "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
+  "description": "Joint-relation graphs (29 joints, tracking deviation, base-config windows and correlation) split by failure type. Real (Trash induced failures, REAL_G1_FAILURE): the type of an episode is the video-judged manner (taxonomy v1) of its first failure attempt, the attempt whose closure window is the failure_first window. Types are grouped before the run because only NO_REACH has enough paired episodes: NO_REACH vs CONTACT (EMPTY_CLOSE, SLIP_OR_DROP, INDUCED_RELEASE pooled; each has 2-3 paired episodes and is shown only descriptively). Real tests: (R1) per type group, first failed attempt - first regrasp of the same episodes on the 6 global graph features (paired sign flip, Holm over the 6 per type); (R2) type interaction: per-episode failure - regrasp differences of NO_REACH vs CONTACT (label permutation, Holm over the 6); (R3) type structure of the failure windows: same-type minus cross-type mean window similarity (Pearson of the 406 Fisher z values) among failure_first windows, type labels permuted; control R3c: the same statistic on the regrasp windows labelled by their episode's failure type; (R4, secondary, session mixed) each type's failure windows vs the normal reference on the 6 global features. Simulation (box-squeeze, SIM_FAILURE): every failure label is a type. (S1) per type, type vs SUCCESS within perturbation family (families with >= min_runs_per_cell of both; labels permuted within family, weights n_s n_f / (n_s + n_f)) on the 6 global features, Holm over the 6 per type; (S2) type structure of the failure runs within family: same-type minus cross-type mean window similarity over families holding >= 2 types with >= min_runs_per_cell each, type labels permuted within family; (S3, secondary, condition mixed) each type vs nominal-family SUCCESS on the 6 global features. Correspondence (descriptive, computed in the simulation run, not pooled): Spearman over the 406 pairs between each real type group graph (NO_REACH failure, CONTACT failure, regrasp, normal) and each simulation label group graph (Fisher z means), node-permutation Mantel p, BH over the cells. Sensitivities of R1-R3 and S1-S2: window length (first 2 s), detrend 0 and 2, window shift -0.5 / +0.5 s, simulation lift window; leave one episode out (R1 per type) and one family out (S1, S2); normal reference halves for R4. Figures: type group graphs on the fixed circular joint layout (one |r| scale), t heatmap of the type contrasts, same-type vs cross-type similarity, the correspondence matrix; GEXF of each type group graph.",
+  "base_configs": {
+    "real": {
+      "path": "configs/a04_failure_relations_exploratory.json",
+      "sha256": "9468f51de69d2ab38fd286b59a4dafda89c0fffa4165bb944f8a9cf3cae66587"
+    },
+    "sim": {
+      "path": "configs/a04_sim_failure_relations_fullbody_exploratory.json",
+      "sha256": "a254e075e5b203ee444b69baa8e2d240badb562877670a190b4006f178bc36f3"
+    }
+  },
+  "real_types": {
+    "axis": "manner",
+    "groups": {
+      "NO_REACH": ["NO_REACH"],
+      "CONTACT": ["EMPTY_CLOSE", "SLIP_OR_DROP", "INDUCED_RELEASE"]
+    },
+    "min_paired_episodes": 5
+  },
+  "sim_types": {"min_runs_per_cell": 3},
+  "similarity": {"min_finite_pairs": 300},
+  "correspondence": {"mantel_permutations": 2000},
+  "graph": {"layout_radius": 500.0},
+  "limitations": [
+    "그래프 공통 프로필(팀원 2와 합의)이 아직 DRAFT일 때 계산한 탐색적 결과다. 확인 결과로 쓰지 않고, 합의한 프로필로 다시 계산해야 한다.",
+    "실측 실패 유형은 영상 판정(taxonomy v1 manner, 1인 판정, 자기 재판정 일치 6/7)이다. NO_REACH 외 유형은 짝 에피소드가 2-3개라 CONTACT로 묶었고, 개별 유형은 기술 통계만 낸다. 묶는 방식은 실행 전에 정했다.",
+    "실측 유형 비교의 단위는 에피소드이고 수가 적다(NO_REACH 10, CONTACT 7). 부호 뒤집기 순열의 최솟값이 커서(CONTACT 1/128) 보정 후 유의가 어렵다.",
+    "실측 실패 구간은 항상 재파지보다 먼저 온다(순서 교란). 정상 대비는 세션 차이가 섞인 보조 비교다.",
+    "시뮬 실패 유형은 섭동 계열과 강하게 묶여 있다(NO_CONTACT는 weak_squeeze, FALL은 push에서만). 계열 안 비교만 주 결과로 쓰고, 계열 안에 성공이 3개 미만인 유형은 nominal 성공과의 보조 비교만 한다.",
+    "시뮬은 합성 데이터(SIM_FAILURE, SIM_SUCCESS)이며 실측과 섞지 않는다. 대응 행렬은 두 데이터의 집단 그래프를 따로 만든 뒤 비교만 한다. 실측 유형과 시뮬 라벨의 대응은 정하지 않았다.",
+    "그래프 특성은 관측 특징이다. 토크·접촉력·무게중심 근거가 없으므로 원인은 미확정이다."
+  ]
+}

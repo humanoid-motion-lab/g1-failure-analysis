@@ -36,6 +36,7 @@ EXPECTED = sorted(
         "sim-failure-relations",
         "graph-features",
         "window-similarity",
+        "failure-type-graphs",
     ]
 )
 
