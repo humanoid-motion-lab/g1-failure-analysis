@@ -233,8 +233,9 @@ def draw_joint_graph(ax, g, top=TOP_EDGES, scale=None, label_size=10, used_label
 def joint_legend(fig, regions, diff=False, y=0.02):
     from matplotlib.lines import Line2D
 
-    pos = "실패 쪽이 더 강하게 연동" if diff else "같은 방향으로 함께 흔들림"
-    neg = "실패 쪽이 더 약하게 연동" if diff else "반대 방향으로 흔들림"
+    # difference graphs: sign of t on Fisher z, i.e. r is higher/lower in failure (not |r|)
+    pos = "실패 때 상관값(r)이 더 높음" if diff else "같은 방향으로 함께 흔들림"
+    neg = "실패 때 상관값(r)이 더 낮음" if diff else "반대 방향으로 흔들림"
     handles = [Line2D([], [], color=POS, lw=4, label=f"빨강: {pos}"),
                Line2D([], [], color=NEG, lw=4, label=f"파랑: {neg}")]
     handles += [
