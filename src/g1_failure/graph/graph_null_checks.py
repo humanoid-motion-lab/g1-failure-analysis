@@ -585,6 +585,7 @@ def fig_surrogates(out, res, rows2a, groups, written):
             )
         ax.set_xticks(range(len(groups)), [GROUP_KO[g] for g in groups], rotation=30, fontsize=7)
         ax.set_title(METRIC_KO[name], fontsize=9)
+    fig.subplots_adjust(wspace=0.5)
     fig.suptitle(
         "기준 2a: 실제 그래프(빨간 점, 창 평균) 대 위상 무작위화 대리 그래프"
         "(보라, 대리 세트 평균 분포)"
@@ -614,6 +615,7 @@ def fig_strength(out, res, rows2b, groups, feats, written):
             )
         ax.set_xticks(range(len(groups)), [GROUP_KO[g] for g in groups], rotation=30, fontsize=7)
         ax.set_title(METRIC_KO[name], fontsize=9)
+    fig.subplots_adjust(wspace=0.5)
     fig.suptitle("기준 2b: 실제 그래프 대 강도 보존 무작위 가중치")
     fig.text(0.5, -0.04, NOTE, ha="center", fontsize=8)
     _save(fig, out / "fig2_strength_null", written)
@@ -629,8 +631,9 @@ def fig_control(out, con, written):
         ax.bar([0, 1], vals, color=["#7f8c8d", "#2c6fbb"])
         ax.axhline(0, color="k", lw=0.6)
         ax.set_xticks([0, 1], ["통제 전", "평균 |r|\n통제 후"], fontsize=7)
-        ax.set_title(f"{METRIC_KO[n]}\np {unc[n]['p']:.3f} → {cov[n]['p']:.3f}", fontsize=8)
-    fig.suptitle("기준 3: 실패 - 재파지 차이, 평균 |r| 공변량 통제 전후 (짝 에피소드)")
+        ax.set_title(f"{METRIC_KO[n]}\np {unc[n]['p']:.3f} -> {cov[n]['p']:.3f}", fontsize=8)
+    fig.subplots_adjust(top=0.78, wspace=0.6)
+    fig.suptitle("기준 3: 실패 - 재파지 차이, 평균 |r| 공변량 통제 전후 (짝 에피소드)", y=1.0)
     fig.text(0.5, -0.04, NOTE, ha="center", fontsize=8)
     _save(fig, out / "fig3_mean_abs_r_control", written)
 
