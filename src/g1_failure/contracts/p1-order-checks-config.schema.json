@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://g1-failure-analysis.local/contracts/p1-order-checks-config.schema.json",
+  "title": "A04 exploratory descriptive checks around P1 (natural failure windows, first vs second failed attempt)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "status",
+    "description",
+    "base_configs",
+    "window_check",
+    "natural",
+    "failure_attempt_index",
+    "attempt_min_frames",
+    "attempt_min_frames_sensitivity",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A04"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "status": {"const": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT"},
+    "description": {"type": "string", "minLength": 1},
+    "base_configs": {
+      "type": "object",
+      "required": ["real", "window_similarity"],
+      "additionalProperties": false,
+      "properties": {
+        "real": {"$ref": "#/$defs/pin"},
+        "window_similarity": {"$ref": "#/$defs/pin"}
+      }
+    },
+    "window_check": {"$ref": "#/$defs/pin"},
+    "natural": {
+      "type": "object",
+      "required": [
+        "episodes",
+        "separate_episodes",
+        "anchor_rule",
+        "judging_record_spans",
+        "min_frames",
+        "min_frames_sensitivity"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "episodes": {"$ref": "#/$defs/episodes"},
+        "separate_episodes": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 0}},
+        "anchor_rule": {"enum": ["first", "longest"]},
+        "judging_record_spans": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 0}},
+        "min_frames": {"type": "integer", "minimum": 10},
+        "min_frames_sensitivity": {"type": "integer", "minimum": 10}
+      }
+    },
+    "failure_attempt_index": {
+      "description": "Attempt numbers compared in check A: [reference attempt, compared attempt]",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {"type": "integer", "minimum": 1}
+    },
+    "attempt_min_frames": {"type": "integer", "minimum": 10},
+    "attempt_min_frames_sensitivity": {"type": "integer", "minimum": 10},
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "episodes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "integer", "minimum": 0}}
+  }
+}

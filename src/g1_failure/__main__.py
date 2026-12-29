@@ -302,6 +302,15 @@ def main(argv=None):
     )
     null_checks.add_argument("--output-root", type=Path, default=Path("outputs"))
     null_checks.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    p1_order = commands.add_parser(
+        "p1-order-checks",
+        help="A04 exploratory descriptive checks around P1 (natural failure windows, attempt 2)",
+    )
+    p1_order.add_argument(
+        "--config", type=Path, default=Path("configs/a04_p1_order_checks_exploratory.json")
+    )
+    p1_order.add_argument("--output-root", type=Path, default=Path("outputs"))
+    p1_order.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     l1_builder = commands.add_parser(
         "l1-reference", help="Fix the L1 operator normal reference from normal episodes only"
     )
@@ -363,6 +372,11 @@ def main(argv=None):
         from g1_failure.graph import graph_null_checks
 
         print(graph_null_checks.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "p1-order-checks":
+        from g1_failure.graph import p1_order_checks
+
+        print(p1_order_checks.run(args.config, args.output_root, command, args.lockfile))
         return
     if args.operation == "failure-type-graphs":
         from g1_failure.graph import failure_type_graphs
