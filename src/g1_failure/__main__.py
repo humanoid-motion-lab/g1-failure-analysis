@@ -279,6 +279,20 @@ def main(argv=None):
     )
     type_graphs.add_argument("--output-root", type=Path, default=Path("outputs"))
     type_graphs.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    success = commands.add_parser(
+        "success-graphs",
+        help="Success (normal grasp) joint-relation graphs with the A04 methods (team member 2)",
+    )
+    success.add_argument("--config", type=Path, default=Path("configs/success_graphs.json"))
+    success.add_argument("--output-root", type=Path, default=Path("outputs"))
+    success.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    success.add_argument(
+        "--data-dir",
+        type=Path,
+        default=None,
+        help="folder holding standardized_joint_series.parquet, frame_channels.parquet and "
+        "episodes.jsonl (default: the paths in the config); SHA-256 is checked either way",
+    )
     l1_builder = commands.add_parser(
         "l1-reference", help="Fix the L1 operator normal reference from normal episodes only"
     )
@@ -327,6 +341,13 @@ def main(argv=None):
             graph_feature_analysis.run(
                 args.config, args.dataset, args.output_root, command, args.lockfile
             )
+        )
+        return
+    if args.operation == "success-graphs":
+        from g1_failure.graph import success_graphs
+
+        print(
+            success_graphs.run(args.config, args.output_root, command, args.lockfile, args.data_dir)
         )
         return
     if args.operation == "failure-type-graphs":
