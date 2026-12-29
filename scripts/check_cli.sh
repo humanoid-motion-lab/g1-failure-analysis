@@ -13,7 +13,7 @@ commands=(
   p1-order-checks
   interaction-checks
   review-replay review-gui
-  sim-generate sim-calibrate penalty-normal-recalibrate
+  sim-generate sim-calibrate penalty-normal-recalibrate penalty-failure-check penalty-type-map
 )
 for command in "${commands[@]}"; do
   uv run --locked python -m g1_failure "$command" --help > /dev/null
