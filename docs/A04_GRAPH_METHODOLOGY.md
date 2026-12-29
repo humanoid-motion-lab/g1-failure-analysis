@@ -383,7 +383,8 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
 - 창별 엣지(`window_edges.csv`)와 창별 특성(`window_features.csv`)이 있으므로 M1·M2의 정상 쪽 값은 팀원 2 산출물로 계산할 수 있다.
 - 다만 지금 `success-graphs`의 `windows.csv`에는 창의 첫·끝 프레임(`first_frame`, `last_frame`)만 있고 pick 단계 경계가 없다. 그래서 pick 시작 이후 시각과 상대 위치를 그 파일만으로는 계산할 수 없다.
 - 제안(코드는 아직 고치지 않음): `windows.csv`에 `pick_start_frame`, `pick_end_frame`, `start_since_pick_s`, `pick_rel_start` 열을 더한다. pick 경계는 분석 코드가 이미 쓰는 에피소드 단계 경계와 같은 값이다.
-- 실패 쪽 창 표(팀원 4)에도 같은 열을 더해야 한다. 지금 실패 쪽 run 출력에도 pick 경계 열은 없다.
+- 반영(2026-12-29, commit 6139605): `success-graphs`의 `windows.csv` 끝에 위 4개 열을 더했다. 새 run(`20261229T051058Z-success-graphs-n64-B-3f5d5022`)의 기존 10개 열은 이전 run(`20261229T013615Z-success-graphs-n64-B-ff9c6a3b`)과 바이트 단위로 같고, 나머지 출력 파일도 run.json을 빼고 모두 SHA-256이 같다.
+- 실패 쪽 기존 run은 다시 돌리지 않는다. M1을 실행할 때 분석 코드가 `episodes.jsonl`의 단계 경계에서 같은 방식(`phase_boundaries_s` × fps를 반올림, pick 끝은 미포함)으로 실패 창의 pick 경계를 계산한다.
 
 ### 11-3. 그래프 관계로 해석해도 되는지 판단할 기준 (제안)
 아래를 통과하지 못한 그래프 지표는 "기술적 요약"으로만 쓰고, 관절 사이 관계로 해석하지 않는다.
@@ -401,7 +402,7 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
 
 ### 11-4. 남은 작업 (2026-12-29)
 1. 자연 실패 7개 중 24, 53, 73, 76번은 실패 시도 구간과 유형 판정이 없음(12-21 다시 잡기 전수 검수에서 실패로 확정). 자연 실패를 유형별로 다룰 때 판정 필요.
-2. 시점을 맞춘 비교(11-2절 주 설계)를 위해 창 표에 pick 경계 열을 추가하는 것을 팀원 2와 정한다. 실패 쪽 창 표도 같은 열을 넣는다. 그 뒤 맞춤 범위와 판정 기준을 config로 고정한다.
+2. pick 경계 열 추가: 완료(success-graphs, commit 6139605). 실패 쪽은 M1 실행 시 계산한다. 맞춤 범위와 판정 기준은 M1 실행 전에 config로 고정한다.
 3. 정상 앞뒤 창 비교(P1 점검 B)는 보류 중이다.
 
 ## 12. 팀원 2 실행 안내
@@ -484,7 +485,7 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
 
 | 파일 | 뜻 |
 |---|---|
-| `windows.csv` | 창 목록입니다. 창 ID, 에피소드, 앵커 정의, 단계, 첫·끝 프레임, 프레임 수, stream_mode, 분석 포함 여부(100프레임 미만은 제외), 분산이 0이라 빠진 관절 |
+| `windows.csv` | 창 목록입니다. 창 ID, 에피소드, 앵커 정의, 단계, 첫·끝 프레임, 프레임 수, stream_mode, 분석 포함 여부(100프레임 미만은 제외), 분산이 0이라 빠진 관절. 끝의 4개 열(2026-12-29 추가, commit 6139605)은 pick 단계 경계입니다: `pick_start_frame`·`pick_end_frame`은 `episodes.jsonl`의 단계 경계(`phase_boundaries_s`)를 프레임으로 바꾼 값이고 `pick_end_frame`은 그 프레임을 포함하지 않습니다. `start_since_pick_s`는 창 첫 프레임이 pick 시작에서 몇 초 뒤인지, `pick_rel_start`는 같은 값을 pick 단계 길이로 나눈 상대 위치(0 = 시작, 1 = 끝)입니다. 시점을 맞춘 비교(11-2절)에 씁니다 |
 | `window_edges.csv` | 창마다 관절 쌍 406개의 r과 Fisher z입니다(창 × 406행) |
 | `window_features.csv` | 창마다 그래프 지표입니다. 전체 지표 6개(평균 군집, 전역 효율, 탐지 모듈성, 모듈 수, 모듈–부위 일치, 기준 그래프 거리)와 관절별 강도·매개·참여·군집(29 × 4). 기준 그래프 거리의 기준은 자기 에피소드를 뺀 정상 평균입니다 |
 | `group_r_<그래프 ID>.csv` | 집단 그래프의 29 × 29 r 행렬입니다(창별 Fisher z를 같은 가중으로 평균한 뒤 r로 되돌림) |
