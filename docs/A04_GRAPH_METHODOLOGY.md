@@ -1,6 +1,6 @@
 # A04 관절 관계 그래프 방법론 (팀원 2 전달용, 탐색 단계)
 
-작성: 팀원 4, 2026-12-28. 상태: **공통 프로필 합의 전 탐색 결과**. 여기의 수치는 확인 결과가 아니며, 합의한 프로필로 다시 계산한다.
+작성: 팀원 4, 2026-12-28. 갱신: 2026-12-29(그림, 구간 유사도, 실패 유형별 그래프, 팀원 2 요청 추가). 상태: **공통 프로필 합의 전 탐색 결과**. 여기의 수치는 확인 결과가 아니며, 합의한 프로필로 다시 계산한다.
 목적: 팀원 2의 정상 그래프(S04)와 팀원 4의 실패 그래프(A04)를 같은 방법으로 만들기 위해, 팀원 4가 쓴 방법과 결정이 필요한 항목을 정리한다.
 
 ## 1. 한눈에 보기
@@ -78,13 +78,23 @@
 | 그래프 특성 v1, 시뮬 | `20261228T114614Z-a04-graph-features-exploratory-sim-30c8a9db` | 01b8b1f |
 | 그래프 특성 v2(민감도 확장), 실측 | `20261228T115406Z-a04-graph-features-exploratory-v2-real-cb9edb22` | 174596e |
 | 그래프 특성 v2(민감도 확장), 시뮬 | `20261228T115437Z-a04-graph-features-exploratory-v2-sim-9e7ffa14` | 174596e |
+| 구간 유사도, 실측 | `20261229T002428Z-a04-window-similarity-exploratory-real-45138fdf` | 75ac641 |
+| 구간 유사도, 시뮬 | `20261229T002447Z-a04-window-similarity-exploratory-sim-0895ba89` | 75ac641 |
+| 실패 유형별 그래프, 실측 | `20261229T004307Z-a04-failure-type-graphs-exploratory-real-043b99e7` | fb2ef07 |
+| 실패 유형별 그래프, 시뮬 | `20261229T004337Z-a04-failure-type-graphs-exploratory-sim-f5557158` | fb2ef07 |
 
 ```bash
 uv run --locked python -m g1_failure failure-relations --output-root <outputs>
 uv run --locked python -m g1_failure sim-failure-relations --config configs/a04_sim_failure_relations_fullbody_exploratory.json --output-root <outputs>
 uv run --locked python -m g1_failure graph-features --dataset real --config configs/a04_graph_features_exploratory_v2.json --output-root <outputs>
 uv run --locked python -m g1_failure graph-features --dataset sim --config configs/a04_graph_features_exploratory_v2.json --output-root <outputs>
+uv run --locked python -m g1_failure window-similarity --dataset real --output-root <outputs>
+uv run --locked python -m g1_failure window-similarity --dataset sim --output-root <outputs>
+uv run --locked python -m g1_failure failure-type-graphs --dataset real --output-root <outputs>
+uv run --locked python -m g1_failure failure-type-graphs --dataset sim --output-root <outputs>
 ```
+- 구간 유사도 config: `configs/a04_window_similarity_exploratory.json`. 실패 유형별 config: `configs/a04_failure_type_graphs_exploratory.json`. 둘 다 실행 전에 고정했고 SHA-256이 run.json에 있다.
+- 실패 유형별 run은 그림 배치만 고친 뒤 다시 돌린 것이다. 첫 run(`…-real-4f9fdabd`, `…-sim-3471bf06`, commit 2d56f8a)과 수치 파일이 바이트 단위로 같다.
 
 - 시뮬 생성은 `uv run --locked --group sim python -m g1_failure sim-generate`로 한다(브랜치 `feat/sim-full-body-log`). `--group sim`이 없으면 모든 run이 오류로 끝난다.
 - 그래프 특성 run은 같은 입력에서 수치 파일이 바이트 단위로 같게 다시 나온다(확인함).
@@ -117,7 +127,13 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
    - 엣지 두께: `Weight`
 4. Filters: Edge Weight 범위(예: \|r\| ≥ 0.3)를 걸고, 차이 그래프는 `nbs_component` ≥ 0만 남긴다.
 5. Preview에서 PNG/SVG로 내보낸다. `.gephi` 파일과 함께 run 폴더 밖 승인 경로에 두고 해시를 기록한다.
-- 이 환경에는 Gephi가 설치돼 있지 않아, 파일 생성과 형식 검사(XML 파싱, networkx 읽기, 계약 스키마)까지만 했다. Gephi 버전은 연 사람이 기록한다.
+- Gephi 데스크톱은 쓰지 않았다. 그림은 두 가지로 만들었다(2026-12-29).
+  - matplotlib: `python -m g1_failure.graph.graph_feature_viz <그래프 특성 run 폴더> <real|sim>`이 GEXF의 좌표·색을 그대로 써서 run 폴더 안 새 `viz/`에 그린다.
+  - Gephi Toolkit 0.11.4(공식 GitHub 릴리스 jar, SHA-256 `2a2f8226…5afa`, 저장소 밖에 둠), OpenJDK 21:
+    `java -cp <jar> scripts/gephi/GephiPreviewExport.java <run_dir> <jar> [출력 폴더] [형식]`.
+    run 폴더 안 새 `viz_gephi/`에 SVG·PDF·PNG를 쓰고, jar 해시·Java 버전·설정을 `manifest.json`에 남긴다.
+  - PNG는 화면이 있어야 나온다. `-Djava.awt.headless=true`로는 SVG·PDF만 나온다.
+- 엣지 색은 r(집단 그래프) 또는 t(차이 그래프)의 부호다. 차이 그래프의 빨강은 "실패에서 Fisher z가 더 큼"이며, \|r\|이 커졌다는 뜻이 아니다(실측 19쌍 중 11쌍만 일치).
 
 ## 9. 탐색 결과 요약 (합의 전, 인용 금지)
 최종 run은 v2 config(`configs/a04_graph_features_exploratory_v2.json`)로 돌렸다.
@@ -147,6 +163,45 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
 
 **비교 수:** 대비마다 전체 6개와 노드 116개, NBS 임계값 3개다. 민감도 행 수는 run 폴더의 `sensitivity_*.csv`를 본다. 원인은 미확정이다.
 
+### 9-2. 구간 유사도 그래프 (2026-12-29 추가)
+- 질문: 관절 하나하나가 아니라 행동 구간(창) 전체끼리 관절 관계가 얼마나 닮았는가.
+- 방법: 창 하나의 406쌍 Fisher z 벡터를 만들고, 두 창의 유사도 = 두 벡터의 Pearson r로 정의한다. 그림은 k-NN(k=5) 그래프와 고전 MDS 좌표다(결정적).
+- 주 검정(실측):
+  - P1: 같은 상태(실패끼리, 재파지끼리)가 다른 상태보다 더 닮는가. 에피소드 안에서 상태를 바꾸는 순열을 썼다.
+  - P2: 같은 에피소드의 두 창이 다른 에피소드보다 더 닮는가.
+- 주 검정(시뮬): P1은 계열 안 라벨 순열, P2는 계열 신호(같은 계열끼리 더 닮는가)다.
+
+| 데이터 | P1 같은 상태 | P2 |
+|---|---|---|
+| 실측 | +0.046, Holm p 0.0002. 모든 민감도에서 유지, 에피소드 하나씩 제외 시 +0.039 ~ +0.053 | 같은 에피소드 +0.010, Holm p 0.53 |
+| 시뮬(합성) | +0.002, Holm p 0.62. 추세 0차(p 0.016)와 들기 창(p 0.003)에서만 작음, 계열 하나씩 제외 시 모두 n.s. | 같은 계열 +0.111, Holm p 0.0002, 유지 |
+
+- 실측 평균 유사도: 실패끼리 0.186, 재파지끼리 0.234, 실패–재파지(다른 에피소드) 0.165, 같은 에피소드 실패–재파지 0.174, 정상끼리 약 0.31.
+- 실측은 창 길이와 평균 유사도의 상관이 ρ 0.35다. 실패 창이 짧은 편이라 길이가 일부 섞일 수 있다(구간 길이 통제 민감도로는 유지).
+- 실측 해석 범위: 실패 상태와 재파지 상태가 구간 단위로 구분된다는 관측이다. 실패가 항상 재파지보다 먼저 오므로 순서 효과와 분리되지 않는다. 원인은 미확정이다.
+
+### 9-3. 실패 유형별 그래프 (2026-12-29 추가)
+- 유형 정의(실행 전 config 고정):
+  - 실측: 첫 실패 시도의 영상 판정 manner(taxonomy v1). NO_REACH 10개와 CONTACT(EMPTY_CLOSE·SLIP_OR_DROP·INDUCED_RELEASE를 묶음) 7개 짝이다. 하위 유형은 짝이 2–3개라 기술 통계만 냈다.
+  - 시뮬: 실패 라벨 7개. 유형이 섭동 계열과 묶여 있어 같은 계열 안 비교만 주 결과로 본다. NO_CONTACT는 같은 계열에 성공이 없어 보조 비교만 했다.
+- 비교와 결과:
+
+| 비교 | 결과 |
+|---|---|
+| 실측 R1/R2: 유형별 실패 대 재파지, 유형 간 차이(전체 지표 6개) | Holm 통과 없음. 가장 작은 p는 CONTACT 모듈성 +0.014(p 0.043, Holm 0.26) |
+| 실측 R3: 같은 유형의 실패 창끼리 더 닮는가 | +0.017, p 0.17. 대조(재파지 창) −0.021, p 0.22. 창 +0.5 s 이동에서만 p 0.046 |
+| 실측 보조: 유형별 실패 대 정상 | NO_REACH 기준 그래프 거리 +0.075, Holm 0.001(정상 절반 둘 다 유지). CONTACT는 Holm 0.050. 세션 차이가 섞인다 |
+| 시뮬 S1: 유형별 실패 대 성공(계열 안, 6유형) | Holm 통과 없음 |
+| 시뮬 S2: 같은 유형끼리 더 닮는가(계열 안, 162 run, 6계열) | +0.049, p ≤ 1/10001. 민감도와 계열 제외에서 유지. **창 앞 2 s만 쓰면 p 0.57로 사라진다** |
+| 시뮬 보조: 유형별 대 nominal 성공 | 13개 지표가 Holm 통과. 섭동 조건 차이가 섞인다 |
+| 실측–시뮬 대응: 실측 집단 그래프 대 시뮬 라벨 집단 그래프(Spearman, Mantel 노드 순열, BH) | 실측 실패·재파지는 시뮬 모든 라벨과 +0.11 ~ +0.20(q < 0.05). 유형끼리 맞는 짝은 없다. 실측 정상은 +0.04 ~ +0.09(n.s.) |
+
+- 시뮬 S2는 쥔 뒤 1 s 이후(들기 단계)에서만 나타난다. 시뮬 유형은 그 단계의 사건(미끄러짐, 떨어뜨림 등)으로 정해지므로, 같은 사건이 두 번 측정된 것일 수 있다.
+- 비교 수:
+  - 실측: 주 18, 유형 구조 2, 보조 12, 민감도 행 124, 하나씩 제외 행 12.
+  - 시뮬: 주 36, 유형 구조 1, 보조 42, 민감도 행 469, 대응 32칸.
+- 원인은 미확정이다.
+
 ## 10. 팀원 2와 맞춰야 할 것
 1. 정상 집단: 정상 64(8건 모두 제외) 또는 69(6·7·36만 제외).
 2. 주 창: 닫힘 기준 창(B)과 pick 시작 창(A) 중 무엇을 주 창으로 할지.
@@ -158,3 +213,46 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
 8. 통계 블록(bootstrap·순열 횟수, 신뢰수준, seed)을 프로필에 둘지, 분석별 config에 둘지.
 9. 출력: 공통 계약 형식(Nodes/Edges CSV, GEXF, graph.json)에 노드 특성 열을 더할지. `mean_abs_error`를 채울 기준.
 10. 엔진: g1-graph-core에 경로·군집·커뮤니티·NBS를 넣을지. 지금은 팀원 4 저장소의 numpy 구현이다.
+
+## 11. 팀원 2에게 요청: 성공 행동 분석과 상호작용 분석 준비 (2026-12-29)
+다음 단계 계획은 다음과 같다.
+1. 팀원 2가 성공(정상 파지) 행동의 관절 관계 그래프를 분석한다(S04).
+2. 팀원 4가 그 결과와 실패 결과 사이에 상호작용이 있는지 본다.
+3. 그래프로 관계를 해석해도 되는지 함께 판단한다.
+
+아래 값은 제안이다. 공통 프로필의 DRAFT 값은 합의 전에 채우지 않는다.
+
+### 11-1. 성공 행동 분석에서 받고 싶은 산출물
+상호작용 분석은 창 단위로 맞대야 해서 집단 그래프만으로는 부족하다.
+
+| 산출물 | 내용 |
+|---|---|
+| 창 목록 | 창 ID, 에피소드 ID, 시작·끝 프레임, 앵커 정의, 단계, stream_mode, 창 길이 |
+| 창별 엣지 | 창마다 406쌍 r(또는 Fisher z). 관절 순서는 `configs/t1_1_envelope_v4_frozen.json`의 `parts`(29관절) |
+| 집단 그래프 | 공통 계약 형식(`docs/JOINT_GRAPH_CONTRACT.md`: Nodes/Edges CSV, GEXF, graph.json) |
+| 그래프 특성 | 쓴 지표의 정의와 값(이 문서 4절과 다르면 정의를 함께). 창별 값이 있으면 창별로 |
+| 실행 기록 | run.json(config SHA-256, commit, 입력 해시) |
+
+- 신호·창·추세 차수가 이 문서(2–3절)와 다르면 그 차이를 적어 주면 된다. 실패 쪽을 같은 설정으로 다시 계산한다.
+- 정상 집단은 10절 1번(64 또는 69)을 먼저 정한다. 지금 실패 쪽 기준 그래프는 64개다.
+- 파일 자체는 저장소에 올리지 않는다(`outputs/`는 git 제외). 승인 경로와 SHA-256으로 주고받는다.
+
+### 11-2. 상호작용 분석 계획 (팀원 4, 실행 전 config 고정)
+| 질문 | 비교 | 단위·검정 |
+|---|---|---|
+| Q1. 실패에서 바뀌는 관계가 성공 그래프의 강한 관계인가 | 성공 집단 그래프 \|r\|(406쌍) 대 실패−재파지 짝 차이 dz. 유형(NO_REACH/CONTACT)별로 다른가 | Spearman, Mantel 노드 순열. 유형 차이는 에피소드 라벨 순열 |
+| Q2. 재파지가 성공 쪽으로 돌아가는가, 유형마다 다른가 | 창마다 성공 기준 그래프와의 유사도(9-2 정의). 상태(실패/재파지) × 유형 상호작용 | 에피소드 안 짝 차이, 유형 간 라벨 순열 |
+| Q3. 성공 구조의 어떤 부분(부위·모듈)에서 차이가 모이는가 | 성공 그래프의 탐지 모듈·부위별로 Q1의 dz를 묶음 | 모듈 라벨 순열. 모듈 수만큼 Holm |
+| 시뮬 대조 | 같은 질문을 시뮬 성공·실패 유형으로(계열 안). 실측과 섞지 않는다 | run, 계열 안 순열 |
+
+- 실측 짝이 NO_REACH 10, CONTACT 7이라 상호작용 검정력은 낮다. 차이가 없을 때 "없다"고 말할 수 없다는 점을 미리 적어 둔다.
+- 5종 민감도(6절)와 비교 수를 함께 보고한다. 원인은 미확정으로 둔다.
+
+### 11-3. 그래프 관계로 해석해도 되는지 판단할 기준 (제안)
+아래를 통과하지 못한 그래프 지표는 "기술적 요약"으로만 쓰고, 관절 사이 관계로 해석하지 않는다.
+1. **재현성:** 성공 그래프를 에피소드 기준 반으로 나눈 두 그래프의 406쌍 Spearman과, 에피소드 하나씩 제외한 변동. 모듈은 반분 간 ARI로 본다.
+2. **무작위 대조:** 같은 관절 신호의 위상 무작위화(또는 창 안 시간 이동) 대리 신호로 만든 그래프와 차이가 나는가. 강도 보존 재배선 그래프와 군집·효율·모듈성이 다른가.
+3. **엣지 수준보다 나은가:** 전체·노드 지표의 차이가 엣지 평균 \|r\| 하나로 설명되는가(평균 \|r\|을 통제해도 남는가).
+4. **창 길이와 순서:** 창 길이 통제, 실패가 재파지보다 먼저 오는 순서 효과를 분리할 수 있는가.
+5. **제어기 구조:** 다리 목표가 조작자 SMPL 자세를 따르는 POSE 모드에서는(CLAUDE.md 연구 맥락), 관절 사이 상관이 제어기 입력 공변을 반영할 수 있다. 관계 해석은 "관측된 공변"까지로 한다.
+- 지금까지 실패 쪽에서 확인된 것은 1번 일부(에피소드 하나씩 제외)와 4번 일부(창 길이 민감도)다. 2·3번은 아직 하지 않았다.
