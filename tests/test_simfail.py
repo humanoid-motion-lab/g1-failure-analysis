@@ -240,6 +240,17 @@ def test_normal64_configs_change_only_the_reference_set():
     }
 
 
+def test_failure_check_ref64_changes_only_the_normal_side():
+    old = json.loads((ROOT / "configs" / "penalty_trash_failure_check_v4.json").read_text())
+    new = json.loads((ROOT / "configs" / "penalty_trash_failure_check_v4_ref64.json").read_text())
+    validate("penalty-failure-check-config", new)
+    assert new["judgements"]["sha256"] == old["judgements"]["sha256"]
+    assert new["normal_config"]["path"] == "configs/penalty_trash_normal_ref64.json"
+    same = ("run_label", "description", "judgements", "normal_config", "normal_summary")
+    keep = {k: v for k, v in old.items() if k not in same + ("limitations",)}
+    assert keep == {k: v for k, v in new.items() if k not in same + ("limitations",)}
+
+
 def test_failure_attempt_eval_and_holm():
     from g1_failure.simfail import real_failure as rf
 

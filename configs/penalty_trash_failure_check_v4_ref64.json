@@ -1,0 +1,77 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A06",
+  "run_label": "penalty-trash-failure-check-v4-ref64",
+  "data_category": "REAL_G1_FAILURE",
+  "description": "Normal-64 re-run of the v4 induced-failure check: identical targets (INDUCED_RELEASE excluded), window rule, groups, hypotheses, R7 percentile and sensitivity variants to configs/penalty_trash_failure_check_v4.json (SHA-256 80bdded1...). Only the normal side changes: R3/R4 thresholds from the normal-64 re-fit run, and the R7 hold floor and length-matched expectations from the same 64 reference episodes (exclusion read from the pinned normal config). The judgement file is the same (same SHA-256), referenced at its stored location. Fixed before the run; exploratory.",
+  "judgements": {
+    "path": "~/humanoid-wt-causes/outputs/A01/20261222T051508Z-judgement-merge-702c2aa6/merged_judgements.csv",
+    "sha256": "7c909ba1a72995f1b0123e9949455a3a7cd7e09a3a6614f956c63025be7113db"
+  },
+  "taxonomy": {
+    "path": "configs/taxonomy/failure_mode.json",
+    "sha256": "52dcf7fc7e3350e0922f198aaaf8831979e8be888b12d1ac7933f343fe347e48"
+  },
+  "failure_range": [
+    81,
+    117
+  ],
+  "normal_config": {
+    "path": "configs/penalty_trash_normal_ref64.json",
+    "sha256": "240183966d1e2bdec69ff25b327668312ca081e445133fa1618ecfb35af17d2e"
+  },
+  "normal_summary": {
+    "path": "outputs/A06/20261229T090756Z-penalty-trash-normal-ref64-0c7f2363/normal_recalibration_summary.json",
+    "sha256": "a8f2c18ce3d3fcdd51bd9fd5c784def2f4c19e3648ffe5641ec8c187cfee7049"
+  },
+  "split": {
+    "path": "configs/reference_split.json",
+    "sha256": "28a3cd5c2cae27492e020582b2dca2e3af235042b2b18d30dc846ae68ab812be"
+  },
+  "manner_groups": {
+    "lift_slip": [
+      "LIFTING/SLIP_OR_DROP"
+    ],
+    "loss": [
+      "SLIP_OR_DROP"
+    ],
+    "empty": [
+      "EMPTY_CLOSE",
+      "NO_REACH"
+    ]
+  },
+  "hypotheses": [
+    "lift_slip:R7",
+    "lift_slip:R3",
+    "loss:R7"
+  ],
+  "alpha": 0.05,
+  "settle_alternatives": [
+    0,
+    50
+  ],
+  "n_sim": 20000,
+  "seed": 20261228,
+  "limitations": [
+    "Exploratory: the candidates were chosen after the synthetic study and the Trash normal re-fit; three hypotheses (Holm), two other group-candidate pairs and four sensitivity variants are reported.",
+    "Normal and failure episodes come from different recording sessions; any difference may be a session difference.",
+    "Attempt windows are the judged clip windows; an attempt without a left-hand closure inside its window cannot be evaluated.",
+    "Episodes are the unit of inference; several attempts of one episode are not independent.",
+    "Thresholds are observable features only; the cause of a failure is undetermined.",
+    "Only three LIFTING/SLIP_OR_DROP attempts exist; the lift_slip hypotheses are descriptive at best (a p-value cannot fall far below the normal firing rate cubed).",
+    "R7 was redefined after the v2 result (post-hoc); its threshold uses normal data only, but the decision to refit was made after seeing failure firing.",
+    "R7 threshold is fitted on full normal holds (median about 18 s) and applied to short failure windows (2-3 s); the length-matched expectation accounts for this, the threshold itself is not window-specific.",
+    "INDUCED_RELEASE attempts (taxonomy v1: case description only) are excluded from all comparison groups.",
+    "Normal side is the agreed normal 64 (natural-failure case episodes excluded); v4 run 20261228T060859Z-penalty-trash-failure-check-v4-43be3682 keeps the 72-episode values."
+  ],
+  "window_rule": "active_or_rise",
+  "candidates": [
+    "R3",
+    "R4",
+    "R7"
+  ],
+  "r7_threshold": {
+    "source": "normal_reference_hold_floor",
+    "episode_pct": 5
+  }
+}
