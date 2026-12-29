@@ -205,7 +205,7 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
 - 원인은 미확정이다.
 
 ## 10. 팀원 2와 맞춰야 할 것
-1. 정상 집단: 정상 64(8건 모두 제외) 또는 69(6·7·36만 제외).
+1. 정상 집단: 합의됨(2026-12-29, 팀원 2·4): 정상 64(자연 실패 후보 8건 모두 제외). 69(6·7·36만 제외)는 검토했으나 채택하지 않음.
 2. 주 창: 닫힘 기준 창(B)과 pick 시작 창(A) 중 무엇을 주 창으로 할지.
 3. 기준선: 추종 편차에서 정상 참조 중앙값(같은 관절·단계·stream_mode)을 뺄지.
 4. 가중치와 부호: 그래프 특성에 \|r\|을 쓸지, 양·음을 나눈 그래프를 따로 볼지.
@@ -235,7 +235,7 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
 | 그래프 특성 | 이 문서 4절 정의의 창별 값과 집단 그래프 값 | `window_features.csv`, `group_graph_features.csv` |
 | 실행 기록 | run.json(config SHA-256, commit, 입력 해시) | `run.json` |
 
-- 정상 집단은 10절 1번(64 또는 69)을 먼저 정한다. 지금 실패 쪽 기준 그래프는 64개다.
+- 정상 집단은 64로 합의했다(10절 1번, 2026-12-29). 실패 쪽 기준 그래프와 같다.
 - 파일 자체는 저장소에 올리지 않는다(`outputs/`는 git 제외). 경로와 SHA-256으로 알려 준다.
 
 ### 11-2. 상호작용 분석 계획 (팀원 4, 실행 전 config 고정)
@@ -266,12 +266,12 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
 그래서 실패 쪽(A04)에서 쓴 방법을 그대로 쓰는 `success-graphs` 명령을 준비했습니다. 이 명령은 정상 참조 에피소드의 파지 창만 읽고, 실패 판정 자료는 읽지 않습니다. 신호, 창, 추세 차수, 상관 계산, 그래프 지표 정의는 실패 쪽 config(`configs/a04_failure_relations_exploratory.json`, `configs/a04_graph_features_exploratory_v2.json`)에서 그대로 가져오고 새로 정하지 않습니다.
 
 ### b) 시작 전에 함께 정할 것
-두 가지만 정해 주시면 됩니다. 기본값은 지금 실패 쪽 분석과 같은 값입니다.
+정상 집단은 합의됨: 64입니다(2026-12-29, 팀원 2·4). 참조 분할 72개에서 자연 실패 후보 8개(6, 7, 24, 36, 53, 56, 73, 76)를 모두 뺀 집단으로, 실패 쪽 기준 그래프와 같습니다. 69(6·7·36만 제외)는 검토했으나 채택하지 않았습니다. `normal_cohort`는 기본값 "64" 그대로 두시면 됩니다.
+
+아직 정할 항목은 주 창 하나입니다. 기본값은 지금 실패 쪽 분석과 같은 값입니다.
 
 | 항목 | 선택지 | 설명 |
 |---|---|---|
-| 정상 집단 (`normal_cohort`) | **64**(기본) | 참조 분할 72개에서 자연 실패 후보 8개(6, 7, 24, 36, 53, 56, 73, 76)를 모두 뺀 집단입니다. 실패 쪽 기준 그래프가 이 집단입니다. |
-| | 69 | 팀원 2의 C3 실패 3개(6, 7, 36)만 뺀 집단입니다. 에피소드가 많아지지만, 자연 실패 후보 5개가 섞일 수 있습니다. |
 | 주 창 (`primary_window`) | **B**(기본) | 손 명령이 닫히는 순간(상승 에지) 기준 −1 ~ +3 s, 4 s 창입니다. 파지 순간을 맞춰 비교합니다. |
 | | A | pick 단계 시작(걷기 끝)부터 최대 12 s 창입니다. 다가가기부터 들기까지 넓게 보지만, 창 길이가 에피소드마다 다릅니다. |
 
@@ -316,15 +316,15 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
    - **원본과 중간 파일은 저장소에 넣지 않습니다.** 저장소 밖(위 폴더)에 두고, 경로와 SHA-256으로만 가리킵니다. 데이터는 Apache-2.0이므로 다른 곳에 옮길 때는 데이터셋의 LICENSE를 함께 둡니다.
 
 ### d) 실행
-1. 기본값(정상 64, 창 B)이면 그대로 실행하시면 됩니다.
+1. 기본값(합의된 정상 64, 창 B)이면 그대로 실행하시면 됩니다.
    ```bash
    uv run --locked python -m g1_failure success-graphs --data-dir ~/.local/share/humanoid-motion-lab/success-inputs
    ```
-2. 69나 A를 고르셨다면 `configs/success_graphs.json`을 복사해 `normal_cohort`나 `primary_window`만 바꾸고, 커밋한 뒤 `--config`로 지정해 주세요. 명령은 커밋하지 않은 변경이 있으면 실행하지 않습니다. 결과에 남는 config SHA-256이 실행 전에 고정한 설정의 증거가 되기 때문입니다.
+2. 주 창으로 A를 고르셨다면 `configs/success_graphs.json`을 복사해 `primary_window`만 바꾸고, 커밋한 뒤 `--config`로 지정해 주세요. 명령은 커밋하지 않은 변경이 있으면 실행하지 않습니다. 결과에 남는 config SHA-256이 실행 전에 고정한 설정의 증거가 되기 때문입니다.
    ```bash
-   cp configs/success_graphs.json configs/success_graphs_n69.json   # normal_cohort를 "69"로 수정
-   git add configs/success_graphs_n69.json && git commit -m "config: success graphs, normal 69"
-   uv run --locked python -m g1_failure success-graphs --config configs/success_graphs_n69.json --data-dir ~/.local/share/humanoid-motion-lab/success-inputs
+   cp configs/success_graphs.json configs/success_graphs_window_a.json   # primary_window를 "A"로 수정
+   git add configs/success_graphs_window_a.json && git commit -m "config: success graphs, window A"
+   uv run --locked python -m g1_failure success-graphs --config configs/success_graphs_window_a.json --data-dir ~/.local/share/humanoid-motion-lab/success-inputs
    ```
 - 예상 실행 시간: 1분 이내입니다(팀원 4 환경에서 약 17초).
 - 결과는 `outputs/A04/<실행 시각>-success-graphs-n64-B-<무작위 8자>/`에 새 폴더로 생깁니다. 기존 폴더는 덮어쓰지 않습니다.
@@ -355,7 +355,7 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
 | 탐지 모듈 수 / 모듈–부위 일치(ARI) | 3 / 0.0945 |
 
 - 소수 넷째 자리까지 같으면 정상입니다. 컴퓨터에 따라 마지막 자리 몇 개가 다를 수 있어 파일 SHA-256은 같지 않을 수 있습니다.
-- 참고로 다른 선택지의 집단 그래프 평균 \|r\|은 정상 69·창 B가 0.1786(창 69개), 정상 64·창 A가 0.1845(창 64개)였습니다.
+- 참고로 정상 64·창 A의 집단 그래프 평균 \|r\|은 0.1845(창 64개)였습니다. 채택하지 않은 정상 69·창 B는 0.1786(창 69개)이었습니다.
 
 ### f) 결과 전달
 - 결과 폴더는 저장소에 올리지 않습니다(`outputs/`는 git에서 제외되어 있습니다).
