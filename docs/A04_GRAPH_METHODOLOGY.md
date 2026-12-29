@@ -1,6 +1,6 @@
 # A04 관절 관계 그래프 방법론 (팀원 2 전달용, 탐색 단계)
 
-작성: 팀원 4, 2026-12-28. 갱신: 2026-12-29(그림, 구간 유사도, 실패 유형별 그래프, 팀원 2 요청 추가). 상태: **공통 프로필 합의 전 탐색 결과**. 여기의 수치는 확인 결과가 아니며, 합의한 프로필로 다시 계산한다.
+작성: 팀원 4, 2026-12-28. 갱신: 2026-12-29(그림, 구간 유사도, 실패 유형별 그래프, 팀원 2 요청, 12절 실행 안내 추가). 상태: **공통 프로필 합의 전 탐색 결과**. 여기의 수치는 확인 결과가 아니며, 합의한 프로필로 다시 계산한다.
 목적: 팀원 2의 정상 그래프(S04)와 팀원 4의 실패 그래프(A04)를 같은 방법으로 만들기 위해, 팀원 4가 쓴 방법과 결정이 필요한 항목을 정리한다.
 
 ## 1. 한눈에 보기
@@ -223,19 +223,18 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
 아래 값은 제안이다. 공통 프로필의 DRAFT 값은 합의 전에 채우지 않는다.
 
 ### 11-1. 성공 행동 분석에서 받고 싶은 산출물
-상호작용 분석은 창 단위로 맞대야 해서 집단 그래프만으로는 부족하다.
+12절대로 `success-graphs` 명령을 돌리면 아래 형식으로 나온다. 상호작용 분석은 창 단위로 맞대야 해서 집단 그래프만으로는 부족하다.
 
-| 산출물 | 내용 |
-|---|---|
-| 창 목록 | 창 ID, 에피소드 ID, 시작·끝 프레임, 앵커 정의, 단계, stream_mode, 창 길이 |
-| 창별 엣지 | 창마다 406쌍 r(또는 Fisher z). 관절 순서는 `configs/t1_1_envelope_v4_frozen.json`의 `parts`(29관절) |
-| 집단 그래프 | 공통 계약 형식(`docs/JOINT_GRAPH_CONTRACT.md`: Nodes/Edges CSV, GEXF, graph.json) |
-| 그래프 특성 | 쓴 지표의 정의와 값(이 문서 4절과 다르면 정의를 함께). 창별 값이 있으면 창별로 |
-| 실행 기록 | run.json(config SHA-256, commit, 입력 해시) |
+| 산출물 | 내용 | 파일(12절 d) |
+|---|---|---|
+| 창 목록 | 창 ID, 에피소드 ID, 시작·끝 프레임, 앵커 정의, 단계, stream_mode, 창 길이 | `windows.csv` |
+| 창별 엣지 | 창마다 406쌍 r과 Fisher z. 관절 순서는 `configs/t1_1_envelope_v4_frozen.json`의 `parts`(29관절) | `window_edges.csv` |
+| 집단 그래프 | 공통 계약 형식(`docs/JOINT_GRAPH_CONTRACT.md`: Nodes/Edges CSV, GEXF, graph.json) | `gephi/<그래프 ID>/` |
+| 그래프 특성 | 이 문서 4절 정의의 창별 값과 집단 그래프 값 | `window_features.csv`, `group_graph_features.csv` |
+| 실행 기록 | run.json(config SHA-256, commit, 입력 해시) | `run.json` |
 
-- 신호·창·추세 차수가 이 문서(2–3절)와 다르면 그 차이를 적어 주면 된다. 실패 쪽을 같은 설정으로 다시 계산한다.
 - 정상 집단은 10절 1번(64 또는 69)을 먼저 정한다. 지금 실패 쪽 기준 그래프는 64개다.
-- 파일 자체는 저장소에 올리지 않는다(`outputs/`는 git 제외). 승인 경로와 SHA-256으로 주고받는다.
+- 파일 자체는 저장소에 올리지 않는다(`outputs/`는 git 제외). 경로와 SHA-256으로 알려 준다.
 
 ### 11-2. 상호작용 분석 계획 (팀원 4, 실행 전 config 고정)
 | 질문 | 비교 | 단위·검정 |
@@ -256,3 +255,113 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
 4. **창 길이와 순서:** 창 길이 통제, 실패가 재파지보다 먼저 오는 순서 효과를 분리할 수 있는가.
 5. **제어기 구조:** 다리 목표가 조작자 SMPL 자세를 따르는 POSE 모드에서는(CLAUDE.md 연구 맥락), 관절 사이 상관이 제어기 입력 공변을 반영할 수 있다. 관계 해석은 "관측된 공변"까지로 한다.
 - 지금까지 실패 쪽에서 확인된 것은 1번 일부(에피소드 하나씩 제외)와 4번 일부(창 길이 민감도)다. 2·3번은 아직 하지 않았다.
+
+## 12. 팀원 2 실행 안내
+이 절은 처음 보시는 분도 순서대로 따라 하실 수 있도록 썼습니다. 막히는 곳이 있으면 언제든 팀원 4에게 물어봐 주세요.
+
+### a) 이 작업의 목적
+성공(정상 파지) 그래프와 실패 그래프를 맞대어 보려면, 두 그래프를 같은 신호·같은 창·같은 계산으로 만들어야 합니다. 방법이 조금만 달라도 두 그래프의 차이가 행동의 차이인지 방법의 차이인지 구분할 수 없게 됩니다.
+그래서 실패 쪽(A04)에서 쓴 방법을 그대로 쓰는 `success-graphs` 명령을 준비했습니다. 이 명령은 정상 참조 에피소드의 파지 창만 읽고, 실패 판정 자료는 읽지 않습니다. 신호, 창, 추세 차수, 상관 계산, 그래프 지표 정의는 실패 쪽 config(`configs/a04_failure_relations_exploratory.json`, `configs/a04_graph_features_exploratory_v2.json`)에서 그대로 가져오고 새로 정하지 않습니다.
+
+### b) 시작 전에 함께 정할 것
+두 가지만 정해 주시면 됩니다. 기본값은 지금 실패 쪽 분석과 같은 값입니다.
+
+| 항목 | 선택지 | 설명 |
+|---|---|---|
+| 정상 집단 (`normal_cohort`) | **64**(기본) | 참조 분할 72개에서 자연 실패 후보 8개(6, 7, 24, 36, 53, 56, 73, 76)를 모두 뺀 집단입니다. 실패 쪽 기준 그래프가 이 집단입니다. |
+| | 69 | 팀원 2의 C3 실패 3개(6, 7, 36)만 뺀 집단입니다. 에피소드가 많아지지만, 자연 실패 후보 5개가 섞일 수 있습니다. |
+| 주 창 (`primary_window`) | **B**(기본) | 손 명령이 닫히는 순간(상승 에지) 기준 −1 ~ +3 s, 4 s 창입니다. 파지 순간을 맞춰 비교합니다. |
+| | A | pick 단계 시작(걷기 끝)부터 최대 12 s 창입니다. 다가가기부터 들기까지 넓게 보지만, 창 길이가 에피소드마다 다릅니다. |
+
+### c) 준비
+1. **브랜치 받기**
+   ```bash
+   git clone https://github.com/humanoid-motion-lab/g1-failure-analysis.git
+   cd g1-failure-analysis
+   git checkout analysis/a04-failure-relations-exploratory
+   ```
+2. **uv 환경 설치** (Python 3.12, 잠금 파일 그대로)
+   ```bash
+   uv sync --locked
+   ```
+3. **그래프 계산 엔진 받기**: 홈 폴더 바로 아래 `~/g1-graph-core`에 두고, 고정 commit으로 맞춰 주세요. 명령은 이 폴더가 깨끗한지(수정 없음)와 commit을 확인합니다.
+   ```bash
+   git clone https://github.com/humanoid-motion-lab/g1-graph-core.git ~/g1-graph-core
+   git -C ~/g1-graph-core checkout c9d55a8c7ff3626fd56c4896787e3166e3a32202
+   ```
+4. **데이터 받기**
+   - 데이터셋: `mncai/G1_Dex3_Trash_LocoManipulation`(Hugging Face, Apache-2.0), 고정 revision `353a0bfd9c375685de3076f60012db5425779005`.
+   - 명령이 직접 읽는 원본 파일은 에피소드 메타데이터(`meta/episodes.jsonl`, pick 단계 경계가 들어 있음) 하나입니다. 아래처럼 저장소 밖에 받아 주세요.
+     ```bash
+     mkdir -p ~/.local/share/humanoid-motion-lab/success-inputs
+     curl -L -o ~/.local/share/humanoid-motion-lab/success-inputs/episodes.jsonl \
+       https://huggingface.co/datasets/mncai/G1_Dex3_Trash_LocoManipulation/resolve/353a0bfd9c375685de3076f60012db5425779005/meta/episodes.jsonl
+     ```
+   - 나머지 두 파일은 원본에서 만든 중간 파일입니다. 이 저장소만으로는 다시 만들 수 없어서, 팀원 4가 전달 방법을 따로 알려 드립니다. 받으시면 같은 폴더에 두세요.
+
+     | 파일 | 내용 | 크기 |
+     |---|---|---|
+     | `standardized_joint_series.parquet` | 관절별 위치·목표 시계열(A02 표준화 결과) | 약 120 MB |
+     | `frame_channels.parquet` | 프레임별 stream_mode, 손 명령, URDF 범위 초과 표시(T1-0 결과) | 약 125 MB |
+
+   - 세 파일의 SHA-256이 아래와 같은지 확인해 주세요. 명령도 실행할 때 다시 확인하고, 다르면 멈춥니다.
+     ```bash
+     cd ~/.local/share/humanoid-motion-lab/success-inputs && sha256sum *
+     # 681ffce093efb10c0d7d3edd751b8cb92a2040c457fae59d33b075bef63580c6  episodes.jsonl
+     # 9ce2a625db64cf7a0c54a98b6ea0ca86725eec7f903b0ec2775ab6844240b510  frame_channels.parquet
+     # 351859eb33d9abc71209619f5209626001c0d559c0103d3c5d3fbe94a1bdae86  standardized_joint_series.parquet
+     ```
+   - **원본과 중간 파일은 저장소에 넣지 않습니다.** 저장소 밖(위 폴더)에 두고, 경로와 SHA-256으로만 가리킵니다. 데이터는 Apache-2.0이므로 다른 곳에 옮길 때는 데이터셋의 LICENSE를 함께 둡니다.
+
+### d) 실행
+1. 기본값(정상 64, 창 B)이면 그대로 실행하시면 됩니다.
+   ```bash
+   uv run --locked python -m g1_failure success-graphs --data-dir ~/.local/share/humanoid-motion-lab/success-inputs
+   ```
+2. 69나 A를 고르셨다면 `configs/success_graphs.json`을 복사해 `normal_cohort`나 `primary_window`만 바꾸고, 커밋한 뒤 `--config`로 지정해 주세요. 명령은 커밋하지 않은 변경이 있으면 실행하지 않습니다. 결과에 남는 config SHA-256이 실행 전에 고정한 설정의 증거가 되기 때문입니다.
+   ```bash
+   cp configs/success_graphs.json configs/success_graphs_n69.json   # normal_cohort를 "69"로 수정
+   git add configs/success_graphs_n69.json && git commit -m "config: success graphs, normal 69"
+   uv run --locked python -m g1_failure success-graphs --config configs/success_graphs_n69.json --data-dir ~/.local/share/humanoid-motion-lab/success-inputs
+   ```
+- 예상 실행 시간: 1분 이내입니다(팀원 4 환경에서 약 17초).
+- 결과는 `outputs/A04/<실행 시각>-success-graphs-n64-B-<무작위 8자>/`에 새 폴더로 생깁니다. 기존 폴더는 덮어쓰지 않습니다.
+
+| 파일 | 뜻 |
+|---|---|
+| `windows.csv` | 창 목록입니다. 창 ID, 에피소드, 앵커 정의, 단계, 첫·끝 프레임, 프레임 수, stream_mode, 분석 포함 여부(100프레임 미만은 제외), 분산이 0이라 빠진 관절 |
+| `window_edges.csv` | 창마다 관절 쌍 406개의 r과 Fisher z입니다(창 × 406행) |
+| `window_features.csv` | 창마다 그래프 지표입니다. 전체 지표 6개(평균 군집, 전역 효율, 탐지 모듈성, 모듈 수, 모듈–부위 일치, 기준 그래프 거리)와 관절별 강도·매개·참여·군집(29 × 4). 기준 그래프 거리의 기준은 자기 에피소드를 뺀 정상 평균입니다 |
+| `group_r_<그래프 ID>.csv` | 집단 그래프의 29 × 29 r 행렬입니다(창별 Fisher z를 같은 가중으로 평균한 뒤 r로 되돌림) |
+| `group_graph_features.csv`, `group_communities.csv` | 집단 그래프의 전체 지표와 관절별 탐지 모듈 |
+| `gephi/<그래프 ID>/` | 공통 계약 형식(`nodes.csv`, `edges.csv`, `graph.gexf`, `graph.json`)입니다 |
+| `gexf/<그래프 ID>.gexf` | Gephi에서 바로 열 수 있는 그림용 파일입니다(부위 색, 원형 좌표) |
+| `summary.json` | 창 수, 노드·쌍 수, 집단 그래프 평균 \|r\|, 지표 요약 |
+| `run.json` | 실행 기록입니다. commit, config와 입력 파일의 SHA-256, 명령, 환경, 점검 결과(PASS/FAIL) |
+
+### e) 결과가 맞게 나왔는지 확인하는 법
+기본값(정상 64, 창 B)으로 돌리셨다면 `summary.json`과 `run.json`에서 아래 값이 나와야 합니다. 팀원 4가 commit 1b7da33으로 돌린 값이며, 실패 쪽 기존 run(`…-v2-real-cb9edb22`)의 정상 기준 그래프와 406쌍 모두 같았습니다(최대 차이 0).
+
+| 확인할 값 | 나와야 하는 값 |
+|---|---|
+| `run.json`의 `results.status` | `PASS`(점검 3개 모두 PASS) |
+| 창 수 / 분석에 포함된 창 | 64 / 64 (제외 없음) |
+| 창 길이 | 168 ~ 200프레임, stream_mode는 모두 1 |
+| 노드 수 / 관절 쌍 수 | 29 / 406 |
+| 집단 그래프 평균 \|r\| | 0.1822 |
+| 집단 그래프 평균 군집 / 전역 효율 / 탐지 모듈성 | 0.1740 / 0.2313 / 0.1064 |
+| 탐지 모듈 수 / 모듈–부위 일치(ARI) | 3 / 0.0945 |
+
+- 소수 넷째 자리까지 같으면 정상입니다. 컴퓨터에 따라 마지막 자리 몇 개가 다를 수 있어 파일 SHA-256은 같지 않을 수 있습니다.
+- 참고로 다른 선택지의 집단 그래프 평균 \|r\|은 정상 69·창 B가 0.1786(창 69개), 정상 64·창 A가 0.1845(창 64개)였습니다.
+
+### f) 결과 전달
+- 결과 폴더는 저장소에 올리지 않습니다(`outputs/`는 git에서 제외되어 있습니다).
+- 대신 팀원 4에게 아래 세 가지를 알려 주세요.
+  1. 결과 폴더 경로(run ID)
+  2. `run.json`의 SHA-256(`sha256sum run.json`). `run.json` 안에 나머지 파일의 SHA-256이 모두 들어 있습니다
+  3. 고른 정상 집단과 창(예: 64, B)
+- 파일을 옮길 때는 팀원 4와 정한 경로로 옮기고, 받은 쪽에서 SHA-256을 다시 확인합니다.
+
+### g) 막히면
+- 설치, 데이터, 명령 오류, 결과 값이 위와 다를 때 모두 팀원 4에게 물어봐 주세요. 오류 메시지 전체와 `run.json`(있으면)을 함께 보내 주시면 빨리 확인할 수 있습니다.
