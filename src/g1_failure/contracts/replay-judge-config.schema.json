@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Judge replay config",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "description",
+    "replay_config",
+    "taxonomy",
+    "readme_rules",
+    "source_clips_run",
+    "review_root",
+    "reference_example",
+    "parallel",
+    "recheck",
+    "notice"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "analysis_id": {
+      "const": "A01"
+    },
+    "run_label": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "description": {
+      "type": "string"
+    },
+    "replay_config": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "taxonomy": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "readme_rules": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256",
+        "heading"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "heading": {
+          "type": "string",
+          "pattern": "^## "
+        }
+      }
+    },
+    "source_clips_run": {
+      "type": "object",
+      "required": [
+        "judge_folder",
+        "run_json",
+        "clip_map"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "judge_folder": {
+          "type": "string"
+        },
+        "run_json": {
+          "type": "object",
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        "clip_map": {
+          "type": "object",
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        }
+      }
+    },
+    "review_root": {
+      "type": "string"
+    },
+    "reference_example": {
+      "type": "object",
+      "required": [
+        "trial_folder",
+        "trial_run_json",
+        "episode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "trial_folder": {
+          "type": "string"
+        },
+        "trial_run_json": {
+          "type": "object",
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        },
+        "episode": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "parallel": {
+      "type": "object",
+      "required": [
+        "initial_workers",
+        "fallback_workers",
+        "probe_clips",
+        "serial_reference_seconds_per_frame",
+        "min_speedup_to_keep"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "initial_workers": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fallback_workers": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "probe_clips": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "serial_reference_seconds_per_frame": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "min_speedup_to_keep": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "recheck": {
+      "type": "object",
+      "required": [
+        "count",
+        "seed"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "notice": {
+      "type": "object",
+      "required": [
+        "file_name",
+        "search_roots"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "file_name": {
+          "type": "string",
+          "pattern": "^[^/]+\\.md$"
+        },
+        "search_roots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      }
+    }
+  }
+}

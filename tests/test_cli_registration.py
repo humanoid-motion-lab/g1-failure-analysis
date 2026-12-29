@@ -41,6 +41,11 @@ EXPECTED = sorted(
         "graph-null-checks",
         "p1-order-checks",
         "interaction-checks",
+        "review-replay",
+        "review-gui",
+        "sim-generate",
+        "sim-calibrate",
+        "penalty-normal-recalibrate",
     ]
 )
 
@@ -101,6 +106,9 @@ def test_failure_apply_reaches_the_judgement_gate(tmp_path):
         (["failure-apply"], cli.failure_apply, "run"),
         (["l1-reference"], cli.l1_reference, "run"),
         (["envelope-confirm"], cli.confirm, "run"),
+        (["sim-generate"], cli.sim_generate, "run"),
+        (["sim-calibrate"], cli.sim_calibrate, "run"),
+        (["penalty-normal-recalibrate"], cli.penalty_normal, "run"),
     ],
 )
 def test_handlers_return_without_falling_through(monkeypatch, argv, target, attribute):

@@ -1,0 +1,29 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A06",
+  "run_label": "sim-penalty-calibration",
+  "data_category": "SIM_FAILURE",
+  "description": "Calibrate event thresholds of penalty candidates on the synthetic box squeeze-lift runs. Thresholds from one half of the SUCCESS runs (sorted by run_id, alternating), false positives on the other half, swapped split reported as sensitivity. Exploratory: percentile choices and sustain times were chosen after a prototype on the same task.",
+  "generation_run": {"path": "outputs/A06/20261228T031401Z-sim-box-squeeze-e7ed1520", "derived_dir": "~/.local/share/humanoid-motion-lab/derived/sim-failures/20261228T031401Z-sim-box-squeeze-e7ed1520", "manifest_sha256": "d48ae70c36c84267de91a2288dfcc1aa4de8d65b3c482d20503129c55e89a6ce"},
+  "low_pct": 1,
+  "high_pct": 99,
+  "sustain_steps": 15,
+  "tilt_sustain_steps": 5,
+  "squeeze_end_steps": 25,
+  "contact_force_factor": 0.5,
+  "slip_fixed_m": 0.02,
+  "candidates": [
+    {"candidate_id": "R1_object_slip_in_hand", "signal": "object height relative to the mean palm height, change since lift start (privileged)", "observable_on_real_robot": "no (simulation / RL only)", "threshold_source": "fixed physical value 0.02 m; the success-p1 value moved between splits in the prototype", "real_data_evidence": "not measurable (no object pose in the real data)", "proposed_penalty_form": "continuous -w * max(0, slip_m - 0.02) plus a one-off event penalty", "limitations": "rigid box with pad contact; one task", "follow_up": "re-check with a deformable object and with the GEAR-SONIC controller"},
+    {"candidate_id": "R2_hand_contact_loss", "signal": "per-hand normal contact force on the object (privileged; tactile sensing on a real hand if available)", "observable_on_real_robot": "only with hand tactile or force sensing (absent in the analysed real data)", "threshold_source": "0.5 x success p1 of the per-hand minimum force during lift and hold, sustained 0.3 s", "real_data_evidence": "operator-side counterpart: real one-hand release in 9 of 13 bimanual slips (exploratory)", "proposed_penalty_form": "event penalty on first firing per grasp", "limitations": "force magnitude depends on the pad model", "follow_up": "validate against Dex3 tactile readings if a dataset with tactile data exists"},
+    {"candidate_id": "R3_load_loss_arm_residual", "signal": "minimum over arms of |arm joint target - measured| (rad)", "observable_on_real_robot": "yes (commanded vs measured joints)", "threshold_source": "success p1 of the minimum-side residual during lift and hold, sustained 0.3 s", "real_data_evidence": "same direction as the real one-hand release candidate (9 of 13 bimanual slips, exploratory)", "proposed_penalty_form": "event penalty; also usable as an IL failure-segment detector", "limitations": "arm gains and gravity compensation differ from the real G1 firmware", "follow_up": "recompute the threshold on real normal holds (Trash Dex3 data) before use"},
+    {"candidate_id": "R4_empty_grasp_residual", "signal": "arm residual over the last 0.5 s of the squeeze", "observable_on_real_robot": "yes", "threshold_source": "success p1 of the minimum-side residual at the end of the squeeze", "real_data_evidence": "real finger-residual empty close was weak (6 of 21, dataset-specific, exploratory)", "proposed_penalty_form": "event penalty at grasp commit", "limitations": "real signal was finger-based (BrainCo hand); here arm-based", "follow_up": "check the Dex3 finger residual in the Trash data"},
+    {"candidate_id": "R5_body_tilt", "signal": "pelvis tilt from the IMU gravity vector", "observable_on_real_robot": "yes", "threshold_source": "success p99 during squeeze, lift and hold, sustained 0.1 s", "real_data_evidence": "tilt during holds was not a failure signal in the real pillow data (exploratory)", "proposed_penalty_form": "soft shaping only; use a much larger value (e.g. 20 deg) for episode termination", "limitations": "carry-walking successes also tilt", "follow_up": "set the termination threshold from real normal walking data"},
+    {"candidate_id": "R6_short_hold_regrasp", "signal": "close-to-open duration and number of grasp attempts", "observable_on_real_robot": "yes", "threshold_source": "real normal holds p1 (2.2-4.9 s by task)", "real_data_evidence": "real short holds in 13 of 17 slips (inflated by candidate selection, exploratory)", "proposed_penalty_form": "count penalty per extra grasp attempt", "limitations": "selection bias in the real data; the scripted operator never regrasps", "follow_up": "needs a simulated policy that can regrasp"}
+  ],
+  "limitations": [
+    "Synthetic data (provenance simulated); not real robot failures.",
+    "Exploratory: thresholds and sustain times chosen after a prototype on the same task; six candidates compared.",
+    "Thresholds depend on the synthetic success variability (mass 0.7-1.3 kg, friction 0.8-1.2); recalibrate on real normal data before deployment.",
+    "Penalty weights cannot be derived from these data."
+  ]
+}

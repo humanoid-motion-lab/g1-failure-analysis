@@ -21,6 +21,9 @@ from g1_failure.causes import run as cause_run
 from g1_failure.graph.export import export_graph
 from g1_failure.preprocessing import t1_0
 from g1_failure.reference import calibrate, calibrate_v2, confirm
+from g1_failure.simfail import calibrate as sim_calibrate
+from g1_failure.simfail import generate as sim_generate
+from g1_failure.simfail import real_normal as penalty_normal
 from g1_failure.taxonomy import clips, consistency, review
 from g1_failure.validation import validate
 
@@ -145,8 +148,13 @@ def main(argv=None):
             "review-clips-config",
             "signal-consistency",
             "failure-application-config",
+            "replay-config",
+            "replay-judge-config",
             "reference-split",
             "envelope-config",
+            "sim-failure-config",
+            "sim-penalty-calibration-config",
+            "penalty-normal-recalibration-config",
         ),
     )
     checker.add_argument("path", type=Path)
@@ -340,9 +348,90 @@ def main(argv=None):
     )
     causes.add_argument("--output-root", type=Path, default=Path("outputs"))
     causes.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    replayer = commands.add_parser(
+        "review-replay",
+        help="Kinematic MuJoCo replay for judging support (needs: uv run --group replay)",
+    )
+    replayer.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="trial: configs/taxonomy/replay.json; judge: configs/taxonomy/replay_judge.json",
+    )
+    replayer.add_argument("--mode", choices=("trial", "judge"), default="trial")
+    replayer.add_argument("--output-root", type=Path, default=Path("outputs"))
+    replayer.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    gui_parser = commands.add_parser(
+        "review-gui", help="Local judging GUI on 127.0.0.1 (judge folder or replay-trial folder)"
+    )
+    gui_parser.add_argument("folder", type=Path)
+    gui_parser.add_argument("--port", type=int, default=8765)
+    gui_parser.add_argument(
+        "--gui-config", type=Path, default=Path("configs/taxonomy/review_gui.json")
+    )
+    sim_gen = commands.add_parser(
+        "sim-generate", help="Generate synthetic grasp runs with failure injection (MuJoCo)"
+    )
+    sim_gen.add_argument("--config", type=Path, default=Path("configs/sim_box_squeeze.json"))
+    sim_gen.add_argument("--output-root", type=Path, default=Path("outputs"))
+    sim_gen.add_argument("--derived-root", default=sim_generate.DEFAULT_DERIVED_ROOT)
+    sim_gen.add_argument("--workers", type=int, default=3)
+    sim_gen.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    sim_cal = commands.add_parser(
+        "sim-calibrate", help="Calibrate penalty-candidate thresholds on synthetic runs"
+    )
+    sim_cal.add_argument(
+        "--config", type=Path, default=Path("configs/sim_penalty_calibration.json")
+    )
+    sim_cal.add_argument("--output-root", type=Path, default=Path("outputs"))
+    sim_cal.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    pen_norm = commands.add_parser(
+        "penalty-normal-recalibrate",
+        help="Re-fit observable penalty thresholds on real normal episodes",
+    )
+    pen_norm.add_argument("--config", type=Path, default=Path("configs/penalty_trash_normal.json"))
+    pen_norm.add_argument("--output-root", type=Path, default=Path("outputs"))
+    pen_norm.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     args = parser.parse_args(command)
     if args.operation == "cause-features":
         print(cause_run.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "penalty-normal-recalibrate":
+        print(penalty_normal.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "sim-generate":
+        print(
+            sim_generate.run(
+                args.config,
+                args.output_root,
+                args.derived_root,
+                command,
+                args.lockfile,
+                args.workers,
+            )
+        )
+        return
+    if args.operation == "sim-calibrate":
+        print(sim_calibrate.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "review-gui":
+        from g1_failure.taxonomy import gui
+
+        gui.serve(args.folder, args.port, args.gui_config)
+        return
+    if args.operation == "review-replay":
+        if args.mode == "judge":
+            from g1_failure.replay import judge as replay_judge
+
+            config = args.config or Path("configs/taxonomy/replay_judge.json")
+            out, folder = replay_judge.judge(config, args.output_root, command, args.lockfile)
+            print(f"{out}\n{folder}")
+            return
+        from g1_failure.replay import run as replay_run
+
+        config = args.config or Path("configs/taxonomy/replay.json")
+        out, videos = replay_run.trial(config, args.output_root, command, args.lockfile)
+        print(f"{out}\n{videos}")
         return
     if args.operation == "l1-reference":
         print(l1_reference.run(args.config, args.output_root, command, args.lockfile))

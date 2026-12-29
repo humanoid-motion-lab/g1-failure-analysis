@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Penalty-candidate calibration on synthetic grasp runs",
+  "type": "object",
+  "required": ["schema_version", "analysis_id", "run_label", "data_category", "description", "generation_run", "low_pct", "high_pct", "sustain_steps", "tilt_sustain_steps", "squeeze_end_steps", "contact_force_factor", "slip_fixed_m", "candidates", "limitations"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A06"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "data_category": {"const": "SIM_FAILURE"},
+    "description": {"type": "string", "minLength": 1},
+    "generation_run": {
+      "type": "object",
+      "required": ["path", "derived_dir", "manifest_sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "derived_dir": {"type": "string", "minLength": 1},
+        "manifest_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
+    "low_pct": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 50},
+    "high_pct": {"type": "number", "exclusiveMinimum": 50, "exclusiveMaximum": 100},
+    "sustain_steps": {"type": "integer", "minimum": 1},
+    "tilt_sustain_steps": {"type": "integer", "minimum": 1},
+    "squeeze_end_steps": {"type": "integer", "minimum": 1},
+    "contact_force_factor": {"type": "number", "exclusiveMinimum": 0},
+    "slip_fixed_m": {"type": "number", "exclusiveMinimum": 0},
+    "candidates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["candidate_id", "signal", "observable_on_real_robot", "threshold_source", "real_data_evidence", "proposed_penalty_form", "limitations", "follow_up"],
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {"type": "string", "pattern": "^R[0-9]+_[a-z_]+$"},
+          "signal": {"type": "string", "minLength": 1},
+          "observable_on_real_robot": {"type": "string", "minLength": 1},
+          "threshold_source": {"type": "string", "minLength": 1},
+          "real_data_evidence": {"type": "string", "minLength": 1},
+          "proposed_penalty_form": {"type": "string", "minLength": 1},
+          "limitations": {"type": "string", "minLength": 1},
+          "follow_up": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "limitations": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}
+  }
+}
