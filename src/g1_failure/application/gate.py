@@ -21,7 +21,7 @@ def sha256(path):
 
 def load_judgements(merged_path, taxonomy_path, expected_taxonomy_sha, failure_range, require_all):
     """Return (rows, episodes) from the merged judgement file, or raise FailureDataLocked."""
-    merged_path = Path(merged_path)
+    merged_path = Path(merged_path).expanduser()
     if not merged_path.is_file():
         raise FailureDataLocked(
             f"judgement file {merged_path} not found; failure episodes stay locked"

@@ -159,6 +159,17 @@ def fires(f, t, c):
     }
 
 
+def restrict_reference(split, c):
+    """Copy of the split without the config's reference_exclude episodes (reference role only)."""
+    drop = set(c.get("reference_exclude", {}).get("episodes", []))
+    if not drop:
+        return split
+    missing = sorted(drop - set(split["reference"]))
+    if missing:
+        raise ValueError(f"reference_exclude episodes not in the reference role: {missing}")
+    return {**split, "reference": [e for e in split["reference"] if e not in drop]}
+
+
 def rate(rows, key):
     return f"{sum(r[key] for r in rows)}/{len(rows)}"
 
@@ -168,7 +179,8 @@ def run(config_path, output_root, command, lockfile):
     validate("penalty-normal-recalibration-config", c)
     if sha256(c["split"]["path"]) != c["split"]["sha256"]:
         raise ValueError("reference split SHA-256 differs from the config")
-    split = load_split(c["split"]["path"])
+    split_full = load_split(c["split"]["path"])
+    split = restrict_reference(split_full, c)
     root = Path(c["dataset"]["root"]).expanduser()
     sums = dict(
         reversed(line.split(None, 1))
@@ -236,6 +248,7 @@ def run(config_path, output_root, command, lockfile):
         "episode_firing": firing,
         "sim_thresholds_for_comparison": c["sim_thresholds"],
         "n_reference": len(ref),
+        "reference_excluded": sorted(set(split_full["reference"]) - set(split["reference"])),
         "n_confirm": len(conf),
         "stream_modes": modes,
         "hold_s_reference": {

@@ -18,6 +18,14 @@
       "type": "object", "required": ["path", "sha256"], "additionalProperties": false,
       "properties": {"path": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}
     },
+    "reference_exclude": {
+      "description": "Optional: reference-role episodes left out of fitting and of the reference firing rates (the split file itself is unchanged).",
+      "type": "object", "required": ["episodes", "reason"], "additionalProperties": false,
+      "properties": {
+        "episodes": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 1, "uniqueItems": true},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    },
     "fps": {"type": "number", "exclusiveMinimum": 0},
     "left_arm_joints": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 1},
     "left_finger_joints": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 1},

@@ -1,0 +1,73 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A06",
+  "run_label": "penalty-trash-normal-ref64",
+  "data_category": "UNKNOWN",
+  "description": "Re-fit the real-robot-observable penalty candidates (R3 load loss, R4 empty grasp, R5 body tilt, R6 short hold / regrasp) on Trash Dex3 normal demonstrations. Thresholds from the 72 reference episodes; firing rates on the 9 video-reviewed confirm episodes are held out. Normal episodes have episode-level outcome UNKNOWN (grasp segments judged SUCCESS on video for the confirm set), hence data_category UNKNOWN. Failure episodes 81-117 are not read. Exploratory: definitions were adapted from the simulated task after seeing four reference episodes (one-handed left grasp, large trunk tilt while picking from the floor). Normal-64 re-run: identical signals, windows, percentiles and modes to configs/penalty_trash_normal.json (SHA-256 9c061229...); only the reference set changes (72 -> 64, natural-failure case episodes excluded). Fixed before the run.",
+  "dataset": {
+    "id": "mncai/G1_Dex3_Trash_LocoManipulation",
+    "revision": "353a0bfd9c375685de3076f60012db5425779005",
+    "root": "~/.local/share/humanoid-motion-lab/raw/353a0bf"
+  },
+  "split": {
+    "path": "configs/reference_split.json",
+    "sha256": "28a3cd5c2cae27492e020582b2dca2e3af235042b2b18d30dc846ae68ab812be"
+  },
+  "reference_exclude": {
+    "episodes": [
+      6,
+      7,
+      24,
+      36,
+      53,
+      56,
+      73,
+      76
+    ],
+    "reason": "Normal group agreed with team member 2 as 64 episodes: the 8 natural-failure case episodes (docs/analysis/NATURAL_FAILURE_CASES.md on feat/judge-folders) are left out of the reference role. Confirm role (9) unchanged."
+  },
+  "fps": 50,
+  "left_arm_joints": [
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21
+  ],
+  "left_finger_joints": [
+    22,
+    23,
+    24,
+    25,
+    27,
+    28
+  ],
+  "debounce_frames": 5,
+  "settle_frames": 25,
+  "close_check_frames": [
+    25,
+    50
+  ],
+  "low_pct": 1,
+  "high_pct": 99,
+  "episode_low_pct": 5,
+  "sustain_frames": 15,
+  "tilt_sustain_frames": 5,
+  "min_frames_per_mode": 500,
+  "sim_thresholds": {
+    "run": "outputs/A06/20261228T034405Z-sim-penalty-calibration-9f7e6e10",
+    "R3_load_loss_arm_residual_rad": 0.0515,
+    "R4_empty_grasp_residual_rad": 0.047,
+    "R5_body_tilt_deg": 6.3131
+  },
+  "limitations": [
+    "Normal demonstrations only: these are false-alarm-side thresholds; detection on real failures is not measured because the induced failure episodes stay locked until judging is complete.",
+    "R3 and R4 here use the left arm and left Dex3 fingers (one-handed grasp); the simulation used the minimum over two arms and an arm residual for R4, so values are not directly comparable.",
+    "action.wbc is an unclipped PD target; residual levels are relative to the normal reference, not absolute tracking errors.",
+    "The hand-close signal (teleop.left_hand_joints) defines the hold; in taxonomy v1 it is an alignment signal only, so R6 is a separate exploratory candidate.",
+    "Thresholds are per stream_mode where at least min_frames_per_mode frames exist; four candidates and several modes compared.",
+    "Reference set is the agreed normal 64 (72 minus 8 natural-failure case episodes); the 72-episode values of run 20261228T034958Z-penalty-trash-normal-78727c3e are kept as the previous values."
+  ]
+}

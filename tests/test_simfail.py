@@ -217,6 +217,29 @@ def test_normal_recalibration_fixture():
     )
 
 
+def test_reference_exclude_restricts_reference_only():
+    from g1_failure.simfail import real_normal as rn
+
+    split = {"reference": [1, 2, 3, 4], "confirm": [9], "forbidden_range": [81, 117]}
+    assert rn.restrict_reference(split, {}) is split
+    out = rn.restrict_reference(split, {"reference_exclude": {"episodes": [2, 4], "reason": "x"}})
+    assert out["reference"] == [1, 3] and out["confirm"] == [9]
+    assert split["reference"] == [1, 2, 3, 4]
+    with pytest.raises(ValueError, match="not in the reference role"):
+        rn.restrict_reference(split, {"reference_exclude": {"episodes": [9], "reason": "x"}})
+
+
+def test_normal64_configs_change_only_the_reference_set():
+    old = json.loads((ROOT / "configs" / "penalty_trash_normal.json").read_text())
+    new = json.loads((ROOT / "configs" / "penalty_trash_normal_ref64.json").read_text())
+    validate("penalty-normal-recalibration-config", new)
+    assert new["reference_exclude"]["episodes"] == [6, 7, 24, 36, 53, 56, 73, 76]
+    same = ("run_label", "description", "reference_exclude", "limitations")
+    assert {k: v for k, v in old.items() if k not in same} == {
+        k: v for k, v in new.items() if k not in same
+    }
+
+
 def test_failure_attempt_eval_and_holm():
     from g1_failure.simfail import real_failure as rf
 

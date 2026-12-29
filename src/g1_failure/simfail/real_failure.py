@@ -236,7 +236,7 @@ def run(config_path, output_root, command, lockfile):
     )
     if sha256(c["judgements"]["path"]) != c["judgements"]["sha256"]:
         raise ValueError("judgement file SHA-256 differs from the config")
-    split = load_split(c["split"]["path"])
+    split = rn.restrict_reference(load_split(c["split"]["path"]), nc)
     root = Path(nc["dataset"]["root"]).expanduser()
     sums = {}
     for line in (root / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
@@ -330,6 +330,7 @@ def run(config_path, output_root, command, lockfile):
         w.writeheader()
         w.writerows(main_rows)
     summary = {
+        "reference_excluded": sorted(nc.get("reference_exclude", {}).get("episodes", [])),
         "n_attempts": len(main_rows),
         "n_episodes": len(episodes),
         "attempts_without_closure": sum(not r["closure"] for r in main_rows),
