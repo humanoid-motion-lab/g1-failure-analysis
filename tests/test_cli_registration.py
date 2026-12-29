@@ -40,6 +40,7 @@ EXPECTED = sorted(
         "success-graphs",
         "graph-null-checks",
         "p1-order-checks",
+        "interaction-checks",
     ]
 )
 

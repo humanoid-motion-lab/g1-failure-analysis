@@ -11,6 +11,7 @@ commands=(
   success-graphs
   graph-null-checks
   p1-order-checks
+  interaction-checks
 )
 for command in "${commands[@]}"; do
   uv run --locked python -m g1_failure "$command" --help > /dev/null

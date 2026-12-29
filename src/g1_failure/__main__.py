@@ -311,6 +311,21 @@ def main(argv=None):
     )
     p1_order.add_argument("--output-root", type=Path, default=Path("outputs"))
     p1_order.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    interaction = commands.add_parser(
+        "interaction-checks",
+        help="A04 exploratory interaction M1/M2: timing-matched induced failure vs normal success",
+    )
+    interaction.add_argument(
+        "--config", type=Path, default=Path("configs/a04_interaction_exploratory.json")
+    )
+    interaction.add_argument(
+        "--success-run",
+        type=Path,
+        required=True,
+        help="team member 2's success-graphs run folder (format-checked before the run)",
+    )
+    interaction.add_argument("--output-root", type=Path, default=Path("outputs"))
+    interaction.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     l1_builder = commands.add_parser(
         "l1-reference", help="Fix the L1 operator normal reference from normal episodes only"
     )
@@ -377,6 +392,18 @@ def main(argv=None):
         from g1_failure.graph import p1_order_checks
 
         print(p1_order_checks.run(args.config, args.output_root, command, args.lockfile))
+        return
+    if args.operation == "interaction-checks":
+        from g1_failure.graph import interaction_checks
+
+        try:
+            out = interaction_checks.run(
+                args.config, args.success_run, args.output_root, command, args.lockfile
+            )
+        except interaction_checks.InputFormatError as error:
+            print(error, file=sys.stderr)
+            raise SystemExit(2) from None
+        print(out)
         return
     if args.operation == "failure-type-graphs":
         from g1_failure.graph import failure_type_graphs
