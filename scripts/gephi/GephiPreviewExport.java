@@ -9,7 +9,9 @@
 //
 // Run (single-file source launch, no compiled classes kept):
 //   java -Djava.awt.headless=true -cp <gephi-toolkit-all.jar> \
-//     scripts/gephi/GephiPreviewExport.java <run_dir> <gephi-toolkit-all.jar>
+//     scripts/gephi/GephiPreviewExport.java <run_dir> <gephi-toolkit-all.jar> [out_folder] [formats]
+// out_folder defaults to viz_gephi, formats to svg,pdf,png (e.g. "viz_gephi_png png" for a PNG-only
+// export on a display, run without -Djava.awt.headless=true).
 // The jar lives outside the repository and is never committed.
 
 import java.awt.Color;
@@ -106,9 +108,11 @@ public class GephiPreviewExport {
     public static void main(String[] args) throws Exception {
         File run = new File(args[0]);
         File jar = new File(args[1]);
-        File out = new File(run, "viz_gephi");
+        String outName = args.length > 2 ? args[2] : "viz_gephi";
+        String[] formats = (args.length > 3 ? args[3] : "svg,pdf,png").split(",");
+        File out = new File(run, outName);
         if (!out.mkdir()) {
-            throw new IllegalStateException("viz_gephi exists or cannot be made: never overwrite");
+            throw new IllegalStateException(outName + " exists or cannot be made: never overwrite");
         }
         File[] inputs = new File(run, "gexf").listFiles((d, n) -> n.endsWith(".gexf"));
         Arrays.sort(inputs);
@@ -124,7 +128,7 @@ public class GephiPreviewExport {
                 Workspace ws = open(gexf);
                 int[] counts = style(ws, difference, nbsOnly);
                 graphs.add("{\"figure\": " + q(stem) + ", \"nodes\": " + counts[0] + ", \"edges\": " + counts[1] + "}");
-                for (String ext : new String[] {"svg", "pdf", "png"}) {
+                for (String ext : formats) {
                     File f = new File(out, stem + "." + ext);
                     if (f.exists()) {
                         throw new IllegalStateException("exists: " + f);
@@ -155,6 +159,8 @@ public class GephiPreviewExport {
         sb.append("  \"gephi_toolkit_jar\": " + q(jar.getName()) + ",\n");
         sb.append("  \"gephi_toolkit_jar_sha256\": " + q(sha256(jar)) + ",\n");
         sb.append("  \"java_version\": " + q(System.getProperty("java.version")) + ",\n");
+        sb.append("  \"formats\": " + q(String.join(",", formats)) + ",\n");
+        sb.append("  \"display\": " + q(String.valueOf(System.getenv("DISPLAY"))) + ",\n");
         sb.append("  \"headless\": " + q(String.valueOf(java.awt.GraphicsEnvironment.isHeadless())) + ",\n");
         sb.append("  \"settings\": {");
         for (int i = 0; i < SETTINGS.length; i++) {
@@ -168,7 +174,7 @@ public class GephiPreviewExport {
         sb.append("\n  ],\n  \"outputs\": [");
         for (int i = 0; i < written.size(); i++) {
             File f = written.get(i);
-            sb.append(i == 0 ? "\n" : ",\n").append("    {\"path\": " + q("viz_gephi/" + f.getName()) + ", \"sha256\": " + q(sha256(f)) + "}");
+            sb.append(i == 0 ? "\n" : ",\n").append("    {\"path\": " + q(outName + "/" + f.getName()) + ", \"sha256\": " + q(sha256(f)) + "}");
         }
         sb.append("\n  ],\n  \"failed\": [" + String.join(", ", failed) + "]\n}\n");
         File manifest = new File(out, "manifest.json");
