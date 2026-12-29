@@ -132,6 +132,10 @@ Gephi에서 여는 순서(`docs/GEPHI_WORKFLOW.md`를 따른다):
   - Gephi Toolkit 0.11.4(공식 GitHub 릴리스 jar, SHA-256 `2a2f8226…5afa`, 저장소 밖에 둠), OpenJDK 21:
     `java -cp <jar> scripts/gephi/GephiPreviewExport.java <run_dir> <jar> [출력 폴더] [형식]`.
     run 폴더 안 새 `viz_gephi/`에 SVG·PDF·PNG를 쓰고, jar 해시·Java 버전·설정을 `manifest.json`에 남긴다.
+- 읽기 쉬운 그림(2026-12-29 추가): `python -m g1_failure.graph.readable_figures <run 폴더> …`가 이미 있는 run 파일로 다시 그려 run 폴더 안 새 `viz_readable/`에 쓴다. 새 통계는 계산하지 않는다.
+  - 관절 그래프는 406쌍 중 가장 강한 25쌍만 그리고, 차이 그래프는 차이 점수 \|t\| > 3인 쌍만 따로 그린다. 관절 이름과 지표 이름은 쉬운 한국어로 바꿨다(예: `global_efficiency` → 전체 연결 효율, `left_hip_pitch` → 왼 엉덩이·앞뒤).
+  - 대리 신호 검정은 지표마다 실제 값(점)과 비교 범위(평균 ± 2SD 막대)를 그리고 판정을 말로 적는다. 실패 대 다시 잡기 비교와 실패 유형 비교는 "차이 있음/없음" 표로 그린다.
+  - 구간 유사도 지도는 같은 고전 MDS 좌표를 쓰고, 가장 닮은 구간 2개와만 잇고 번호 라벨은 뺐다.
   - PNG는 화면이 있어야 나온다. `-Djava.awt.headless=true`로는 SVG·PDF만 나온다.
 - 엣지 색은 r(집단 그래프) 또는 t(차이 그래프)의 부호다. 차이 그래프의 빨강은 "실패에서 Fisher z가 더 큼"이며, \|r\|이 커졌다는 뜻이 아니다(실측 19쌍 중 11쌍만 일치).
 
