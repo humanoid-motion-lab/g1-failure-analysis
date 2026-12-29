@@ -218,6 +218,25 @@ def m1_verdict(p_holm, sign, sens_signs, matched_ok, alpha):
     return "차이 불안정"
 
 
+M1_YES, M1_NO = "차이 있음(잠정)", "차이 확인 안 됨"
+JOINT_SESSION = "세션·자세 차이와 구분되지 않음"
+JOINT_FAILURE = "실패와 관련된 차이 후보(시점 맞춤 한계 있음)"
+
+
+def combine_m1_m1c(m1_v, m1_coef, m1c_v, m1c_coef):
+    """Pre-registered reading of M1 with the session control M1c (v2 config).
+
+    M1 'difference (provisional)' with M1c 'difference (provisional)' of the same sign ->
+    not separable from the session / posture difference; M1 difference with M1c 'not shown' ->
+    failure-related candidate; anything else keeps the M1 verdict.
+    """
+    if m1_v == M1_YES and m1c_v == M1_YES and np.sign(m1_coef) == np.sign(m1c_coef):
+        return JOINT_SESSION
+    if m1_v == M1_YES and m1c_v == M1_NO:
+        return JOINT_FAILURE
+    return m1_v
+
+
 def m2_verdict(p, rho, sens_rhos, matched_ok, alpha):
     if not matched_ok:
         return "주 분석 안 함(기술 통계만)"
@@ -287,10 +306,16 @@ def run(config_path, success_run, output_root, command, lockfile):
     # 2. signals
     with paths["failure_application_segments"].open(encoding="utf-8") as handle:
         segs = [r for r in csv.DictReader(handle) if r["criterion"] == "B" and r["anchor_frame"]]
-    first_rows = {}
+    first_rows, regrasp_anchor = {}, {}
     for r in segs:
         if r["kind"] == "failure_attempt" and r["attempt"] and int(float(r["attempt"])) == 1:
             first_rows[int(r["episode"])] = r
+        if r["kind"] == "regrasp":
+            e, a = int(r["episode"]), int(float(r["anchor_frame"]))
+            regrasp_anchor[e] = min(a, regrasp_anchor.get(e, a))
+    m1c_cfg = cfg.get("session_control")
+    if not m1c_cfg:
+        regrasp_anchor = {}
     type_of_manner = {m: g for g, ms in ftc["real_types"]["groups"].items() for m in ms}
     finputs = {k: fr.expand(v["path"]) for k, v in frozen["inputs"].items()}
     meta = data.read_meta(finputs["episodes_jsonl"])
@@ -298,7 +323,7 @@ def run(config_path, success_run, output_root, command, lockfile):
         finputs["a02_parquet"],
         finputs["frame_channels"],
         meta,
-        sorted(set(first_rows) | set(cohort)),
+        sorted(set(first_rows) | set(regrasp_anchor) | set(cohort)),
         frozen["joints"],
         fps,
         (),
@@ -309,6 +334,9 @@ def run(config_path, success_run, output_root, command, lockfile):
         a = int(float(r["anchor_frame"]))
         spans = po.closure_spans(eps[e].hand_closed, eps[e].frame, debounce)
         anchors[("failure", e)] = (a, po.release_after(spans, a))
+    for e, a in regrasp_anchor.items():
+        spans = po.closure_spans(eps[e].hand_closed, eps[e].frame, debounce)
+        anchors[("regrasp", e)] = (a, po.release_after(spans, a))
     for e in cohort:
         cr = fr.closure_release(eps[e], spec_b)
         if cr is not None:
@@ -336,6 +364,7 @@ def run(config_path, success_run, output_root, command, lockfile):
 
     primary = windows_for({})
     fail_eps = sorted(e for s, e in primary if s == "failure")
+    reg_eps = sorted(e for s, e in primary if s == "regrasp")
 
     # 3. checks
     with check_path.open(encoding="utf-8") as handle:
@@ -345,6 +374,13 @@ def run(config_path, success_run, output_root, command, lockfile):
             if r["group"] == "failure_first"
         }
     fail_match = {e: primary[("failure", e)]["n_frames"] for e in fail_eps} == ref
+    with check_path.open(encoding="utf-8") as handle:
+        ref_reg = {
+            int(r["episode"]): int(r["n_frames"])
+            for r in csv.DictReader(handle)
+            if r["group"] == "regrasp_first"
+        }
+    reg_match = {e: primary[("regrasp", e)]["n_frames"] for e in reg_eps} == ref_reg
     norm_eps = sorted(succ_win)
     diff_r = max(
         float(np.nanmax(np.abs(primary[("normal", e)]["r"] - succ_r[succ_win[e]["window_id"]])))
@@ -407,8 +443,8 @@ def run(config_path, success_run, output_root, command, lockfile):
         iu = np.triu_indices(len(joint_ids), k=1)
         return gf.fisher_z(r)[iu]
 
-    def m1(rows, f_eps, n_eps, n_perm, seed, with_p=True):
-        keys = [("failure", e) for e in f_eps] + [("normal", e) for e in n_eps]
+    def m1(rows, f_eps, n_eps, n_perm, seed, with_p=True, side="failure"):
+        keys = [(side, e) for e in f_eps] + [("normal", e) for e in n_eps]
         label = np.array([1.0] * len(f_eps) + [0.0] * len(n_eps))
         cov = [
             np.array([rows[k]["n_frames"] for k in keys], float),
@@ -556,20 +592,56 @@ def run(config_path, success_run, output_root, command, lockfile):
             loo_m2.append(r2["spearman"])
             loo_rows.append(row)
 
+    # M1c session control (v2 config): first regrasp windows vs all normal windows
+    m1c_rows, m1c_loo_rows, m1c_verdicts = [], [], {}
+    m1c_design = {}
+    if m1c_cfg:
+        m1c_rows = m1(prim_rows, reg_eps, norm_eps, n_main, seed + 50000, side="regrasp")
+        loo_c = {n: [] for n in names}
+        for e in reg_eps:
+            r1 = m1(prim_rows, [x for x in reg_eps if x != e], norm_eps, 0, 0, False, "regrasp")
+            row = {"left_out_episode": e}
+            for r in r1:
+                loo_c[r["feature"]].append(r["coef_failure"])
+                row[f"m1c_coef:{r['feature']}"] = r["coef_failure"]
+            m1c_loo_rows.append(row)
+        for r in m1c_rows:
+            m1c_verdicts[r["feature"]] = (
+                m1_verdict(r["p_holm"], r["coef_failure"], loo_c[r["feature"]], True, alpha),
+                r["coef_failure"],
+            )
+        lab = np.array([1.0] * len(reg_eps) + [0.0] * len(norm_eps))
+        since = np.array(
+            [prim_rows[("regrasp", e)]["since"] for e in reg_eps]
+            + [prim_rows[("normal", e)]["since"] for e in norm_eps]
+        )
+        m1c_design = {
+            "n_regrasp": len(reg_eps),
+            "n_normal": len(norm_eps),
+            "regrasp_since_range_s": [float(since[lab == 1].min()), float(since[lab == 1].max())],
+            "normal_since_range_s": [float(since[lab == 0].min()), float(since[lab == 0].max())],
+            "corr_label_since": float(np.corrcoef(lab, since)[0, 1]),
+        }
+
     verdicts = []
     for r in m1_rows or [
         {"feature": n, "p_holm": float("nan"), "coef_failure": float("nan")} for n in names
     ]:
         signs = sens_m1_signs[r["feature"]] + loo_m1[r["feature"]]
-        verdicts.append(
-            {
-                "test": "M1",
-                "item": r["feature"],
-                "coef_failure": r["coef_failure"],
-                "p_holm": r["p_holm"],
-                "verdict": m1_verdict(r["p_holm"], r["coef_failure"], signs, matched_ok, alpha),
-            }
-        )
+        v1 = m1_verdict(r["p_holm"], r["coef_failure"], signs, matched_ok, alpha)
+        row = {
+            "test": "M1",
+            "item": r["feature"],
+            "coef_failure": r["coef_failure"],
+            "p_holm": r["p_holm"],
+            "verdict": v1,
+        }
+        if m1c_cfg:
+            vc, cc = m1c_verdicts[r["feature"]]
+            row["m1c_verdict"] = vc
+            row["m1c_coef_regrasp"] = cc
+            row["joint_reading"] = combine_m1_m1c(v1, r["coef_failure"], vc, cc)
+        verdicts.append(row)
     m2_p, m2_rho = m2_row.get("p", float("nan")), m2_row.get("spearman", float("nan"))
     verdicts.append(
         {
@@ -601,6 +673,8 @@ def run(config_path, success_run, output_root, command, lockfile):
         ("m1_by_type_descriptive.csv", type_rows),
         ("sensitivity.csv", sens_rows),
         ("leave_one_out.csv", loo_rows),
+        ("m1c_session_control.csv", m1c_rows),
+        ("m1c_leave_one_out.csv", m1c_loo_rows),
         ("verdict.csv", verdicts),
     ):
         if rows:
@@ -613,8 +687,10 @@ def run(config_path, success_run, output_root, command, lockfile):
         "n_matched_normal_relative": len(rel_matched),
         "primary_tested": matched_ok,
         "m2": m2_row,
+        "m1c_design": m1c_design,
         "comparisons": {
             "m1_tests": len(names) if matched_ok else 0,
+            "m1c_tests": len(m1c_rows),
             "m2_tests": 1 if matched_ok else 0,
             "sensitivity_rows": len(sens_rows),
             "leave_one_out_rows": len(loo_rows),
@@ -632,6 +708,17 @@ def run(config_path, success_run, output_root, command, lockfile):
             "primary normal windows recomputed from the signals equal team member 2's",
             normal_same,
             f"max |r| difference {diff_r:.2e}, frames and start times equal {frames_same}",
+        ),
+        *(
+            [
+                (
+                    "first regrasp window lengths equal the null-check run",
+                    reg_match,
+                    f"{len(reg_eps)} windows",
+                )
+            ]
+            if m1c_cfg
+            else []
         ),
         (
             "recomputed normal features equal window_features.csv",

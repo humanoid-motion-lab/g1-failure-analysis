@@ -142,3 +142,28 @@ def test_verdict_rules():
     assert ic.m2_verdict(0.01, -0.4, [0.1], True, 0.05) == "관련 불안정"
     assert ic.in_range(1.46, 1.46, 4.82) and not ic.in_range(4.83, 1.46, 4.82)
     assert not ic.in_range(None, 0, 1)
+
+
+def test_v2_config_validates_and_keeps_v1():
+    """The v2 config adds only M1c and the documented fields (reads configs only, no data)."""
+    root = Path(__file__).resolve().parents[1]
+    v1 = json.loads((root / "configs/a04_interaction_exploratory.json").read_text("utf-8"))
+    v2 = json.loads((root / "configs/a04_interaction_exploratory_v2.json").read_text("utf-8"))
+    validate("interaction-config", v2)
+    changed = {k for k in v2 if v2.get(k) != v1.get(k)}
+    assert changed == {"run_label", "description", "session_control", "limitations"}
+    assert v2["limitations"][: len(v1["limitations"])] == v1["limitations"]
+    assert v2["description"].startswith(v1["description"])
+    bad = dict(v2, session_control=dict(v2["session_control"], comparison="other"))
+    with pytest.raises(ValidationError):
+        validate("interaction-config", bad)
+
+
+def test_combine_m1_m1c_rules():
+    yes, no, uns = ic.M1_YES, ic.M1_NO, "차이 불안정"
+    assert ic.combine_m1_m1c(yes, 0.3, yes, 0.1) == ic.JOINT_SESSION
+    assert ic.combine_m1_m1c(yes, 0.3, yes, -0.1) == yes
+    assert ic.combine_m1_m1c(yes, -0.3, no, 0.0) == ic.JOINT_FAILURE
+    assert ic.combine_m1_m1c(yes, 0.3, uns, 0.2) == yes
+    assert ic.combine_m1_m1c(no, 0.0, yes, 0.2) == no
+    assert ic.combine_m1_m1c(uns, 0.1, no, 0.0) == uns
