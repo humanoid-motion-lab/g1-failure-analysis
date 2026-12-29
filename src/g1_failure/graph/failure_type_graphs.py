@@ -212,8 +212,12 @@ def sim_analysis(ctx, variant, cfg, st, gc, min_pairs, families_override=None):
 
 
 # ---- figures ---------------------------------------------------------------------------------
-def _caption(fig, lines):
-    fig.text(0.5, 0.01, "\n".join(lines), ha="center", va="bottom", fontsize=8.5, linespacing=1.6)
+def _caption(fig, lines, width=None):
+    import textwrap
+
+    width = width or max(60, int(fig.get_figwidth() * 13))
+    wrapped = [w for line in lines for w in textwrap.wrap(line, width)]
+    fig.text(0.5, 0.01, "\n".join(wrapped), ha="center", va="bottom", fontsize=8.5, linespacing=1.6)
 
 
 def _save(fig, stem, written):
@@ -233,10 +237,10 @@ def fig_type_graphs(out, gexf_paths, titles, notes, written, stem="fig1_type_gra
     cols = min(4, n)
     rows = int(np.ceil(n / cols))
     fig = plt.figure(figsize=(4.2 * cols, 4.4 * rows + 1.6))
-    h = (1 - 0.2) / rows
+    h = (1 - 0.24) / rows
     for k, ((g, pos, color), title) in enumerate(zip(graphs, titles, strict=True)):
         r, c = divmod(k, cols)
-        ax = fig.add_axes([c / cols + 0.005, 1 - 0.07 - (r + 1) * h, 1 / cols - 0.01, h - 0.03])
+        ax = fig.add_axes([c / cols + 0.005, 1 - 0.12 - (r + 1) * h, 1 / cols - 0.01, h - 0.04])
         ax.set_title(title, fontsize=9)
         for u, v, d in sorted(g.edges(data=True), key=lambda e: abs(e[2]["r"])):
             t = abs(d["r"]) / w_max
@@ -300,9 +304,9 @@ def gviz_feature(n):
 def fig_type_similarity(out, panels, notes, written):
     """panels: [(title, s, types, strata or None, result)] -> same-type vs cross-type boxes."""
     plt = base_fig.plt
-    fig = plt.figure(figsize=(4.2 * len(panels) + 1, 6.4))
+    fig = plt.figure(figsize=(max(7.5, 5.0 * len(panels) + 1), 7.0))
     for k, (title, s, types, strata, res) in enumerate(panels):
-        ax = fig.add_axes([0.06 + k / len(panels), 0.3, 1 / len(panels) - 0.09, 0.58])
+        ax = fig.add_axes([0.1 / len(panels) + k / len(panels), 0.3, 0.85 / len(panels), 0.5])
         types = np.asarray(types)
         strata = np.zeros(len(types)) if strata is None else np.asarray(strata)
         same = (types[:, None] == types[None, :]) & (strata[:, None] == strata[None, :])
@@ -316,7 +320,10 @@ def fig_type_similarity(out, panels, notes, written):
             ax.scatter(i + rng.uniform(-0.15, 0.15, len(v)), v, s=4, alpha=0.3, color="0.3")
         ax.set_xticks([1, 2])
         ax.set_xticklabels([f"같은 유형\n(쌍 {len(vals[0])})", f"다른 유형\n(쌍 {len(vals[1])})"])
-        ax.set_title(f"{title}\n차이 {res['difference']:+.3f}, p {res['p']:.4f}", fontsize=9)
+        import textwrap
+
+        head = "\n".join(textwrap.wrap(title, 45))
+        ax.set_title(f"{head}\n차이 {res['difference']:+.3f}, p {res['p']:.4f}", fontsize=9)
         ax.set_ylabel("구간 유사도")
         ax.grid(axis="y", alpha=0.3)
     fig.suptitle("실패 유형이 같으면 관절 관계 그래프가 더 닮는가", fontsize=11)
