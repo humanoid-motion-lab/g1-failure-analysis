@@ -1,0 +1,71 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A06",
+  "run_label": "penalty-trash-failure-check-v2",
+  "data_category": "REAL_G1_FAILURE",
+  "description": "v2 of the induced-failure check, defined after v1 (run 20261228T052517Z-penalty-trash-failure-check-5a757da9) found that the three LIFTING/SLIP_OR_DROP attempts have no left-hand closure rising inside their judged windows. Window rule active_or_rise: a closure already active at the window start is used (carried in), R4 is not evaluated for such attempts. New candidate R7 (slip in hand): left Dex3 finger residual sustained 0.3 s below the normal empty-grasp threshold during the hold window; expected normal firing length-matched. R3/R4 thresholds unchanged from the normal re-fit run. Fixed before the first v2 run; exploratory.",
+  "judgements": {
+    "path": "outputs/A01/20261222T051508Z-judgement-merge-702c2aa6/merged_judgements.csv",
+    "sha256": "7c909ba1a72995f1b0123e9949455a3a7cd7e09a3a6614f956c63025be7113db"
+  },
+  "taxonomy": {
+    "path": "configs/taxonomy/failure_mode.json",
+    "sha256": "52dcf7fc7e3350e0922f198aaaf8831979e8be888b12d1ac7933f343fe347e48"
+  },
+  "failure_range": [
+    81,
+    117
+  ],
+  "normal_config": {
+    "path": "configs/penalty_trash_normal.json",
+    "sha256": "9c061229ee3c4263a1c7f84427449f94339cdd20626d6fee7c63121fb6d5cac2"
+  },
+  "normal_summary": {
+    "path": "outputs/A06/20261228T034958Z-penalty-trash-normal-78727c3e/normal_recalibration_summary.json",
+    "sha256": "4f22536cb14d8da4d7d76f5cebc0f0e9431373c60df4a91cf9ccf97116be322f"
+  },
+  "split": {
+    "path": "configs/reference_split.json",
+    "sha256": "28a3cd5c2cae27492e020582b2dca2e3af235042b2b18d30dc846ae68ab812be"
+  },
+  "manner_groups": {
+    "lift_slip": [
+      "LIFTING/SLIP_OR_DROP"
+    ],
+    "loss": [
+      "SLIP_OR_DROP",
+      "INDUCED_RELEASE"
+    ],
+    "empty": [
+      "EMPTY_CLOSE",
+      "NO_REACH"
+    ]
+  },
+  "hypotheses": [
+    "lift_slip:R7",
+    "lift_slip:R3",
+    "loss:R7"
+  ],
+  "alpha": 0.05,
+  "settle_alternatives": [
+    0,
+    50
+  ],
+  "n_sim": 20000,
+  "seed": 20261228,
+  "limitations": [
+    "Exploratory: the candidates were chosen after the synthetic study and the Trash normal re-fit; three hypotheses (Holm), two other group-candidate pairs and four sensitivity variants are reported.",
+    "Normal and failure episodes come from different recording sessions; any difference may be a session difference.",
+    "Attempt windows are the judged clip windows; an attempt without a left-hand closure inside its window cannot be evaluated.",
+    "Episodes are the unit of inference; several attempts of one episode are not independent.",
+    "Thresholds are observable features only; the cause of a failure is undetermined.",
+    "Only three LIFTING/SLIP_OR_DROP attempts exist; the lift_slip hypotheses are descriptive at best (a p-value cannot fall far below the normal firing rate cubed).",
+    "R7 reuses the R4 empty-grasp threshold (normal p5 of the close-check mean) as a per-frame level; it was not fitted on normal holds as a sustained event."
+  ],
+  "window_rule": "active_or_rise",
+  "candidates": [
+    "R3",
+    "R4",
+    "R7"
+  ]
+}

@@ -1,0 +1,11 @@
+type_id,label_ko,sim_box_squeeze,trash_dex3,wbt_brainco,penalty_rl,penalty_il_real
+F1_REACH_FAIL,닿지 못함,0,17,6,privileged hand-object distance (not calibrated here),R4_empty_grasp_finger_residual (if the hand closes); R7_finger_closure_while_holding
+F2_EMPTY_GRASP,빈손 쥠,26,6,4,R2_hand_contact_loss (design choice: simulator label uses the same signal); R1_object_slip_in_hand (design choice: simulator label uses the same signal),R4_empty_grasp_finger_residual; R7_finger_closure_while_holding
+F3_SLIP_AT_CLOSE,닫는 중 미끄러짐,0,5,0,R2_hand_contact_loss,R4_empty_grasp_finger_residual; R7_finger_closure_while_holding
+F4_SLIP_AT_LIFT,드는 중 미끄러짐,100,3,9,R1_object_slip_in_hand (design choice: simulator label uses the same signal); R2_hand_contact_loss (design choice: simulator label uses the same signal),R7_finger_closure_while_holding (insufficient real evidence)
+F5_DROP_AFTER_LIFT,든 뒤 떨어뜨림,57,0,8,R1_object_slip_in_hand (design choice: simulator label uses the same signal); R2_hand_contact_loss (design choice: simulator label uses the same signal),R8_bimanual_release_lag (bimanual tasks); R7_finger_closure_while_holding
+F6_RELEASE,놓아버림,0,2,6,case description only (taxonomy v1: INDUCED_RELEASE excluded from failure-mode comparison),case description only
+F7_ONE_HAND_LOSS,한 손 이탈(양손 과제),19,0,0,R2_hand_contact_loss (design choice: simulator label uses the same signal); R3_load_loss_arm_residual,R8_bimanual_release_lag; R3_load_loss_arm_residual on hold (no Trash cases of this type)
+F8_BALANCE_LOSS,균형 상실,15,0,0,R5_body_tilt (termination; design choice: FALL label uses the same tilt signal); R2_hand_contact_loss,"R5_body_tilt as termination only, threshold above normal maximum"
+F9_OBJECT_TOPPLE,물체 넘어짐,7,0,0,R1_object_slip_in_hand,
+F10_INCOMPLETE_LIFT,덜 들림,17,0,0,task progress term (not a penalty candidate here),
