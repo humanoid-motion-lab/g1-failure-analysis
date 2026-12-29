@@ -67,6 +67,23 @@ def window_bounds(ep, mask):
     return int(f[0]), int(f[-1]), int(mask.sum()), modes
 
 
+def pick_columns(ep, first_frame, fps):
+    """Pick-phase boundaries of the episode (episodes.jsonl phase_boundaries_s, as the
+    analysis uses them; pick_end is exclusive) and the window start relative to them."""
+    span = ep.pick_end - ep.pick_start
+    if first_frame is None:
+        since, rel = None, None
+    else:
+        since = round((first_frame - ep.pick_start) / fps, 4)
+        rel = round((first_frame - ep.pick_start) / span, 4) if span > 0 else None
+    return {
+        "pick_start_frame": int(ep.pick_start),
+        "pick_end_frame": int(ep.pick_end),
+        "start_since_pick_s": since,
+        "pick_rel_start": rel,
+    }
+
+
 def window_masks(ctx, criterion):
     """{episode: mask} of the normal windows, as failure_relations.build_windows does."""
     w = ctx.config["windows"]
@@ -192,6 +209,7 @@ def run(config_path, output_root, command, lockfile, data_dir=None):
                 "stream_modes": "|".join(map(str, modes)),
                 "kept": kept,
                 "invalid_joints": "|".join(ctx.joint_ids[k] for k in wc.invalid_joints),
+                **pick_columns(ep, first, ctx.fps),
             }
         )
         windows.append(wc)

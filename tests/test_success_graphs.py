@@ -38,6 +38,20 @@ def test_window_bounds_and_empty_window():
     assert sg.window_bounds(ep, np.zeros(10, bool)) == (None, None, 0, [])
 
 
+def test_pick_columns():
+    ep = SimpleNamespace(pick_start=250, pick_end=600)
+    cols = sg.pick_columns(ep, 350, 50)
+    assert cols == {
+        "pick_start_frame": 250,
+        "pick_end_frame": 600,
+        "start_since_pick_s": 2.0,
+        "pick_rel_start": round(100 / 350, 4),
+    }
+    empty = sg.pick_columns(ep, None, 50)
+    assert empty["start_since_pick_s"] is None and empty["pick_rel_start"] is None
+    assert empty["pick_start_frame"] == 250
+
+
 def test_edge_rows_cover_upper_triangle():
     r = np.corrcoef(np.random.default_rng(0).standard_normal((50, 4)).T)
     r[0, 1] = r[1, 0] = np.nan
