@@ -36,6 +36,12 @@ SOURCES = {
     "p1_order": "A04/20261229T050121Z-a04-p1-order-checks-exploratory-real-345ceaad",
     "success_graphs": "A04/20261229T051058Z-success-graphs-n64-B-3f5d5022",
     "envelope_v4": "A03/20261218T073936Z-t1-1-envelope-calibration-v4-b50632df",
+    "joint_offset": "A04/20261229T054521Z-a04-joint-offset-check-811fcbe0",
+}
+CLASS_KO = {
+    "SESSION_WIDE": "세션 전체의 일정한 어긋남으로 보임",
+    "FAILURE_ONLY": "실패 구간에 국한됨",
+    "NEITHER": "세션 전체 어긋남도, 실패 구간 국한도 아님",
 }
 SEGMENTS = Path(
     "~/humanoid-wt-causes/outputs/A03/20261222T051624Z-failure-application-v2-c047c3dc/segments.csv"
@@ -191,8 +197,116 @@ def fig1(ctx):
 
 
 # ---- figure 2 --------------------------------------------------------------------------------
+def ankle_facts(ctx):
+    """Right ankle roll by segment from the joint-offset-check run (no new statistics)."""
+    jo = ctx.src["joint_offset"]
+    summ = {
+        r["segment"]: r
+        for r in rows(use(ctx, jo / "summary.csv"))
+        if r["joint"] == "right_ankle_roll_joint"
+    }
+    ranked = rows(use(ctx, jo / "joints_ranked.csv"))
+    per = [
+        r for r in rows(use(ctx, jo / "per_episode.csv")) if r["joint"] == "right_ankle_roll_joint"
+    ]
+    low = {
+        g: (
+            sum(
+                float(r["mean_error_rad"]) < -0.15
+                for r in per
+                if r["group"] == g and r["segment"] == s
+            ),
+            sum(r["group"] == g and r["segment"] == s for r in per),
+        )
+        for g, s in (("induced", "failure"), ("normal", "normal_B"))
+    }
+    ra = next(r for r in ranked if r["joint"] == "right_ankle_roll_joint")
+    shifts = [abs(float(summ[s]["shift"])) for s in ("failure", "regrasp", "post_pick")]
+    f = {
+        "segments": {
+            s: {
+                k: summ[s][k]
+                for k in (
+                    "induced_mean_rad",
+                    "normal_mean_rad",
+                    "induced_frac_outside",
+                    "normal_frac_outside",
+                    "shift",
+                )
+            }
+            for s in summ
+        },
+        "class": ra["class"],
+        "shift_range": [min(shifts), max(shifts)],
+        "below_minus_0.15": low,
+        "session_wide_joints": [r["joint"] for r in ranked if r["class"] == "SESSION_WIDE"],
+        "failure_only_joints": [r["joint"] for r in ranked if r["class"] == "FAILURE_ONLY"],
+    }
+    check(
+        ctx,
+        "fig2 ankle line: no joint is SESSION_WIDE and right ankle roll is NEITHER in the offset run",
+        not f["session_wide_joints"] and ra["class"] == "NEITHER",
+        f"SESSION_WIDE {f['session_wide_joints']}, right ankle roll {ra['class']}",
+    )
+    ext = {
+        s: {
+            int(r["episode"])
+            for r in per
+            if r["group"] == "induced" and r["segment"] == s and float(r["mean_error_rad"]) < -0.15
+        }
+        for s in ("failure", "regrasp")
+    }
+    seg_rows = [r for r in rows(use(ctx, SEGMENTS)) if r["criterion"] == "B"]
+    dep = {}
+    for s, name in (("failure", "attempt1"), ("regrasp", "regrasp1")):
+        rr = [r for r in seg_rows if r["segment"] == name]
+        hit = [r for r in rr if r["right_leg_departed"] == "True"]
+        dep[s] = {
+            "n": len(rr),
+            "right_leg_departed": len(hit),
+            "departed_with_large_ankle_offset": sorted(
+                int(r["episode"]) for r in hit if int(r["episode"]) in ext[s]
+            ),
+            "departure_s": sorted(float(r["right_leg_departure_s"]) for r in hit),
+        }
+    f["envelope_right_leg"] = dep
+    allsum = rows(use(ctx, jo / "summary.csv"))
+    shifted = {}
+    for r in allsum:
+        if r["shifted"] == "True":
+            shifted.setdefault(r["segment"], []).append(r["joint"])
+    left = [
+        j
+        for j in {r["joint"] for r in allsum}
+        if j.startswith(("left_shoulder", "left_elbow", "left_wrist", "left_hand"))
+    ]
+    f["shifted_by_segment"] = shifted
+    f["left_arm_hand_shifted"] = {
+        sg: sorted(j for j in js if j in left) for sg, js in shifted.items()
+    }
+    times = dep["failure"]["departure_s"] + dep["regrasp"]["departure_s"]
+    f["departure_s_range"] = [min(times), max(times)]
+    check(
+        ctx,
+        "HTML ankle box statements match the offset run",
+        f["failure_only_joints"] == ["left_hand_thumb_1_joint", "left_hand_index_0_joint"]
+        and len(shifted.get("post_pick", [])) == 15
+        and not shifted.get("pre_pick")
+        and f["left_arm_hand_shifted"].get("post_pick")
+        == ["left_elbow_joint", "left_wrist_pitch_joint", "left_wrist_yaw_joint"]
+        and f["left_arm_hand_shifted"].get("failure")
+        == ["left_hand_index_0_joint", "left_hand_thumb_1_joint"]
+        and not f["left_arm_hand_shifted"].get("regrasp")
+        and min(times) > -1.0,
+        f"failure-only {f['failure_only_joints']}, post-pick shifted {len(shifted.get('post_pick', []))}, left arm/hand {f['left_arm_hand_shifted']}, departures {times}",
+    )
+    ctx.facts["right_ankle_roll"] = f
+    return f
+
+
 def fig2(ctx):
     types, first, seg = paired_types(ctx)
+    ak = ankle_facts(ctx)
     reps = {}
     for m in MANNERS:
         eps = sorted(e for e, v in types.items() if v == m)
@@ -292,10 +406,11 @@ def fig2(ctx):
             "관절: 창 안에서 정상 범위 밖 프레임 비율이 높은 4개.",
             f"파란 띠 = 정상 참조(envelope v4, 72개)의 같은 시점 중앙값 ± {BAND_K:g}×(1.4826×MAD + 0.001) "
             "(약 95%). 점선 = 손 닫힘, 점 = 닫힘 풀림, 회색 = 실패 시도 구간.",
-            "창 내내 일정하게 띠 밖에 있는 관절(예: 오른 발목·옆)은 실패 순간의 변화가 아니라 세션 차이"
-            "(유도 실패 81–117번은 다른 세션)일 수 있음.",
+            f"오른 발목·옆 점검: pick 전 차이 없음, 실패 창·재파지 창·pick 후에 같은 방향으로 약하게 어긋남(정상 퍼짐의 {ak['shift_range'][0]:.1f}-{ak['shift_range'][1]:.1f}배) "
+            f"→ {CLASS_KO[ak['class']]}. 대표 3개는 극단값(-0.15 rad 아래: 유도 {ak['below_minus_0.15']['induced'][0]}/{ak['below_minus_0.15']['induced'][1]}, "
+            f"정상 {ak['below_minus_0.15']['normal'][0]}/{ak['below_minus_0.15']['normal'][1]}).",
         ],
-        f"{SOURCES['envelope_v4']} (tracking_reference), failure-apply v2 segments",
+        f"{SOURCES['envelope_v4']} (tracking_reference), {SOURCES['joint_offset']}, failure-apply v2 segments",
     )
     _save(fig, ctx, "fig2_failure_traces")
     ctx.facts["representatives"] = reps
@@ -438,13 +553,35 @@ def fig4(ctx):
     )
     nbs = json.loads(use(ctx, g / "nbs.json").read_text(encoding="utf-8"))["3.0"]
     comp = max(nbs["components"], key=lambda c: c["size"])
+    nc = ctx.src["null_checks"]
+    cov = json.loads(use(ctx, nc / "summary.json").read_text(encoding="utf-8"))["nbs"][
+        "mean_abs_r_covariate"
+    ]
+    s2 = next(
+        r
+        for r in rows(use(ctx, nc / "sensitivity_contrasts.csv"))
+        if r["variant"] == "truncate_2s" and r["test"] == "nbs"
+    )
+    loo = [int(float(r["nbs_covariate_largest"])) for r in rows(use(ctx, nc / "leave_one_out.csv"))]
+    p2 = float(s2["mean_abs_r_covariate_p_fwer"])
+    check(
+        ctx,
+        "fig4 NBS line equals 9-4 (covariate largest 12, p 0.0024; 2 s p >= 0.05; leave-one-out 6-19)",
+        (cov["largest"], round(cov["p_fwer"], 4), p2 >= 0.05, min(loo), max(loo))
+        == (12, 0.0024, True, 6, 19),
+        f"largest {cov['largest']}, p {cov['p_fwer']:.4f}; 2 s p {p2:.3f}; LOO {min(loo)}-{max(loo)}",
+    )
     fig.text(
         0.5,
         0.415,
         f"보조 결과(NBS, |t| > 3): 차이가 큰 관절 쌍 묶음 {comp['size']}쌍, 보정 p {comp['p_fwer']:.4f}. "
-        "관절 쌍 중 어딘가에 차이가 있다는 근거일 뿐, 어느 쌍인지는 해석하지 않음.",
+        "관절 쌍 중 어딘가에 차이가 있다는 근거일 뿐, 어느 쌍인지는 해석하지 않음.\n"
+        f"평균 |r| 통제 후 최대 성분 {cov['largest']}(p {cov['p_fwer']:.4f}), 2초 창에서 유지 안 됨(p {p2:.3f}), "
+        f"에피소드 제외 시 성분 크기 {min(loo)}-{max(loo)}. 보조 결과.",
         ha="center",
+        va="center",
         fontsize=9.5,
+        linespacing=1.7,
         color="#555555",
     )
     fig.text(
@@ -631,7 +768,85 @@ FIGS = [
 ]
 
 
-def page(ctx):
+MEANING = {
+    "fig1_failure_types": "유도 실패 대부분(17개 중 10개)은 손이 봉투에 닿기 전에 끝난 실패다. 봉투를 쥔 뒤의 실패(미끄러짐·떨어뜨림)는 2개뿐이라, 쥔 뒤 실패에 대해서는 이 자료로 결론을 내기 어렵다.",
+    "fig2_failure_traces": "실패 시도 동안 몇몇 관절의 추종 오차(목표 각도와 실제 각도의 차이)가 정상 범위를 벗어난다. 하지만 어느 관절이 벗어나는지는 에피소드마다 다르고, 창 내내 일정하게 벗어난 관절은 실패 순간의 변화가 아니라 그 에피소드의 자세 차이일 수 있다. 이 그림만으로 실패 원인을 말할 수는 없다.",
+    "fig3_relations_are_real": "관절들의 추종 오차는 따로따로 흔들리지 않고 서로 묶여 움직인다. 신호를 섞어 관계를 없앤 대리 신호보다 묶임이 뚜렷하게 강하다. 그래서 관절 관계 그래프를 그려 볼 의미가 있다. 다만 '덩어리(모듈)'를 몇 개로 나누는지는 대리 신호와 구분되지 않으니 해석하지 않는다.",
+    "fig4_failure_vs_regrasp": "같은 에피소드 안에서 실패한 시도와 다시 잡은 시도를 비교하면, 그래프 전체 모양을 나타내는 지표 6개에는 차이가 없다. 일부 관절 쌍에 차이가 있다는 신호(NBS)는 있지만 조건을 바꾸면 흔들린다. 게다가 실패가 늘 먼저 오므로 '실패라서' 다른지 '앞 시점이라서' 다른지 가를 수 없다. 지금 그래프 지표로는 실패를 알아낼 수 없다는 뜻이다.",
+    "fig5_p1_and_timing": "실패 구간끼리 서로 닮아 보이는 현상(P1)은 실패 구간이 모두 pick 초반에 있어서 생겼을 수 있다. 이 자료에서는 실패와 시점이 완전히 겹쳐 둘을 떼어 볼 수 없다. 정상 데이터 속 자연 실패도 유도 실패와 닮지 않았으므로, P1을 '실패의 공통 패턴'으로 일반화하지 않는다.",
+}
+GLOSSARY = [
+    (
+        "추종 오차",
+        "제어기가 보낸 목표 관절 각도(action.wbc)에서 실제 측정 각도(observation.state)를 뺀 값. 힘이나 토크가 아니다.",
+    ),
+    (
+        "정상 범위",
+        "정상 파지 에피소드에서 같은 시점·같은 관절 값의 중앙값 ± 2 × 강건 표준편차(약 95%).",
+    ),
+    (
+        "관절 관계(그래프)",
+        "두 관절의 추종 오차가 함께 변하는 정도(상관 r). 빨강은 같은 방향, 파랑은 반대 방향.",
+    ),
+    (
+        "대리 신호",
+        "관절마다 시간 순서를 섞어 관절 사이 관계만 없앤 가짜 신호. 실제 관계가 우연보다 강한지 견주는 기준.",
+    ),
+    (
+        "NBS",
+        "관절 쌍 수백 개 중 '어딘가에 차이가 몰려 있는지'를 묶음 크기로 보는 보조 검정. 어느 쌍인지는 말해 주지 않는다.",
+    ),
+    (
+        "유도 실패 / 자연 실패",
+        "유도 실패는 조작자가 일부러 낸 실제 로봇 실패(81–117번 세션). 자연 실패는 정상 세션 안에서 우연히 생긴 실패.",
+    ),
+    ("pick / 재파지", "pick은 걷기를 마친 뒤 봉투를 집는 단계. 재파지는 실패한 뒤 다시 잡은 시도."),
+]
+
+
+def _ankle_html(ak):
+    seg_ko = {
+        "pre_pick": "pick 전 (걷기)",
+        "failure": "실패 창",
+        "regrasp": "재파지 창",
+        "post_pick": "pick 후 (운반)",
+    }
+    ref_ko = {
+        "pre_pick": "pick 전",
+        "failure": "정상 파지 창",
+        "regrasp": "정상 파지 창",
+        "post_pick": "pick 후",
+    }
+    rows_ = "".join(
+        f"<tr><td>{seg_ko[s]}</td><td>{float(v['induced_mean_rad']):+.3f}</td><td>{float(v['induced_frac_outside']) * 100:.0f}%</td>"
+        f"<td>{ref_ko[s]}: {float(v['normal_mean_rad']):+.3f}</td><td>{float(v['normal_frac_outside']) * 100:.0f}%</td><td>{float(v['shift']):+.2f}</td></tr>"
+        for s, v in (
+            (k, ak["segments"][k]) for k in ("pre_pick", "failure", "regrasp", "post_pick")
+        )
+    )
+    d = ak["envelope_right_leg"]
+    lo = ak["below_minus_0.15"]
+    return (
+        "<div class='box'><b>점검: 오른 발목·옆의 일정한 어긋남은 무엇인가</b>"
+        "<table><tr><th>구간</th><th>유도 세션 평균 (rad)</th><th>정상 범위 밖</th><th>정상 64개 평균 (rad)</th><th>정상 범위 밖</th>"
+        "<th>차이 ÷ 정상 퍼짐</th></tr>" + rows_ + "</table>"
+        "<p class='small'>유도 세션 = 81–117번 37개 에피소드(실패 창 18개, 재파지 창 23개). '차이 ÷ 정상 퍼짐'은 두 평균의 차이를 정상 에피소드 사이 퍼짐(1.4826 × MAD)으로 나눈 값이며, 2 이상을 '어긋남'으로 미리 정했다. 새 검정은 하지 않았다.</p>"
+        "<p><b>뜻:</b> 걷는 동안(pick 전)에는 정상과 차이가 없고, 집기 자세에 들어간 뒤 실패 창·재파지 창·운반 구간에 같은 방향으로 약하게 나타난다. "
+        "실패 창과 재파지 창이 비슷하므로 '실패 때문'이라고 보기 어렵고, 걷기에서는 없으므로 '세션 전체에 늘 있는 보정 차이'로 보기도 어렵다. "
+        f"그림 2의 대표 에피소드 3개는 큰 쪽 극단값이다(창 평균 −0.15 rad 아래: 유도 실패 창 {lo['induced'][0]}/{lo['induced'][1]}, 정상 {lo['normal'][0]}/{lo['normal'][1]}). "
+        "같은 규칙으로 43개 관절을 모두 훑었을 때 네 구간 모두 같은 방향으로 어긋난 관절(세션 전체 어긋남)은 0개였다. 실패 창에만 어긋난 관절(실패 구간에 국한됨)은 왼손 엄지 1번·검지 0번 2개였다. "
+        "운반 구간(pick 후)에서는 양팔 팔꿈치·손목과 오른손 손가락 등 15개 관절이 어긋났다(pick 전에는 없음). 원인은 미확정이다.</p>"
+        "<p><b>이탈 판정·패널티에 주는 영향:</b> envelope v4(기준 B)는 에피소드별 기준선 보정을 하지 않아 일정한 어긋남이 점수에 그대로 들어간다. "
+        f"오른다리 이탈은 실패 첫 시도 {d['failure']['n']}개 중 {d['failure']['right_leg_departed']}개, 재파지 {d['regrasp']['n']}개 중 {d['regrasp']['right_leg_departed']}개에서 났고, "
+        f"그중 {len(d['failure']['departed_with_large_ankle_offset']) + len(d['regrasp']['departed_with_large_ankle_offset'])}건이 발목 어긋남이 큰 에피소드였다. 이탈 시점은 손 닫힘 기준 {ak['departure_s_range'][0]:+.2f}–{ak['departure_s_range'][1]:+.2f}초로, 창 시작(−1초)부터 바로 이탈한 경우는 없었다. "
+        "그래서 오른다리 이탈 일부에는 발목 자세 차이가 섞였을 수 있다. 패널티 R1–R8 중 관절 추종 오차를 쓰는 것은 R3(왼팔)와 R4·R7(왼손 손가락)뿐이고 발목은 쓰지 않는다. "
+        "왼팔·왼손은 pick 전과 파지 창에서 세션 차이가 없었고, 운반 구간의 왼팔 팔꿈치·손목만 어긋났다. 이 차이는 운반 중 팔 잔차를 보는 R3(보류 중)에 영향을 줄 수 있다.</p></div>"
+    )
+
+
+def _html(ctx, embed):
+    import base64
+
     t = ctx.facts["types"]
     nat = ctx.facts["natural"]
     lines = [
@@ -650,20 +865,47 @@ def page(ctx):
         "<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'>",
         "<title>A04 실패 분석 결과 요약</title>",
         "<style>body{font-family:'Noto Sans CJK KR','Malgun Gothic',sans-serif;max-width:1100px;"
-        "margin:2em auto;color:#222;line-height:1.6}h1{font-size:1.6em}h2{margin-top:2em}"
-        "img{width:100%;border:1px solid #eee}.src{font-size:.8em;color:#777}"
-        "ol.sum li{margin:.3em 0}.lim{background:#f6f6f6;padding:1em;margin-top:2em}</style>",
+        "margin:2em auto;color:#222;line-height:1.6;padding:0 1em}h1{font-size:1.6em}h2{margin-top:2em}"
+        "img{width:100%;border:1px solid #eee}.src{font-size:.8em;color:#777}.small{font-size:.85em;color:#555}"
+        "ol.sum li{margin:.3em 0}.lim{background:#f6f6f6;padding:1em;margin-top:2em}"
+        ".mean{background:#eef5ff;border-left:4px solid #2c6fbb;padding:.6em 1em;margin:.8em 0}"
+        ".box{background:#fff8ec;border-left:4px solid #e67e22;padding:.6em 1em;margin:1em 0}"
+        "table{border-collapse:collapse;margin:.6em 0;font-size:.9em}td,th{border:1px solid #ddd;padding:.3em .6em;text-align:right}"
+        "td:first-child,th:first-child{text-align:left}dt{font-weight:bold;margin-top:.5em}</style>",
         "</head><body><h1>A04 실패 분석 결과 요약 (탐색 결과)</h1><ol class='sum'>",
     ]
     parts += [f"<li>{html.escape(x)}</li>" for x in lines]
     parts.append("</ol>")
+    parts.append(
+        "<div class='mean'><b>그래서 무엇을 뜻하나</b><ul>"
+        "<li><b>말할 수 있는 것:</b> 관절들의 추종 오차는 서로 묶여 움직이며, 이 묶임은 우연보다 강하다. 유도 실패는 대부분 손이 닿기 전 실패다.</li>"
+        "<li><b>아직 말할 수 없는 것:</b> 관절 관계 그래프의 지표로 실패를 알아낼 수 있는지(실패와 재파지가 구분되지 않음), 실패의 원인(힘·토크·접촉 자료가 없음), "
+        "실패 구간끼리 닮은 것이 실패의 특징인지 아니면 시점 효과인지.</li>"
+        "<li><b>다음 단계:</b> 정상 파지 창을 실패 창과 같은 시점(pick 시작 뒤 1.46–4.82초)으로 맞춰 다시 비교한다(방법론 11-2절의 M1/M2). 이 비교는 팀원 2의 정상 그래프 결과가 나오면 실행한다.</li>"
+        "</ul></div>"
+    )
     for stem, title, srcs in FIGS:
-        parts.append(
-            f"<h2>{html.escape(title)}</h2><img src='{stem}.png' alt='{html.escape(title)}'>"
+        png = ctx.out / f"{stem}.png"
+        src = (
+            "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode("ascii")
+            if embed
+            else f"{stem}.png"
         )
+        parts.append(f"<h2>{html.escape(title)}</h2><img src='{src}' alt='{html.escape(title)}'>")
         parts.append(
-            "<p class='src'>출처 run: " + ", ".join(html.escape(SOURCES[s]) for s in srcs) + "</p>"
+            f"<div class='mean'><b>이 그림이 뜻하는 것:</b> {html.escape(MEANING[stem])}</div>"
         )
+        if stem == "fig2_failure_traces":
+            parts.append(_ankle_html(ctx.facts["right_ankle_roll"]))
+            srcs = (*srcs, "joint_offset")
+        parts.append(
+            "<p class='src'>출처 run: " + ", ".join(html.escape(SOURCES[x]) for x in srcs) + "</p>"
+        )
+    parts.append(
+        "<h2>용어</h2><dl>"
+        + "".join(f"<dt>{html.escape(a)}</dt><dd>{html.escape(b)}</dd>" for a, b in GLOSSARY)
+        + "</dl>"
+    )
     parts.append(
         "<div class='lim'><b>한계</b><ul><li>공통 그래프 프로필 합의 전의 탐색 결과다. 수치는 확인 결과가 "
         "아니며 합의한 프로필로 다시 계산한다.</li><li>관계·차이는 관절 사이 추종 오차(목표 − 실제)의 "
@@ -671,9 +913,32 @@ def page(ctx):
         "<li>유도 실패(81–117번)와 정상은 세션이 달라 세션 차이가 남는다. 실패는 늘 재파지보다 먼저 온다."
         "</li><li>토크·접촉력·무게중심 근거가 없어 원인은 미확정이다.</li></ul></div></body></html>"
     )
-    path = ctx.out / "A04_RESULTS_SUMMARY.html"
-    path.write_text("\n".join(parts), encoding="utf-8")
-    ctx.written.append(path)
+    return "\n".join(parts)
+
+
+def page(ctx):
+    for name, embed in (
+        ("A04_RESULTS_SUMMARY.html", False),
+        ("A04_RESULTS_SUMMARY_standalone.html", True),
+    ):
+        path = ctx.out / name
+        path.write_text(_html(ctx, embed), encoding="utf-8")
+        ctx.written.append(path)
+    text = (ctx.out / "A04_RESULTS_SUMMARY_standalone.html").read_text(encoding="utf-8")
+    import re
+
+    external = re.findall(r"(?:src|href)=['\"](?!data:)([^'\"]+)", text)
+    leaks = [
+        w
+        for w in ("/home/", "\\\\wsl", "file:", "/tmp/", "~/", ".local/share", "clip")
+        if w in text
+    ]
+    check(
+        ctx,
+        "standalone HTML loads no external file and holds no local path or clip id",
+        not external and not leaks,
+        f"external refs {external}, found {leaks}",
+    )
 
 
 def main(argv):
