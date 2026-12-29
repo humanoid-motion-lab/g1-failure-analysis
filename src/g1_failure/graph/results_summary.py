@@ -37,6 +37,7 @@ SOURCES = {
     "success_graphs": "A04/20261229T051058Z-success-graphs-n64-B-3f5d5022",
     "envelope_v4": "A03/20261218T073936Z-t1-1-envelope-calibration-v4-b50632df",
     "joint_offset": "A04/20261229T054521Z-a04-joint-offset-check-811fcbe0",
+    "interaction": "A04/20261229T062542Z-a04-interaction-exploratory-v2-real-414aad73",
     "sim_graph_features": "A04/20261228T115437Z-a04-graph-features-exploratory-v2-sim-9e7ffa14",
     "sim_window_similarity": "A04/20261229T002447Z-a04-window-similarity-exploratory-sim-0895ba89",
     "sim_failure_types": "A04/20261229T004337Z-a04-failure-type-graphs-exploratory-sim-f5557158",
@@ -1051,6 +1052,142 @@ def fig8(ctx):
     _save(fig, ctx, "fig8_sim_types_and_correspondence")
 
 
+PART_KO = {
+    "left_leg": "왼다리",
+    "right_leg": "오른다리",
+    "waist": "허리",
+    "left_arm": "왼팔",
+    "right_arm": "오른팔",
+}
+INTERACTION_CONFIG = WT / "configs/a04_interaction_exploratory_v2.json"
+
+
+def _feature_ko(f):
+    if f.startswith("cell:"):
+        a, b = f[5:].split("|")
+        return f"{PART_KO[a]}–{PART_KO[b]}"
+    return metric_ko(f)
+
+
+def fig9(ctx):
+    d = ctx.src["interaction"]
+    run = json.loads(use(ctx, d / "run.json").read_text(encoding="utf-8"))
+    summ = json.loads(use(ctx, d / "summary.json").read_text(encoding="utf-8"))
+    m1 = rows(use(ctx, d / "m1_primary.csv"))
+    m1c = {r["feature"]: r for r in rows(use(ctx, d / "m1c_session_control.csv"))}
+    ver = rows(use(ctx, d / "verdict.csv"))
+    sens = rows(use(ctx, d / "sensitivity.csv"))
+    loo = rows(use(ctx, d / "leave_one_out.csv"))
+    vm1 = {r["item"]: r for r in ver if r["test"] == "M1"}
+    vm2 = next(r for r in ver if r["test"] == "M2")
+    cfg_sha = rf.sha256(INTERACTION_CONFIG)
+    check(
+        ctx,
+        "fig9 interaction run PASS, all run tests PASS, config is v2 (5f15c8e) by SHA-256",
+        run["results"]["status"] == "PASS"
+        and all(t["status"] == "PASS" for t in run["tests"])
+        and run["config"]["sha256"] == cfg_sha
+        and run["git_commit_sha"].startswith("5f15c8e"),
+        f"status {run['results']['status']}, commit {run['git_commit_sha'][:7]}, config sha {cfg_sha[:12]}",
+    )
+    yes = sorted(f for f, r in vm1.items() if r["verdict"] == "차이 있음(잠정)")
+    unstable = sorted(f for f, r in vm1.items() if r["verdict"] == "차이 불안정")
+    check(
+        ctx,
+        "fig9 M1 verdicts: difference (provisional) only right_leg|right_arm; unstable mean_clustering and left_leg|right_arm; M2 not shown",
+        yes == ["cell:right_leg|right_arm"]
+        and unstable == ["cell:left_leg|right_arm", "mean_clustering"]
+        and vm2["verdict"] == "관련 확인 안 됨",
+        f"yes {yes}, unstable {unstable}, M2 {vm2['verdict']}",
+    )
+    corr = summ["m1c_design"]["corr_label_since"]
+    check(ctx, "fig9 M1c label-time correlation 0.915", round(corr, 3) == 0.915, f"{corr:.4f}")
+    names = [r["feature"] for r in m1]
+    coef = {r["feature"]: float(r["coef_failure"]) for r in m1}
+    rng = {}
+    for f in names:
+        v = [float(r["coef_failure"]) for r in sens if r["test"] == "M1" and r["feature"] == f]
+        v += [float(r[f"m1_coef:{f}"]) for r in loo]
+        rng[f] = (min(v), max(v))
+    n_neg = sum(coef[f] < 0 for f in names)
+    ctx.facts["interaction"] = {
+        "m1_negative": n_neg,
+        "m1_positive": len(names) - n_neg,
+        "mean_abs_r_coef": coef["mean_abs_r"],
+        "mean_abs_r_holm": float(vm1["mean_abs_r"]["p_holm"]),
+        "m2_spearman": float(vm2["coef_failure"]),
+        "m2_p": float(vm2["p_holm"]),
+        "m1c_corr_label_since": corr,
+        "n_matched_normal": summ["n_matched_normal_seconds"],
+    }
+    fig = plt.figure(figsize=(15, 11.5))
+    y = np.arange(len(names))[::-1]
+    ax = fig.add_axes([0.17, 0.16, 0.42, 0.74])
+    for yi, f in zip(y, names, strict=True):
+        v = vm1[f]["verdict"]
+        col = {"차이 있음(잠정)": "#c0392b", "차이 불안정": "#e67e22"}.get(v, "#555555")
+        lo, hi = rng[f]
+        ax.plot([lo, hi], [yi, yi], color=col, lw=2.2, alpha=0.55, solid_capstyle="round")
+        ax.plot([coef[f]], [yi], "o", color=col, ms=7)
+        label = {
+            "차이 있음(잠정)": "약한 후보, 크기 불안정",
+            "차이 불안정": "차이 불안정",
+        }.get(v, "차이 확인 안 됨")
+        q = float(vm1[f]["p_holm"])
+        ax.text(
+            1.02,
+            yi,
+            f"{label}  (q {q:.3f})",
+            transform=ax.get_yaxis_transform(),
+            va="center",
+            fontsize=9.5,
+            color=col,
+            fontweight="bold" if v != "차이 확인 안 됨" else "normal",
+        )
+    ax.axvline(0, color="#999999", lw=1)
+    ax.set_yticks(y, [_feature_ko(f) for f in names], fontsize=10)
+    ax.set_xlabel(
+        "M1 실패 계수 (점 = 주 분석, 막대 = 민감도 8개와 에피소드 하나씩 제외의 범위)", fontsize=10
+    )
+    ax.set_title(
+        f"M1: 유도 실패 18창 대 시점을 맞춘 정상 {summ['n_matched_normal_seconds']}창", fontsize=13
+    )
+    ax.spines[["top", "right"]].set_visible(False)
+    ax2 = fig.add_axes([0.80, 0.16, 0.17, 0.74], sharey=ax)
+    cc = [float(m1c[f]["coef_failure"]) for f in names]
+    ax2.plot(cc, y, "o", color="#bbbbbb", ms=6)
+    ax2.axvline(0, color="#cccccc", lw=1)
+    ax2.tick_params(axis="y", labelleft=False)
+    ax2.tick_params(colors="#999999")
+    ax2.set_title(
+        "M1c (재파지 대 정상 64)\n시각과 겹쳐 해석하지 않음", fontsize=11, color="#888888"
+    )
+    ax2.set_xlabel(f"재파지 계수 (재파지 여부–시각 상관 {corr:.3f})", fontsize=9, color="#888888")
+    ax2.spines[["top", "right"]].set_visible(False)
+    for sp in ax2.spines.values():
+        sp.set_color("#cccccc")
+    fig.text(
+        0.5,
+        0.085,
+        f"M2: 성공 그래프의 강한 관계와 실패–정상 차이의 관련 확인 안 됨 "
+        f"(Spearman {float(vm2['coef_failure']):+.3f}, Mantel p {float(vm2['p_holm']):.2f}).",
+        ha="center",
+        fontsize=11.5,
+    )
+    _caption(
+        fig,
+        [
+            "막대는 신뢰구간이 아니라 미리 정한 민감도에서 계수가 움직인 범위다(새 통계 없음). "
+            "판정 규칙은 부호 유지만 보았다.",
+            f"계수 부호: 18개 중 음수 {n_neg}, 양수 {len(names) - n_neg} (검정 아님). "
+            "오른다리가 걸린 칸은 발목 자세 어긋남(그림 2 아래 표)과 겹쳐 볼 여지가 있다.",
+        ],
+        SOURCES["interaction"],
+        y=0.06,
+    )
+    _save(fig, ctx, "fig9_timing_matched_success")
+
+
 FIGS = [
     ("fig1_failure_types", "1. 어떤 실패가 있나", ("failure_types", "null_checks")),
     ("fig2_failure_traces", "2. 실패는 어떻게 보이나", ("envelope_v4",)),
@@ -1064,6 +1201,11 @@ FIGS = [
         "fig5_p1_and_timing",
         "5. 구간 유사도(P1)와 시점 교란",
         ("window_similarity", "p1_order", "success_graphs"),
+    ),
+    (
+        "fig9_timing_matched_success",
+        "9. 시점을 맞춘 성공 비교 (M1·M1c·M2)",
+        ("interaction", "joint_offset"),
     ),
 ]
 SIM_FIGS = [
@@ -1082,6 +1224,7 @@ SIM_FIGS = [
 
 
 MEANING = {
+    "fig9_timing_matched_success": "실패 창을 같은 시점(pick 시작 뒤 1.46–4.82초)의 정상 파지 창과 비교해도 튼튼한 차이는 없다. 미리 정한 규칙을 통과한 것은 18개 지표 중 오른다리–오른팔 한 칸뿐이고, 그마저 창 길이나 추세 처리를 바꾸면 크기가 거의 0까지 줄어 약한 후보로만 둔다. 실패 창의 관절 묶임이 정상보다 약간 약한 쪽으로 기우는 경향은 보이지만 검정으로 확인된 것은 아니다. 재파지 창과의 대조(M1c)는 시각과 겹쳐 해석하지 않고, 유도 세션은 잡는 동안 자세가 정상과 조금 다르므로 세션 차이도 남는다.",
     "fig1_failure_types": "유도 실패 대부분(17개 중 10개)은 손이 봉투에 닿기 전에 끝난 실패다. 봉투를 쥔 뒤의 실패(미끄러짐·떨어뜨림)는 2개뿐이라, 쥔 뒤 실패에 대해서는 이 자료로 결론을 내기 어렵다.",
     "fig2_failure_traces": "실패 시도 동안 몇몇 관절의 추종 오차(목표 각도와 실제 각도의 차이)가 정상 범위를 벗어난다. 하지만 어느 관절이 벗어나는지는 에피소드마다 다르고, 창 내내 일정하게 벗어난 관절은 실패 순간의 변화가 아니라 그 에피소드의 자세 차이일 수 있다. 이 그림만으로 실패 원인을 말할 수는 없다.",
     "fig3_relations_are_real": "관절들의 추종 오차는 따로따로 흔들리지 않고 서로 묶여 움직인다. 신호를 섞어 관계를 없앤 대리 신호보다 묶임이 뚜렷하게 강하다. 그래서 관절 관계 그래프를 그려 볼 의미가 있다. 다만 '덩어리(모듈)'를 몇 개로 나누는지는 대리 신호와 구분되지 않으니 해석하지 않는다.",
@@ -1180,6 +1323,7 @@ def _html(ctx, embed):
         f"따르지 않았다(유도 실패에 가장 가까운 창 {nat['main']['closer_to_failure_first']}/"
         f"{nat['main']['n_windows']}, 50프레임 기준 {nat['sensitivity']['closer_to_failure_first']}/"
         f"{nat['sensitivity']['n_windows']}).",
+        "시점을 맞춘 성공 비교에서도 튼튼한 차이는 없었다(약한 후보 1칸).",
     ]
     parts = [
         "<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'>",
@@ -1201,7 +1345,8 @@ def _html(ctx, embed):
         "<li><b>말할 수 있는 것:</b> 관절들의 추종 오차는 서로 묶여 움직이며, 이 묶임은 우연보다 강하다. 유도 실패는 대부분 손이 닿기 전 실패다.</li>"
         "<li><b>아직 말할 수 없는 것:</b> 관절 관계 그래프의 지표로 실패를 알아낼 수 있는지(실패와 재파지가 구분되지 않음), 실패의 원인(힘·토크·접촉 자료가 없음), "
         "실패 구간끼리 닮은 것이 실패의 특징인지 아니면 시점 효과인지.</li>"
-        "<li><b>다음 단계:</b> 정상 파지 창을 실패 창과 같은 시점(pick 시작 뒤 1.46–4.82초)으로 맞춰 다시 비교한다(방법론 11-2절의 M1/M2). 이 비교는 팀원 2의 정상 그래프 결과가 나오면 실행한다.</li>"
+        "<li><b>시점을 맞춘 비교(그림 9):</b> 같은 시점의 정상 파지 창과 비교해도 튼튼한 차이는 없었다. 오른다리–오른팔 한 칸이 약한 후보로 남았지만 크기가 조건에 따라 크게 줄어든다.</li>"
+        "<li><b>다음 단계:</b> 팀원 2와 공통 그래프 프로필을 합의한 뒤 다시 계산한다. 다음 사전 등록에는 부호뿐 아니라 크기 기준도 함께 둔다.</li>"
         "</ul></div>"
     )
     for stem, title, srcs in FIGS:
@@ -1300,7 +1445,7 @@ def main(argv):
     ctx.out.mkdir(parents=True, exist_ok=False)
     ctx.written, ctx.inputs, ctx.checks, ctx.facts = [], {}, [], {}
     rf.base._font()
-    for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, fig8):
+    for f in (fig1, fig2, fig3, fig4, fig5, fig9, fig6, fig7, fig8):
         f(ctx)
     page(ctx)
     sha, dirty = rf.git_commit()
