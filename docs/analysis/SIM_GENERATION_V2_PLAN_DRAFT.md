@@ -8,6 +8,7 @@
   3. 시뮬 v2 1단계 (이 문서)
 - 실행 전에 생성 config v2, 라벨 규칙, 패널티 판정 기준, 비교 수를 사전 등록 config로 고정하고 SHA-256을 run.json에 남긴다.
 - 새 의존성은 넣지 않는다. 지금 `uv run --locked --group sim` 범위 안에서 한다.
+- 1단계 사전 등록 config 초안: `configs/sim_v2_stage1_prereg.json`(스키마 `sim-v2-stage1-config`, 상태 `DRAFT_PROPOSED_VALUES`). `PROPOSED` 값은 사용자가 확정한 뒤 `CONFIRMED`로 바꾸고 상태를 `FROZEN`으로 올린다. 그 전에는 생성하지 않는다.
 
 ## 1. 왜 v2가 필요한가: 지금 생성 방식(v1)의 문제
 
@@ -90,6 +91,8 @@
 | R7 쥔 채 더 닫힘 | 손가락 모델 + 쥐는 중 미끄러짐 | 같음 |
 | 실측형 팔 궤적 | `action.wbc` 재생 또는 리타깃 | 1단계 결과를 본 뒤 후보 |
 | 패널티 효과 학습 실험 | `PENALTY_EFFECT_EXPERIMENT_PLAN_DRAFT.md` | 새 생성기를 쓰도록 바꾼 뒤 |
+
+- 패널티 효과 학습 실험의 설계(조건 A–D, 학습·평가, 순환 방지)는 main의 `docs/analysis/PENALTY_EFFECT_EXPERIMENT_PLAN_DRAFT.md`(PR #17)를 따른다. 이 문서는 그 실험이 쓸 생성기만 다룬다.
 
 ## 4. 1단계 run 수와 시간 추정
 

@@ -92,3 +92,15 @@
 - 추가: v3 run `outputs/A06/20261228T053404Z-penalty-trash-failure-check-v3-13af0807`(commit a5f2155, post-hoc). R7 기준점 0.0587 rad(정상 쥠 바닥값 p5), 정상 오탐 4/72·1/9. 실패 발동: 이탈 5/9, 빈손 14/15, 드는 중 미끄러짐 1/2 에피소드(표본 부족).
 - 추가: 실패 유형 F1–F10, penalty 기준 R1–R8, 데이터 매핑 run `outputs/A06/20261228T054355Z-failure-penalty-type-map-2d650ba1`(PASS, commit e60ca21, 시뮬 241·Trash 33·WBT 33 단위). 결과 `docs/analysis/FAILURE_TYPES_PENALTY_20261228.md`.
 - 추가(PR #17 검토 반영): Trash 실패 확인 v4 run `outputs/A06/20261228T060859Z-penalty-trash-failure-check-v4-43be3682`(commit 5f46f1d). taxonomy 규칙대로 INDUCED_RELEASE를 비교에서 뺀 기준 결과다. loss:R7은 5/9에서 4/7 에피소드로 바뀌었다. 유형 매핑 v2 run `outputs/A06/20261228T061019Z-failure-penalty-type-map-v2-caa9297b`(commit 17fb843)에서 F6은 사례 기술만 하고 R3는 보류다. 시뮬 R1·R2·R5 검출률은 라벨과 같은 신호라 순환이며, RL의 R1·R2는 설계 선택이다. 판정 신뢰도 점검(8건 자기 재판정, review-consistency)은 미실행이다. penalty 효과 실험은 계획 초안만 있다(`docs/analysis/PENALTY_EFFECT_EXPERIMENT_PLAN_DRAFT.md`).
+
+## 로컬 worktree 보존 (2026-12-29)
+- 아래 세 worktree는 main의 config·코드가 경로로 고정한 입력 run을 담고 있어 지우지 않는다. `git worktree remove`는 git이 무시하는 `outputs/`도 함께 지운다.
+
+| worktree | 고정 입력 run | 고정한 곳 |
+|---|---|---|
+| `~/humanoid-wt-causes` | `outputs/A01/20261222T051508Z-judgement-merge-702c2aa6`, `outputs/A03/20261222T051624Z-failure-application-v2-c047c3dc` | `configs/a04_failure_relations_exploratory.json`, `src/g1_failure/graph/results_summary.py` |
+| `~/humanoid-wt-simpen` | `outputs/A06/20261228T031401Z-sim-box-squeeze-e7ed1520` | `configs/a04_sim_failure_relations_exploratory.json` |
+| `~/humanoid-wt-simfull` | `outputs/A06/20261228T105935Z-sim-box-squeeze-7d7c4309` | `configs/a04_sim_failure_relations_fullbody_exploratory.json` |
+
+- 정리하려면 먼저 고정 입력을 보관 폴더로 복사하고 SHA-256을 대조한 뒤 config 경로를 바꾼다. 별도 작업이며 보관 위치와 시점은 미정이다.
+- 다른 worktree도 지우지 않는다.

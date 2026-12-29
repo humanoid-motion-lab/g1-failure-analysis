@@ -1,0 +1,217 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A06",
+  "run_label": "sim-v2-stage1",
+  "data_category": "SIM_FAILURE",
+  "provenance": "simulated",
+  "status": "DRAFT_PROPOSED_VALUES",
+  "description": "Pre-registration draft for stage 1 of synthetic failure generation v2 (docs/analysis/SIM_GENERATION_V2_PLAN_DRAFT.md section 3). Six perturbation causes, a short pilot calibration that finds the magnitude giving about 50% failure per cause, twin runs without the perturbation, an order-control batch, labels from end state and event time, and penalties computed causally from pre-event signals only. Every value marked PROPOSED waits for the user's decision; nothing is generated while status is DRAFT_PROPOSED_VALUES. Synthetic data only, never reported as real robot failures.",
+  "plan_doc": "docs/analysis/SIM_GENERATION_V2_PLAN_DRAFT.md",
+  "base_generation_config": {"path": "configs/sim_box_squeeze.json", "sha256": "4b013080dc5c2382b98af6af3f5c85fd1d48bad5f2aae4476bca2a6d64b66ded", "use": "models, task nominal values and jitter are taken from this v1 config unchanged; the v1 families are not used"},
+  "v1_evidence_run": {"path": "outputs/A06/20261228T031401Z-sim-box-squeeze-e7ed1520", "use": "failure fraction by perturbation magnitude in the v1 manifest, used only to propose calibration grids"},
+  "causes": [
+    {
+      "cause_id": "low_friction",
+      "plan_name_ko": "낮은 마찰",
+      "parameter": "mu",
+      "unit": "friction coefficient",
+      "nominal": 1.0,
+      "fails_when": "lower",
+      "calibration_grid": {"value": [0.40, 0.50, 0.60, 0.70, 0.80], "status": "PROPOSED", "basis": "v1 low_friction: mu 0.35-0.45 failed 9/10, 0.45-0.60 failed 3/11; nominal 0.8-1.2 succeeded"},
+      "onset": "from the start of the run",
+      "target_criteria": ["R1"]
+    },
+    {
+      "cause_id": "heavy",
+      "plan_name_ko": "무거운 상자",
+      "parameter": "mass",
+      "unit": "kg",
+      "nominal": 1.0,
+      "fails_when": "higher",
+      "calibration_grid": {"value": [1.0, 1.25, 1.5, 1.75, 2.0], "status": "PROPOSED", "basis": "v1 heavy: every run 1.5-5.0 kg failed (40/40); nominal jitter 0.7-1.3 kg succeeded (nominal family 39/40), so the boundary lies between 1.3 and 1.5 kg or lower"},
+      "onset": "from the start of the run",
+      "target_criteria": ["R1"]
+    },
+    {
+      "cause_id": "early_release_partial",
+      "plan_name_ko": "일찍 놓기(부분 열기)",
+      "parameter": "release_opening",
+      "unit": "m (squeeze depth taken back from the nominal 0.03 m)",
+      "nominal": 0.0,
+      "fails_when": "higher",
+      "calibration_grid": {"value": [0.0, 0.004, 0.008, 0.012, 0.016], "status": "PROPOSED", "basis": "v1 early_release (full opening) failed 40/40, so full opening has no boundary; v1 weak_squeeze with squeeze depth 0-0.015 m failed 10/11, so taking back 0.015 m or more is expected to fail and the boundary should lie below it"},
+      "onset": "uniform time inside lift or hold (phase chosen with equal probability), seeded",
+      "hand": "left or right with equal probability; both hands are not used because R3 and R8 need one hand",
+      "target_criteria": ["R2", "R3", "R8"]
+    },
+    {
+      "cause_id": "push",
+      "plan_name_ko": "밀기",
+      "parameter": "push_N",
+      "unit": "N",
+      "nominal": 0.0,
+      "fails_when": "higher",
+      "calibration_grid": {"value": [0, 30, 60, 90, 120], "status": "PROPOSED", "basis": "v1 push: 50-100 N failed 2/3, 100-150 N failed 7/9, 150 N and above failed 27/28"},
+      "onset": "uniform 0.5-2.0 s after lift start (v1 push_t range), random horizontal direction, seeded",
+      "target_criteria": ["R5"]
+    },
+    {
+      "cause_id": "under_reach",
+      "plan_name_ko": "덜 뻗음",
+      "parameter": "reach_shortfall_x",
+      "unit": "m (reach, descend and squeeze targets moved toward the robot)",
+      "nominal": 0.0,
+      "fails_when": "higher",
+      "calibration_grid": {"value": [0.0, 0.03, 0.06, 0.09, 0.12], "status": "PROPOSED", "basis": "v1 box_pos_error: |x error| below 0.06 m failed 2/18, 0.06-0.12 m failed 15/22; positive x error (box farther than believed, the same geometry as a short reach) failed 11/20 against 6/20 for negative"},
+      "onset": "from reach onward",
+      "target_criteria": []
+    },
+    {
+      "cause_id": "early_close",
+      "plan_name_ko": "너무 일찍 닫음",
+      "parameter": "close_lead_fraction",
+      "unit": "fraction of the descend phase still remaining when the squeeze starts",
+      "nominal": 0.0,
+      "fails_when": "higher",
+      "calibration_grid": {"value": [0.2, 0.3, 0.4, 0.5, 0.6], "status": "PROPOSED", "basis": "no v1 family; geometry only: descend lowers the palms 0.18 m and the box half height is 0.08 m, so closing with more than about 0.44 of descend left closes above the box top"},
+      "onset": "squeeze starts early, descend is cut short",
+      "target_criteria": []
+    }
+  ],
+  "calibration": {
+    "levels": 5,
+    "runs_per_level": {"value": 6, "status": "PROPOSED", "basis": "30 runs per cause as in the plan (section 4); 6 per level keeps every level observed"},
+    "attempts": 1,
+    "fit": "logistic regression of failure (label != SUCCESS) on magnitude, per cause; m30, m50, m70 = magnitudes with predicted failure 0.3, 0.5, 0.7",
+    "accept_rule": {"value": {"slope_sign": "matches fails_when", "m50_inside_grid": true, "observed_low_level_max_failure": 0.34, "observed_high_level_min_failure": 0.66}, "status": "PROPOSED", "basis": "the boundary must be bracketed by observed levels, not only by extrapolation; 0.34 and 0.66 are 2 of 6 and 4 of 6"},
+    "extension_rule": "if a cause fails the accept rule, shift the grid once by its full width in the direction the failures indicate and run 30 more runs; if it still fails, the cause is reported as 'boundary not found' and is left out of the main generation",
+    "seed_base": 2000000,
+    "seed_rule": "seed_base + 1000 * cause_index + run_index (cause_index in the order of causes above)"
+  },
+  "main_generation": {
+    "runs_per_cause": {"value": 80, "status": "PROPOSED", "basis": "plan section 4 minimum (about 40 failures and 40 successes); simulated power of a two-sided Fisher test at Holm alpha 0.025 with 40 vs 40: 0.70 for 0.30 vs 0.05, 0.85 for 0.35 vs 0.05"},
+    "magnitude_sampling": "uniform between the calibrated m30 and m70 of each cause",
+    "boundary_check": {"value": [0.25, 0.75], "status": "PROPOSED", "basis": "a cause whose main-generation failure fraction falls outside this range is reported as 'boundary sampling missed' and gets no penalty verdict"},
+    "min_per_outcome": {"value": 15, "status": "PROPOSED", "basis": "fewer than 15 failures or 15 successes in a cause gives 'too few runs' instead of a verdict; at 15 vs 15 the simulated power for 0.35 vs 0.05 at alpha 0.025 is about 0.26, so verdicts below this would mostly be noise"},
+    "retry": {
+      "trigger": "the first label event (labels.event_rules) detected online, causally, during lift or hold; FALL ends the run without retry",
+      "open_s": {"value": 0.5, "status": "PROPOSED", "basis": "same length as the v1 one-hand sustain window (25 steps)"},
+      "back_off_m": {"value": 0.10, "status": "PROPOSED", "basis": "about the v1 open width (0.12 m beyond the box side)"},
+      "attempts_after_failure": 1,
+      "retry_perturbation": "none (the retry uses the nominal values; the perturbed box mass and friction stay because they belong to the object)",
+      "use": "failure -> regrasp pairs; R6 distributions; the retry is never an input to the penalty test of the first attempt"
+    },
+    "twin": {
+      "rule": "every perturbed run has a twin with the same seed (same jitter, onset time and push direction) and the cause parameter set to its nominal value",
+      "attempts": 1,
+      "twin_failures": "counted and reported; excluded from the twin false-alarm denominator"
+    },
+    "seed_base": 3000000,
+    "seed_rule": "seed_base + 1000 * cause_index + run_index; the twin uses the same seed"
+  },
+  "order_control": {
+    "runs": {"value": 80, "status": "PROPOSED", "basis": "same size as one cause in the plan (section 4)"},
+    "sequence": "no perturbation; grasp, lift, hold, lower and release, then back off and grasp a second time with the same script",
+    "use": "order effect = first vs second attempt, both successful; read only as a check of whether the method can tell state from order (plan section 2 item 4), not as a fix for the real-data order confound",
+    "seed_base": 4000000,
+    "seed_rule": "seed_base + run_index"
+  },
+  "labels": {
+    "rule_source": "src/g1_failure/simfail/labels.py (v1 constants unchanged)",
+    "end_state": "at the last hold step: box height above rest > 0.6 x lift, both hands > 0.5 N, no FALL; SUCCESS only when all hold",
+    "event_time": "first control step of the event that sets the primary label (FALL, NO_CONTACT, ONE_HAND, DROP, LIFT_SLIP, TOPPLE as in v1)",
+    "no_contact_split": {
+      "rule": "a NO_CONTACT run is NO_REACH when the palm centre at the end of squeeze lies outside the box face along x by more than the margin, otherwise EMPTY_CLOSE",
+      "x_margin_m": {"value": 0.0, "status": "PROPOSED", "basis": "geometric: the palm centre is beyond the box half length (0.07 m); no tuning on data"},
+      "empty_close_force_N": {"value": 1.0, "status": "PROPOSED", "basis": "v1 NO_CONTACT rule CONTACT_N = 1.0 N (sum of both palms' pad force)"}
+    },
+    "label_is_not_cause": "the label comes from end state and events only; the injected cause is stored separately and cross-tabulated (cause x label)"
+  },
+  "penalty": {
+    "causal": true,
+    "input_window": "from squeeze start to the event step, the event step excluded; successes: squeeze start to hold end",
+    "smoothing": "none or one-sided only; sustain counters use past samples only",
+    "thresholds_source": {"path": "outputs/A06/20261228T034405Z-sim-penalty-calibration-9f7e6e10", "config": "configs/sim_penalty_calibration.json", "config_sha256": "f1d75685d44e2ada994477dc81b40f86c6c3c8162018b32ae1fcfc657647270a"},
+    "criteria": [
+      {"criterion_id": "R1", "name_ko": "물체 미끄러짐", "threshold": 0.02, "unit": "m", "threshold_alt": null, "privileged": true, "sim_status": "STAGE1_TARGET", "note": "same signal family as the DROP and LIFT_SLIP labels; detection rate is not evidence"},
+      {"criterion_id": "R2", "name_ko": "접촉력 소실", "threshold": 2.34, "unit": "N", "threshold_alt": 2.07, "privileged": true, "sim_status": "STAGE1_TARGET", "note": "same signal family as the NO_CONTACT and ONE_HAND labels; detection rate is not evidence"},
+      {"criterion_id": "R3", "name_ko": "팔 잔차 소실", "threshold": 0.0515, "unit": "rad", "threshold_alt": 0.0521, "privileged": false, "sim_status": "STAGE1_TARGET", "note": "real-data R3 is on hold (FAILURE_TYPES_PENALTY_20261228.md)"},
+      {"criterion_id": "R4", "name_ko": "빈손 쥠", "threshold": 0.189, "unit": "rad", "threshold_alt": null, "privileged": false, "sim_status": "REAL_ONLY_NOT_VALIDATED_IN_SIM", "note": "실측 전용, 시뮬 검증 안 됨. Real finger-residual threshold (normal p5); the simulator has no finger model. Not computed in stage 1"},
+      {"criterion_id": "R5", "name_ko": "몸 기울기", "threshold": 6.3, "unit": "deg", "threshold_alt": 6.0, "privileged": false, "sim_status": "STAGE1_TARGET", "note": "lower body is the GR00T policy, not the real controller"},
+      {"criterion_id": "R6", "name_ko": "짧은 쥠·재파지", "threshold": null, "unit": "s and count", "threshold_alt": null, "privileged": false, "sim_status": "STAGE1_DESCRIPTIVE", "note": "hold duration and extra-close count distributions only; retry timing is set by the script"},
+      {"criterion_id": "R7", "name_ko": "쥔 채 더 닫힘", "threshold": 0.0587, "unit": "rad", "threshold_alt": null, "privileged": false, "sim_status": "REAL_ONLY_NOT_VALIDATED_IN_SIM", "note": "실측 전용, 시뮬 검증 안 됨. Real normal-hold floor p5; needs a finger model. Not computed in stage 1"},
+      {"criterion_id": "R8", "name_ko": "한 손 이탈 지연", "threshold": 0.5, "unit": "s", "threshold_alt": null, "privileged": true, "sim_status": "STAGE1_DESCRIPTIVE", "note": "same contact rule as the ONE_HAND label, so it cannot fire before that event; delay distribution only"}
+    ]
+  },
+  "verdict": {
+    "metric": "d = pre-event firing rate in failed runs - firing rate in perturbed successful runs of the same cause",
+    "test": "two-sided Fisher exact test on the 2 x 2 table (fired / not fired x failed / succeeded), per cell",
+    "alpha": 0.05,
+    "correction": "Holm within each holm_family",
+    "min_effect": {"value": 0.30, "status": "PROPOSED", "basis": "real-data analogues: the weak WBT empty-close candidate was 6/21 (0.29) against a 0.05 normal rate (d about 0.24) and was called weak; Trash R7 v3 was 4/7 vs 4/72 (d about 0.52); with 40 vs 40 the simulated power at d 0.30 is 0.70"},
+    "sensitivity_retention": {"value": 0.5, "status": "PROPOSED", "basis": "user's example rule: the sign and at least half of d must remain in every main sensitivity"},
+    "main_sensitivities": [
+      {"id": "S1_threshold_alt", "rule": "use threshold_alt (swapped calibration split); not applicable to R1 (fixed physical value)"},
+      {"id": "S2_twin_comparator", "rule": "compare failed runs with the successful twins instead of perturbed successes"},
+      {"id": "S3_matched_window", "rule": "end each success window at an event step drawn from the failures of the same cause (seed 20261229) instead of hold end"},
+      {"id": "S4_drop_magnitude_bin", "rule": "split sampled magnitudes into 5 equal-count bins and drop one at a time (5 runs of the check)"}
+    ],
+    "labels_ko": {
+      "valid": "검출 유효(잠정)",
+      "too_small": "차이 있음, 크기 부족",
+      "unstable": "검출 불안정",
+      "none": "검출 확인 안 됨",
+      "privileged_suffix": " (특권 신호, 실로봇 근거 아님)",
+      "boundary_missed": "경계 표집 실패, 판정 안 함",
+      "too_few": "표본 부족, 판정 안 함"
+    },
+    "rules": [
+      "valid: Holm p < alpha and d >= min_effect and, in every main sensitivity, d_s has the sign of d and d_s >= sensitivity_retention * d",
+      "too_small: Holm p < alpha and 0 < d < min_effect",
+      "unstable: Holm p < alpha and d >= min_effect but a main sensitivity breaks the sign or retention rule",
+      "none: Holm p >= alpha, or d <= 0",
+      "privileged criteria (R1, R2) get privileged_suffix on every verdict",
+      "boundary_missed and too_few are checked first and replace the verdict"
+    ]
+  },
+  "comparisons": {
+    "holm_families": [
+      {"family_id": "H1_observable", "role": "main evidence; criteria observable on a real robot", "cells": [["R3", "early_release_partial"], ["R5", "push"]]},
+      {"family_id": "H2_privileged", "role": "reported with privileged_suffix; not evidence", "cells": [["R1", "low_friction"], ["R1", "heavy"], ["R2", "early_release_partial"]]},
+      {"family_id": "H3_exploratory_matrix", "role": "exploratory; every testable criterion x cause, including the cells above", "criteria": ["R1", "R2", "R3", "R5"], "causes": "all"}
+    ],
+    "n_tests": {"H1_observable": 2, "H2_privileged": 3, "H3_exploratory_matrix": 24, "total": 29},
+    "descriptive_only": [
+      "lead time (event step - first firing step) per criterion and cause",
+      "twin false-alarm rate per criterion and cause",
+      "R6 hold duration and extra-close count: first attempt, retry after failure, order-control first and second attempt",
+      "R8 one-hand release delay distribution",
+      "cause x label cross-table, including NO_REACH and EMPTY_CLOSE (no stage-1 criterion; R4 is real-only)",
+      "graph analysis (failure vs success, state vs order): auxiliary, needs its own config before it runs"
+    ]
+  },
+  "compute": {
+    "workers": {"value": 3, "status": "PROPOSED", "basis": "v1 run e7ed1520 used 3 workers on this 4-core PC; 4 workers would be about 1.5 h"},
+    "estimate": {
+      "basis": "v1 run e7ed1520: 360 runs, 279,000 control steps, 3 workers, about 1,700 s (about 164 steps/s)",
+      "batches": [
+        {"batch": "calibration", "runs": 180, "steps": 139500},
+        {"batch": "main perturbed (with retry, about 1.3x)", "runs": 480, "steps": 480000},
+        {"batch": "main twins", "runs": 480, "steps": 372000},
+        {"batch": "order control (two attempts, about 1.8x)", "runs": 80, "steps": 112000}
+      ],
+      "total_runs": 1220,
+      "total_steps": 1103500,
+      "hours_3_workers": "about 2 (calibration about 15 min, the rest about 1.7 h); estimate, 1.5-3 h if retry rate or run length differ",
+      "calibration_extension": "each extension adds 30 runs (about 2.5 min)"
+    }
+  },
+  "limitations": [
+    "Synthetic data (provenance simulated); not real robot failures and not real failure frequencies.",
+    "Rigid box, palm squeeze through spring pads, scripted arm, GR00T lower body; differs from the real data (teleoperation, trash bag, Dex3 fingers, GEAR-SONIC).",
+    "R4 and R7 are real-only criteria and are not validated in simulation (no finger model).",
+    "R1, R2 and R8 share signals with the labels; their detection rates are not evidence.",
+    "The order control cannot resolve the real-data order confound (plan section 2 item 4).",
+    "Causes remain unconfirmed (미확정); simulation results are not used to claim real failure causes."
+  ]
+}
