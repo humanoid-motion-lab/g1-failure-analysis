@@ -50,14 +50,15 @@
     },
     "cohorts": {
       "type": "object",
-      "required": ["64", "69"],
+      "required": ["64", "63", "69"],
       "additionalProperties": false,
       "properties": {
         "64": {"$ref": "#/$defs/episodes"},
+        "63": {"$ref": "#/$defs/episodes"},
         "69": {"$ref": "#/$defs/episodes"}
       }
     },
-    "normal_cohort": {"enum": ["64", "69"]},
+    "normal_cohort": {"enum": ["64", "63", "69"]},
     "primary_window": {"enum": ["A", "B"]},
     "limitations": {"type": "array", "minItems": 1, "items": {"type": "string"}}
   },

@@ -2,8 +2,9 @@
 
 For team member 2 (S04): only the normal reference windows of Trash are used, no failure
 judgements. Signal, windows, detrend, correlation, Fisher z aggregation and graph-feature
-definitions come unchanged from the pinned A04 configs; only the normal cohort (64 or 69) and the
-primary window (B closure window or A pick-start window) are chosen in
+definitions come unchanged from the pinned A04 configs; only the normal cohort (64 agreed;
+63 and 69 as sensitivities) and the primary window (B closure window or A pick-start window)
+are chosen in
 configs/success_graphs.json. Output follows docs/A04_GRAPH_METHODOLOGY.md section 11-1:
 window list, per-window 406-pair r and Fisher z, group graph in the common contract format,
 graph features, run.json.
@@ -144,6 +145,8 @@ def run(config_path, output_root, command, lockfile, data_dir=None):
     exclude = cfg["cohorts"][cohort]
     if cohort == "64" and sorted(exclude) != sorted(base["normal"]["exclude_episodes"]):
         raise ValueError("cohort 64 must exclude the same episodes as the failure-side analysis")
+    if cohort == "63" and sorted(exclude) != sorted([*base["normal"]["exclude_episodes"], 32]):
+        raise ValueError("cohort 63 must exclude the cohort-64 episodes and episode 32")
     paths = {k: fr.pinned(base["inputs"][k], k) for k in cfg["base_inputs_used"]}
     inputs = resolve_inputs(cfg, data_dir)
     gc = fr.load_graph_core(base["graph_core"])

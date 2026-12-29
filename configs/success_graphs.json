@@ -3,7 +3,7 @@
   "analysis_id": "A04",
   "run_label": "success-graphs",
   "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
-  "description": "Success (normal grasp) joint-relation graphs of Trash with exactly the methods of the A04 failure side, for team member 2 (S04) to run. Only the normal reference windows are read; no failure judgements are needed. Signal (tracking deviation action.wbc - observation.state of the 29 body joints), windows, detrend degree, Pearson correlation, equal-weight Fisher z group graph and the graph-feature definitions come unchanged from the pinned base configs. Choices: normal_cohort (64 = reference split minus the 8 natural failure candidates, the failure-side default; 69 = minus only 6, 7 and 36) and primary_window (B = closure window [-1, +3) s, the failure-side default; A = pick-start window). Outputs: window list, per-window 406-pair r and Fisher z, group graph in the common contract format (docs/JOINT_GRAPH_CONTRACT.md), GEXF, window and group graph features, run.json.",
+  "description": "Success (normal grasp) joint-relation graphs of Trash with exactly the methods of the A04 failure side, for team member 2 (S04) to run. Only the normal reference windows are read; no failure judgements are needed. Signal (tracking deviation action.wbc - observation.state of the 29 body joints), windows, detrend degree, Pearson correlation, equal-weight Fisher z group graph and the graph-feature definitions come unchanged from the pinned base configs. Choices: normal_cohort (64 = reference split minus the 8 natural failure candidates, agreed 2026-12-29 by team members 2 and 4; 63 = 64 minus episode 32, a sensitivity because the object held in its window B is uncertain; 69 = minus only 6, 7 and 36, considered but not adopted) and primary_window (B = closure window [-1, +3) s, the failure-side default; A = pick-start window). Outputs: window list, per-window 406-pair r and Fisher z, group graph in the common contract format (docs/JOINT_GRAPH_CONTRACT.md), GEXF, window and group graph features, run.json.",
   "base_configs": {
     "real": {
       "path": "configs/a04_failure_relations_exploratory.json",
@@ -31,6 +31,7 @@
   },
   "cohorts": {
     "64": [6, 7, 24, 36, 53, 56, 73, 76],
+    "63": [6, 7, 24, 32, 36, 53, 56, 73, 76],
     "69": [6, 7, 36]
   },
   "normal_cohort": "64",

@@ -22,6 +22,7 @@ def test_config_validates_and_defaults_match_failure_side():
     assert cfg["normal_cohort"] == "64" and cfg["primary_window"] == "B"
     assert sorted(cfg["cohorts"]["64"]) == sorted(base["normal"]["exclude_episodes"])
     assert set(cfg["cohorts"]["69"]) < set(cfg["cohorts"]["64"])
+    assert set(cfg["cohorts"]["63"]) == set(cfg["cohorts"]["64"]) | {32}
     assert "judgements" not in cfg["base_inputs_used"]
 
 
