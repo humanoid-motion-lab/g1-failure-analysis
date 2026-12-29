@@ -8,6 +8,7 @@ commands=(
   envelope-calibrate envelope-freeze envelope-freeze-merge envelope-confirm
   review-consistency failure-apply l1-reference cause-features failure-relations
   sim-failure-relations graph-features window-similarity failure-type-graphs
+  graph-null-checks
 )
 for command in "${commands[@]}"; do
   uv run --locked python -m g1_failure "$command" --help > /dev/null
