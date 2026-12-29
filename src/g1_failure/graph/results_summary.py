@@ -37,7 +37,52 @@ SOURCES = {
     "success_graphs": "A04/20261229T051058Z-success-graphs-n64-B-3f5d5022",
     "envelope_v4": "A03/20261218T073936Z-t1-1-envelope-calibration-v4-b50632df",
     "joint_offset": "A04/20261229T054521Z-a04-joint-offset-check-811fcbe0",
+    "sim_graph_features": "A04/20261228T115437Z-a04-graph-features-exploratory-v2-sim-9e7ffa14",
+    "sim_window_similarity": "A04/20261229T002447Z-a04-window-similarity-exploratory-sim-0895ba89",
+    "sim_failure_types": "A04/20261229T004337Z-a04-failure-type-graphs-exploratory-sim-f5557158",
 }
+SIM_TAG = "시뮬 합성 실패(SIM_FAILURE) - 실제 로봇 실패가 아님"
+SIM_LABEL_KO = {
+    "SUCCESS": "성공",
+    "NO_CONTACT": "닿지 못함",
+    "LIFT_SLIP": "드는 중 미끄러짐",
+    "DROP": "떨어뜨림",
+    "ONE_HAND": "한 손 이탈",
+    "FALL": "넘어짐(균형)",
+    "TOPPLE": "상자 넘어짐",
+    "OTHER_FAIL": "기타 실패",
+}
+SIM_LABEL_COLOR = {
+    "SUCCESS": "#2c6fbb",
+    "NO_CONTACT": "#7f3c8d",
+    "LIFT_SLIP": "#e67e22",
+    "DROP": "#c0392b",
+    "ONE_HAND": "#d4a017",
+    "FALL": "#555555",
+    "TOPPLE": "#8c564b",
+    "OTHER_FAIL": "#aaaaaa",
+}
+FAMILY_KO = {
+    "nominal": "기본(섭동 없음)",
+    "heavy": "무거운 상자",
+    "low_friction": "낮은 마찰",
+    "weak_squeeze": "약하게 쥠",
+    "early_release": "일찍 놓음",
+    "push": "밀기",
+    "carry_walk": "들고 걷기",
+    "box_pos_error": "상자 위치 오차",
+    "one_hand_offset": "한 손 위치 오차",
+}
+
+
+def metric_ko(feature, sim=False):
+    if feature == "template_distance":
+        return "기준 평균과 다른 정도 (" + (
+            "시뮬 기본 성공 평균 기준)" if sim else "정상 평균 기준)"
+        )
+    return rf.METRIC_KO.get(feature, feature).replace("\n", " ")
+
+
 CLASS_KO = {
     "SESSION_WIDE": "세션 전체의 일정한 어긋남으로 보임",
     "FAILURE_ONLY": "실패 구간에 국한됨",
@@ -457,7 +502,7 @@ def fig3(ctx):
         ax.text(
             -0.04,
             0,
-            rf.METRIC_KO.get(mtr, mtr).replace("\n", " "),
+            metric_ko(mtr),
             transform=ax.get_yaxis_transform(),
             ha="right",
             va="center",
@@ -527,7 +572,7 @@ def fig4(ctx):
         n = int(r["n_units"])
         d, t = float(r["difference"]), float(r["t"])
         half = abs(d / t) * sps.t.ppf(0.975, n - 1) if t != 0 else float("nan")
-        names.append(rf.METRIC_KO.get(r["feature"], r["feature"]).replace("\n", " "))
+        names.append(metric_ko(r["feature"]))
         diffs.append(d)
         halfs.append(half)
     y = np.arange(len(names))[::-1]
@@ -751,6 +796,261 @@ def fig5(ctx):
 
 
 # ---- page ------------------------------------------------------------------------------------
+# ---- simulation section (SIM_FAILURE, kept apart from the real results) ----------------------
+def fig6(ctx):
+    w = rows(use(ctx, ctx.src["sim_window_similarity"] / "windows.csv"))
+    types = {
+        r["label"]: int(r["n_runs"])
+        for r in rows(use(ctx, ctx.src["sim_failure_types"] / "descriptive_types.csv"))
+    }
+    fams = list(FAMILY_KO)
+    labels = list(SIM_LABEL_KO)
+    count = {
+        (f, lb): sum(r["family"] == f and r["label"] == lb for r in w)
+        for f in fams
+        for lb in labels
+    }
+    tot = {lb: sum(count[(f, lb)] for f in fams) for lb in labels}
+    check(
+        ctx,
+        "fig6 sim label totals equal failure-type sim run descriptive_types; 360 runs, 119 success",
+        all(tot[k] == v for k, v in types.items()) and len(w) == 360 and tot["SUCCESS"] == 119,
+        f"{tot}",
+    )
+    fig, ax = plt.subplots(figsize=(13, 6.2))
+    y = np.arange(len(fams))[::-1]
+    left = np.zeros(len(fams))
+    for lb in labels:
+        v = np.array([count[(f, lb)] for f in fams])
+        ax.barh(
+            y,
+            v,
+            left=left,
+            color=SIM_LABEL_COLOR[lb],
+            label=f"{SIM_LABEL_KO[lb]} ({tot[lb]})",
+            edgecolor="white",
+            lw=0.6,
+        )
+        for yy, l0, vv in zip(y, left, v, strict=True):
+            if vv >= 4:
+                ax.text(
+                    l0 + vv / 2, yy, str(vv), ha="center", va="center", fontsize=8.5, color="white"
+                )
+        left += v
+    ax.set_yticks(y, [FAMILY_KO[f] for f in fams], fontsize=10.5)
+    ax.set_xlabel("run 수 (계열마다 40회)")
+    ax.set_title(f"시뮬 상자 쥐기 360회: 섭동 계열별 결과 라벨\n[{SIM_TAG}]", fontsize=13)
+    ax.legend(frameon=False, fontsize=9.5, loc="center left", bbox_to_anchor=(1.0, 0.5))
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    _caption(
+        fig,
+        [
+            "MuJoCo 상자 하나, 하체는 GR00T 정책, 팔은 스크립트. 건수는 섭동을 어떻게 걸었는지의 결과이며 실제 실패 빈도가 아님.",
+            "라벨이 섭동 계열과 묶여 있어(예: 약하게 쥠 → 닿지 못함) 같은 계열 안 비교만 주 결과로 봄.",
+        ],
+        SOURCES["sim_window_similarity"] + ", " + SOURCES["sim_failure_types"],
+    )
+    _save(fig, ctx, "fig6_sim_composition")
+    ctx.facts["sim_labels"] = tot
+
+
+def fig7(ctx):
+    g = ctx.src["sim_graph_features"]
+    ga = rf.read_gexf(use(ctx, g / "gexf/sim_success.gexf"))
+    gb = rf.read_gexf(use(ctx, g / "gexf/sim_failure.gexf"))
+    top = max(sorted((e["w"] for e in x["edges"]), reverse=True)[0] for x in (ga, gb))
+    fig = plt.figure(figsize=(15, 12))
+    for k, (gx, title) in enumerate(((ga, "시뮬 성공"), (gb, "시뮬 실패(모든 라벨)"))):
+        ax = fig.add_axes([0.02 + k * 0.5, 0.45, 0.46, 0.5])
+        rf.draw_joint_graph(ax, gx, scale=top, label_size=8.5, used_labels_only=True)
+        ax.set_title(f"{title} (가장 강한 25쌍)", fontsize=13)
+        ax.set_aspect("equal")
+        ax.axis("off")
+    fig.text(0.5, 0.975, f"[{SIM_TAG}]", ha="center", fontsize=11, color="#7f3c8d")
+    pg = [r for r in rows(use(ctx, g / "primary_global.csv")) if r["family"] == "global"]
+    ax = fig.add_axes([0.3, 0.1, 0.45, 0.24])
+    names = [metric_ko(r["feature"], sim=True) for r in pg]
+    diffs = [float(r["t"]) for r in pg]
+    y = np.arange(len(names))[::-1]
+    ax.scatter(diffs, y, color="#333333", zorder=3)
+    ax.set_xlim(-3.5, 3.5)
+    for yy, r, d in zip(y, pg, diffs, strict=True):
+        ax.text(
+            d,
+            yy + 0.28,
+            f"보정 p {float(r['p_holm']):.2f}",
+            ha="center",
+            fontsize=8.5,
+            color="#555555",
+        )
+    ax.axvline(0, color="#999999", lw=1)
+    ax.set_yticks(y, names, fontsize=10)
+    ax.set_ylim(-0.6, len(names) - 0.3)
+    ax.set_xlabel(
+        "실패 - 성공의 t값 (같은 섭동 계열 안, 실패 121 · 성공 79 run; 지표마다 단위가 달라 t로 표시)"
+    )
+    ax.spines[["top", "right"]].set_visible(False)
+    holm_min = min(float(r["p_holm"]) for r in pg)
+    ax.set_title(f"그래프 지표 6개 모두 차이 없음 (보정 p 최소 {holm_min:.2f})", fontsize=12.5)
+    nbs = json.loads(use(ctx, g / "nbs.json").read_text(encoding="utf-8"))["3.0"]
+    comp = max(nbs["components"], key=lambda c: len(c["edges"]))
+    sn = {r["variant"]: r for r in rows(use(ctx, g / "sensitivity_nbs.csv"))}
+    loo = sn["leave_out_family_one_hand_offset"]
+    nodes = [r for r in rows(use(ctx, g / "primary_nodes.csv")) if float(r["p_holm"]) < 0.05]
+    check(
+        ctx,
+        "fig7 sim: six global Holm p >= 0.05; 8 node features pass Holm; NBS 15 edges p 0.022, without one_hand_offset p >= 0.05",
+        all(float(r["p_holm"]) >= 0.05 for r in pg)
+        and len(nodes) == 8
+        and len(comp["edges"]) == 15
+        and round(comp["p_fwer"], 3) == 0.022
+        and float(loo["p_fwer_largest"]) >= 0.05,
+        f"min Holm {holm_min:.3f}, nodes {len(nodes)}, NBS {len(comp['edges'])} p {comp['p_fwer']:.4f}, without one_hand_offset p {float(loo['p_fwer_largest']):.3f}",
+    )
+    fig.text(
+        0.5,
+        0.40,
+        f"보조 결과: 노드 지표 {len(nodes)}개(허리 pitch 강도 등)와 NBS {len(comp['edges'])}쌍(보정 p {comp['p_fwer']:.3f})이 기준을 넘었지만,\n"
+        f"'한 손 위치 오차' 계열 하나를 빼면 모두 사라짐(NBS p {float(loo['p_fwer_largest']):.3f}). 그 계열에 기댄 결과.",
+        ha="center",
+        va="center",
+        fontsize=9.5,
+        color="#555555",
+        linespacing=1.7,
+    )
+    _caption(
+        fig,
+        [
+            "빨강 선 = 두 관절 추종 오차가 같은 방향, 파랑 = 반대 방향. 두 그래프는 같은 원형 좌표와 같은 선 굵기 범위. 섭동 계열 안에서 라벨을 섞는 순열 검정.",
+            "시뮬 팔 궤적은 스크립트라 사람 조작과 다름. 실측 해석에 쓰지 않음.",
+        ],
+        SOURCES["sim_graph_features"],
+        y=0.0,
+    )
+    _save(fig, ctx, "fig7_sim_failure_vs_success")
+    ctx.facts["sim_global_min_holm"] = holm_min
+
+
+def fig8(ctx):
+    t = ctx.src["sim_failure_types"]
+    ts = rows(use(ctx, t / "type_structure.csv"))[0]
+    sens = {
+        r["variant"]: r
+        for r in rows(use(ctx, t / "sensitivity.csv"))
+        if r["test"] == "S2 type structure"
+    }
+    wsum = json.loads(
+        use(ctx, ctx.src["sim_window_similarity"] / "summary.json").read_text(encoding="utf-8")
+    )
+    p1 = next(r for r in wsum["primary"] if r["test"].startswith("P1"))
+    p2 = next(r for r in wsum["primary"] if r["test"].startswith("P2"))
+    s1 = rows(use(ctx, t / "primary.csv"))
+    corr = rows(use(ctx, t / "real_sim_correspondence.csv"))
+    s1_min = min(float(r["p_holm"]) for r in s1)
+    s2_2s = float(sens["truncate_2s"]["p"])
+    fig = plt.figure(figsize=(16, 7.6))
+    ax = fig.add_axes([0.02, 0.12, 0.36, 0.72])
+    ax.axis("off")
+    items = [
+        (
+            "같은 결과 라벨의 창끼리 더 닮는가 (구간 유사도 P1)",
+            f"+{float(p1['value']):.3f}, 보정 p {float(p1['p_holm']):.2f}",
+            "차이 없음",
+        ),
+        (
+            "같은 섭동 계열끼리 더 닮는가 (구간 유사도 P2)",
+            f"+{float(p2['value']):.3f}, 보정 p {float(p2['p_holm']):.4f}",
+            "있음: 섭동 조건이 관절 관계를 바꿈",
+        ),
+        ("유형별 실패 대 성공 (S1, 6유형 x 6지표)", f"보정 p 최소 {s1_min:.2f}", "차이 없음"),
+        (
+            "같은 유형끼리 더 닮는가 (S2, 계열 안)",
+            f"+{float(ts['difference']):.3f}, p {float(ts['p']):.4f}",
+            f"있음, 단 창 앞 2초만 쓰면 p {s2_2s:.2f}로 사라짐",
+        ),
+    ]
+    for k, (q, v, m) in enumerate(items):
+        yy = 0.93 - k * 0.25
+        ax.text(0.0, yy, q, fontsize=11, va="top", fontweight="bold")
+        ax.text(0.02, yy - 0.075, v, fontsize=10.5, va="top", color="#333333")
+        ax.text(
+            0.02,
+            yy - 0.135,
+            m,
+            fontsize=10.5,
+            va="top",
+            color="#c0392b" if m.startswith("있음") else "#555555",
+        )
+    ax.set_title("시뮬 안에서의 비교", fontsize=13, loc="left")
+    real_rows = ["실측 NO_REACH 실패", "실측 CONTACT 실패", "실측 재파지", "실측 정상"]
+    sim_cols = [
+        "sim_SUCCESS",
+        "sim_NO_CONTACT",
+        "sim_LIFT_SLIP",
+        "sim_DROP",
+        "sim_ONE_HAND",
+        "sim_FALL",
+        "sim_TOPPLE",
+        "sim_OTHER_FAIL",
+    ]
+    cell = {(r["real_group"], r["sim_group"]): r for r in corr}
+    M = np.array([[float(cell[(a, b)]["spearman"]) for b in sim_cols] for a in real_rows])
+    ax2 = fig.add_axes([0.47, 0.2, 0.42, 0.6])
+    im = ax2.imshow(M, cmap="Purples", vmin=0, vmax=max(0.25, float(M.max())))
+    for i, a in enumerate(real_rows):
+        for j, b in enumerate(sim_cols):
+            q = float(cell[(a, b)]["q_bh"])
+            ax2.text(
+                j,
+                i,
+                f"{M[i, j]:.2f}" + ("*" if q < 0.05 else ""),
+                ha="center",
+                va="center",
+                fontsize=9.5,
+                color="white" if M[i, j] > 0.15 else "#222222",
+            )
+    ax2.set_xticks(
+        range(len(sim_cols)),
+        [SIM_LABEL_KO[c[4:]] for c in sim_cols],
+        rotation=35,
+        ha="right",
+        fontsize=10,
+    )
+    ax2.set_yticks(
+        range(len(real_rows)), [r.replace("실측 ", "실측 · ") for r in real_rows], fontsize=10.5
+    )
+    ax2.set_title(
+        "실측 그래프와 시뮬 그래프는 얼마나 닮았나 (Spearman, * = BH q < 0.05)", fontsize=12
+    )
+    fig.colorbar(im, ax=ax2, fraction=0.03)
+    fail_rows = real_rows[:3]
+    sig_fail = all(float(cell[(a, b)]["q_bh"]) < 0.05 for a in fail_rows for b in sim_cols)
+    normal_ns = all(float(cell[("실측 정상", b)]["q_bh"]) >= 0.05 for b in sim_cols)
+    check(
+        ctx,
+        "fig8 sim: P1 n.s., P2 Holm < 0.05, S1 none pass, S2 p < 0.05 but 2 s p >= 0.05; real failure/regrasp vs all sim labels q < 0.05, real normal none",
+        float(p1["p_holm"]) >= 0.05
+        and float(p2["p_holm"]) < 0.05
+        and s1_min >= 0.05
+        and float(ts["p"]) < 0.05
+        and s2_2s >= 0.05
+        and sig_fail
+        and normal_ns,
+        f"P1 {float(p1['p_holm']):.3f}, P2 {float(p2['p_holm']):.4f}, S1 min {s1_min:.3f}, S2 {float(ts['p']):.4f} / 2 s {s2_2s:.3f}, failure rows all q<0.05 {sig_fail}, normal none {normal_ns}",
+    )
+    fig.text(0.5, 0.965, f"[{SIM_TAG}]", ha="center", fontsize=11, color="#7f3c8d")
+    _caption(
+        fig,
+        [
+            "실측 실패·재파지 그래프는 시뮬 성공을 포함한 모든 라벨과 비슷하게 약하게 닮음(0.1-0.2). 유형끼리 맞는 짝은 없어 실패 유형의 대응 근거가 아님.",
+            "시뮬 S2는 쥔 뒤 들기 단계에서만 나타나며, 그 단계의 사건으로 라벨을 정했으므로 같은 사건을 두 번 잰 것일 수 있음.",
+        ],
+        SOURCES["sim_failure_types"] + ", " + SOURCES["sim_window_similarity"],
+    )
+    _save(fig, ctx, "fig8_sim_types_and_correspondence")
+
+
 FIGS = [
     ("fig1_failure_types", "1. 어떤 실패가 있나", ("failure_types", "null_checks")),
     ("fig2_failure_traces", "2. 실패는 어떻게 보이나", ("envelope_v4",)),
@@ -766,6 +1066,19 @@ FIGS = [
         ("window_similarity", "p1_order", "success_graphs"),
     ),
 ]
+SIM_FIGS = [
+    (
+        "fig6_sim_composition",
+        "6. 시뮬: 어떤 실패를 만들었나",
+        ("sim_window_similarity", "sim_failure_types"),
+    ),
+    ("fig7_sim_failure_vs_success", "7. 시뮬: 실패와 성공의 관절 관계", ("sim_graph_features",)),
+    (
+        "fig8_sim_types_and_correspondence",
+        "8. 시뮬: 유형 구조와 실측과의 대응",
+        ("sim_failure_types", "sim_window_similarity"),
+    ),
+]
 
 
 MEANING = {
@@ -773,6 +1086,9 @@ MEANING = {
     "fig2_failure_traces": "실패 시도 동안 몇몇 관절의 추종 오차(목표 각도와 실제 각도의 차이)가 정상 범위를 벗어난다. 하지만 어느 관절이 벗어나는지는 에피소드마다 다르고, 창 내내 일정하게 벗어난 관절은 실패 순간의 변화가 아니라 그 에피소드의 자세 차이일 수 있다. 이 그림만으로 실패 원인을 말할 수는 없다.",
     "fig3_relations_are_real": "관절들의 추종 오차는 따로따로 흔들리지 않고 서로 묶여 움직인다. 신호를 섞어 관계를 없앤 대리 신호보다 묶임이 뚜렷하게 강하다. 그래서 관절 관계 그래프를 그려 볼 의미가 있다. 다만 '덩어리(모듈)'를 몇 개로 나누는지는 대리 신호와 구분되지 않으니 해석하지 않는다.",
     "fig4_failure_vs_regrasp": "같은 에피소드 안에서 실패한 시도와 다시 잡은 시도를 비교하면, 그래프 전체 모양을 나타내는 지표 6개에는 차이가 없다. 일부 관절 쌍에 차이가 있다는 신호(NBS)는 있지만 조건을 바꾸면 흔들린다. 게다가 실패가 늘 먼저 오므로 '실패라서' 다른지 '앞 시점이라서' 다른지 가를 수 없다. 지금 그래프 지표로는 실패를 알아낼 수 없다는 뜻이다.",
+    "fig6_sim_composition": "시뮬에서는 상자 쥐기를 360번 돌리면서 9가지 방법으로 방해(섭동)를 걸어 실패를 만들었다. 어떤 실패가 나오는지는 거의 어떤 방해를 걸었는지로 정해진다(예: 약하게 쥐면 닿지 못함, 무거우면 미끄러짐). 그래서 '실패 유형'과 '방해 조건'이 섞여 있고, 같은 조건 안에서만 실패와 성공을 비교한다.",
+    "fig7_sim_failure_vs_success": "같은 방해 조건 안에서 시뮬 실패와 성공을 비교해도 그래프 전체 지표 6개에는 차이가 없다. 실측(실패 대 재파지)과 같은 결론이다. 일부 관절 지표의 차이는 방해 조건 하나(한 손 위치 오차)를 빼면 사라지므로 일반적인 실패 신호로 보지 않는다.",
+    "fig8_sim_types_and_correspondence": "시뮬에서 관절 관계를 가장 크게 바꾸는 것은 실패 여부가 아니라 방해 조건이다(같은 조건끼리 더 닮음). 같은 유형끼리 닮는 현상은 들기 단계에서만 보이고, 실측 그래프는 시뮬의 성공·실패를 가리지 않고 고르게 약하게 닮는다. 즉 시뮬 결과로 실측 실패 유형을 설명하거나 확인할 수는 없다. 시뮬은 '같은 방법을 다른 자료에 적용했을 때도 실패와 성공이 그래프 지표로 갈리지 않는다'는 대조로만 쓴다.",
     "fig5_p1_and_timing": "실패 구간끼리 서로 닮아 보이는 현상(P1)은 실패 구간이 모두 pick 초반에 있어서 생겼을 수 있다. 이 자료에서는 실패와 시점이 완전히 겹쳐 둘을 떼어 볼 수 없다. 정상 데이터 속 자연 실패도 유도 실패와 닮지 않았으므로, P1을 '실패의 공통 패턴'으로 일반화하지 않는다.",
 }
 GLOSSARY = [
@@ -799,6 +1115,10 @@ GLOSSARY = [
     (
         "유도 실패 / 자연 실패",
         "유도 실패는 조작자가 일부러 낸 실제 로봇 실패(81–117번 세션). 자연 실패는 정상 세션 안에서 우연히 생긴 실패.",
+    ),
+    (
+        "섭동 계열",
+        "시뮬에서 실패를 만들려고 건 방해 조건(무거운 상자, 낮은 마찰, 밀기 등). 계열마다 40회씩 돌렸다.",
     ),
     ("pick / 재파지", "pick은 걷기를 마친 뒤 봉투를 집는 단계. 재파지는 실패한 뒤 다시 잡은 시도."),
 ]
@@ -902,6 +1222,29 @@ def _html(ctx, embed):
             "<p class='src'>출처 run: " + ", ".join(html.escape(SOURCES[x]) for x in srcs) + "</p>"
         )
     parts.append(
+        "<h1 style='margin-top:2.5em'>시뮬 합성 실패 분석 (별도 절)</h1>"
+        "<div class='box'><b>주의:</b> 이 절은 MuJoCo 시뮬레이션에서 일부러 만든 합성 실패(SIM_FAILURE)다. 실제 로봇 실패가 아니며 위의 실측 결과와 섞지 않는다. "
+        "상자 하나, 스크립트 팔 동작, GR00T 하체 정책이라 실측(사람 원격조종, 쓰레기 봉투)과 조건이 다르다. 건수는 실제 실패 빈도가 아니다.</div>"
+        "<ol class='sum'>"
+        "<li>시뮬 실패 라벨은 방해 조건과 거의 일대일로 묶여 있다.</li>"
+        f"<li>같은 조건 안의 실패 대 성공: 그래프 지표 6개 모두 차이 없음(보정 p 최소 {ctx.facts['sim_global_min_holm']:.2f}). 실측과 같은 결론이다.</li>"
+        "<li>관절 관계를 가장 크게 가르는 것은 방해 조건이다. 실측 그래프와 시뮬 그래프의 대응은 유형과 무관하게 약하다.</li></ol>"
+    )
+    for stem, title, srcs in SIM_FIGS:
+        png = ctx.out / f"{stem}.png"
+        src = (
+            "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode("ascii")
+            if embed
+            else f"{stem}.png"
+        )
+        parts.append(f"<h2>{html.escape(title)}</h2><img src='{src}' alt='{html.escape(title)}'>")
+        parts.append(
+            f"<div class='mean'><b>이 그림이 뜻하는 것:</b> {html.escape(MEANING[stem])}</div>"
+        )
+        parts.append(
+            "<p class='src'>출처 run: " + ", ".join(html.escape(SOURCES[x]) for x in srcs) + "</p>"
+        )
+    parts.append(
         "<h2>용어</h2><dl>"
         + "".join(f"<dt>{html.escape(a)}</dt><dd>{html.escape(b)}</dd>" for a, b in GLOSSARY)
         + "</dl>"
@@ -911,7 +1254,8 @@ def _html(ctx, embed):
         "아니며 합의한 프로필로 다시 계산한다.</li><li>관계·차이는 관절 사이 추종 오차(목표 − 실제)의 "
         "공변까지만 해석한다. 파지 구간은 POSE 모드라 제어기 입력(조작자 자세) 공변일 수 있다.</li>"
         "<li>유도 실패(81–117번)와 정상은 세션이 달라 세션 차이가 남는다. 실패는 늘 재파지보다 먼저 온다."
-        "</li><li>토크·접촉력·무게중심 근거가 없어 원인은 미확정이다.</li></ul></div></body></html>"
+        "</li><li>토크·접촉력·무게중심 근거가 없어 원인은 미확정이다.</li>"
+        "<li>시뮬 절은 합성 실패이며 실제 실패 근거로 쓰지 않는다. 시뮬 라벨 일부는 비교에 쓴 신호와 같은 사건으로 정해졌다.</li></ul></div></body></html>"
     )
     return "\n".join(parts)
 
@@ -956,7 +1300,7 @@ def main(argv):
     ctx.out.mkdir(parents=True, exist_ok=False)
     ctx.written, ctx.inputs, ctx.checks, ctx.facts = [], {}, [], {}
     rf.base._font()
-    for f in (fig1, fig2, fig3, fig4, fig5):
+    for f in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, fig8):
         f(ctx)
     page(ctx)
     sha, dirty = rf.git_commit()
