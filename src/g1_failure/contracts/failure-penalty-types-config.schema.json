@@ -1,0 +1,380 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Failure typology and penalty mapping config",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "data_category",
+    "description",
+    "sources",
+    "types",
+    "excluded_labels",
+    "candidates",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "file": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "analysis_id": {
+      "const": "A06"
+    },
+    "run_label": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "data_category": {
+      "const": "UNKNOWN"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sources": {
+      "type": "object",
+      "required": [
+        "sim_box_squeeze",
+        "trash_dex3",
+        "wbt_brainco"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "sim_box_squeeze": {
+          "type": "object",
+          "required": [
+            "data_category",
+            "provenance",
+            "unit"
+          ],
+          "properties": {
+            "data_category": {
+              "enum": [
+                "SIM_FAILURE",
+                "REAL_G1_FAILURE"
+              ]
+            },
+            "provenance": {
+              "enum": [
+                "simulated",
+                "robot_measured"
+              ]
+            },
+            "unit": {
+              "type": "string"
+            },
+            "manifest": {
+              "$ref": "#/$defs/file"
+            },
+            "firing": {
+              "$ref": "#/$defs/file"
+            },
+            "attempts": {
+              "$ref": "#/$defs/file"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "trash_dex3": {
+          "type": "object",
+          "required": [
+            "data_category",
+            "provenance",
+            "unit"
+          ],
+          "properties": {
+            "data_category": {
+              "enum": [
+                "SIM_FAILURE",
+                "REAL_G1_FAILURE"
+              ]
+            },
+            "provenance": {
+              "enum": [
+                "simulated",
+                "robot_measured"
+              ]
+            },
+            "unit": {
+              "type": "string"
+            },
+            "manifest": {
+              "$ref": "#/$defs/file"
+            },
+            "firing": {
+              "$ref": "#/$defs/file"
+            },
+            "attempts": {
+              "$ref": "#/$defs/file"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "wbt_brainco": {
+          "type": "object",
+          "required": [
+            "data_category",
+            "provenance",
+            "unit"
+          ],
+          "properties": {
+            "data_category": {
+              "enum": [
+                "SIM_FAILURE",
+                "REAL_G1_FAILURE"
+              ]
+            },
+            "provenance": {
+              "enum": [
+                "simulated",
+                "robot_measured"
+              ]
+            },
+            "unit": {
+              "type": "string"
+            },
+            "manifest": {
+              "$ref": "#/$defs/file"
+            },
+            "firing": {
+              "$ref": "#/$defs/file"
+            },
+            "attempts": {
+              "$ref": "#/$defs/file"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "types": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "type_id",
+          "label_ko",
+          "definition",
+          "rules",
+          "penalty_rl",
+          "penalty_il_real"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type_id": {
+            "type": "string",
+            "pattern": "^F[0-9]+_[A-Z_]+$"
+          },
+          "label_ko": {
+            "type": "string"
+          },
+          "definition": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "source",
+                    "label"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "const": "sim"
+                    },
+                    "label": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "source",
+                    "stage",
+                    "manner"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "source": {
+                      "const": "taxonomy_v1"
+                    },
+                    "stage": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    },
+                    "manner": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "penalty_rl": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "penalty_il_real": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "excluded_labels": {
+      "type": "object",
+      "required": [
+        "taxonomy_v1",
+        "sim"
+      ],
+      "properties": {
+        "taxonomy_v1": {
+          "type": "object",
+          "required": [
+            "stage",
+            "manner"
+          ]
+        },
+        "sim": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "candidate_id",
+          "signal",
+          "observable_on_real_robot",
+          "channels",
+          "thresholds",
+          "form"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "type": "string",
+            "pattern": "^R[0-9]+_[a-z0-9_]+$"
+          },
+          "signal": {
+            "type": "string"
+          },
+          "observable_on_real_robot": {
+            "type": "string"
+          },
+          "channels": {
+            "type": "object"
+          },
+          "thresholds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "source",
+                "value",
+                "unit",
+                "run"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "run": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "form": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "description_only_types": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^F[0-9]+_[A-Z_]+$"
+      },
+      "uniqueItems": true
+    }
+  }
+}

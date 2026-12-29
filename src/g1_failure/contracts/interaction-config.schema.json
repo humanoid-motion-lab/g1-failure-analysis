@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://g1-failure-analysis.local/contracts/interaction-config.schema.json",
+  "title": "A04 exploratory interaction analysis M1 and M2 (timing-matched induced failure vs normal success)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "status",
+    "description",
+    "base_configs",
+    "window_check",
+    "success_run",
+    "match",
+    "features",
+    "statistics",
+    "sensitivities",
+    "verdict",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A04"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "status": {"const": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT"},
+    "description": {"type": "string", "minLength": 1},
+    "base_configs": {
+      "type": "object",
+      "required": ["real", "failure_types"],
+      "additionalProperties": false,
+      "properties": {
+        "real": {"$ref": "#/$defs/pin"},
+        "failure_types": {"$ref": "#/$defs/pin"}
+      }
+    },
+    "window_check": {"$ref": "#/$defs/pin"},
+    "success_run": {
+      "type": "object",
+      "required": [
+        "normal_cohort",
+        "primary_window",
+        "cohort_63_drop",
+        "windows_columns",
+        "edges_columns",
+        "features_required",
+        "r_tolerance"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "normal_cohort": {"const": "64"},
+        "primary_window": {"const": "B"},
+        "cohort_63_drop": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 0}},
+        "windows_columns": {"$ref": "#/$defs/columns"},
+        "edges_columns": {"$ref": "#/$defs/columns"},
+        "features_required": {"$ref": "#/$defs/columns"},
+        "r_tolerance": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "match": {
+      "type": "object",
+      "required": ["primary", "seconds_range", "relative_range", "min_matched_normal"],
+      "additionalProperties": false,
+      "properties": {
+        "primary": {"const": "seconds_since_pick"},
+        "seconds_range": {"$ref": "#/$defs/range"},
+        "relative_range": {"$ref": "#/$defs/range"},
+        "min_matched_normal": {"type": "integer", "minimum": 2}
+      }
+    },
+    "features": {
+      "type": "object",
+      "required": ["global", "region_cells"],
+      "additionalProperties": false,
+      "properties": {
+        "global": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["mean_clustering", "global_efficiency", "mean_abs_r"]}
+        },
+        "region_cells": {"type": "boolean"}
+      }
+    },
+    "statistics": {
+      "type": "object",
+      "required": ["permutations", "permutations_sensitivity", "seed", "alpha"],
+      "additionalProperties": false,
+      "properties": {
+        "permutations": {"type": "integer", "minimum": 99},
+        "permutations_sensitivity": {"type": "integer", "minimum": 99},
+        "seed": {"type": "integer", "minimum": 0},
+        "alpha": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}
+      }
+    },
+    "sensitivities": {
+      "type": "object",
+      "required": [
+        "truncate_s",
+        "detrend",
+        "shift_s",
+        "normal_reference",
+        "normal_halves_m2",
+        "leave_one_failure_episode_out"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "truncate_s": {"type": "number", "exclusiveMinimum": 0},
+        "detrend": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 3}},
+        "shift_s": {"type": "array", "items": {"type": "number"}},
+        "normal_reference": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["cohort_63", "all_64", "relative_match"]}
+        },
+        "normal_halves_m2": {"type": "boolean"},
+        "leave_one_failure_episode_out": {"type": "boolean"}
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "required": ["m1", "m2", "interpretation"],
+      "additionalProperties": false,
+      "properties": {
+        "m1": {"type": "string", "minLength": 1},
+        "m2": {"type": "string", "minLength": 1},
+        "interpretation": {"type": "string", "minLength": 1}
+      }
+    },
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "session_control": {
+      "type": "object",
+      "required": ["test", "comparison", "added", "verdict", "joint_reading"],
+      "additionalProperties": false,
+      "properties": {
+        "test": {"const": "M1c"},
+        "comparison": {"const": "regrasp_first_vs_all_normal"},
+        "added": {"type": "string", "minLength": 1},
+        "verdict": {"type": "string", "minLength": 1},
+        "joint_reading": {"type": "string", "minLength": 1}
+      }
+    }
+  },
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "columns": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "range": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}
+  }
+}

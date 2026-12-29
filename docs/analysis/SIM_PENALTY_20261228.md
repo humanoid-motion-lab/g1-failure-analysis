@@ -108,6 +108,8 @@ A06(Reward/Penalty 후보) 형식으로 정리했지만, 선행 단계(A03 진�
 - 양손 잔차 비대칭(X1)은 한 손 이탈을 0/19건 잡았다. 주로 밀기와 넘어짐에 반응했다. 그래서 후보에서 뺐다.
 
 ## 4. 해석
+> **추가(2026-12-28, PR #17 검토):** 시뮬 정답 라벨은 R1·R2·R5와 같은 신호로 정의돼 있다(`simfail/labels.py:26-54`). NO_CONTACT·ONE_HAND는 접촉력, DROP·LIFT_SLIP은 물체 높이, FALL은 기울기로 정한다. 그래서 아래 표의 R1·R2·R5 검출률(DROP, LIFT_SLIP, ONE_HAND, NO_CONTACT, FALL)은 정의에서 나온 순환 결과이고 검출력의 증거가 아니다. "RL에서는 특권 정보 항이 가장 정확하다"는 문장은 설계 선택으로 읽어야 한다. 효과는 `PENALTY_EFFECT_EXPERIMENT_PLAN_DRAFT.md`의 실험으로 검증한다. R3도 실데이터에서는 보류다(`FAILURE_TYPES_PENALTY_20261228.md`).
+
 - **실데이터와 시뮬이 함께 지지하는 후보: 한 손 이탈 / 하중 소실(R3)**
   - 실데이터에서는 양손 SLIP 13건 중 9건이, 시뮬에서는 ONE_HAND 19건 전부가 잡혔다.
   - 실로봇에서도 관측할 수 있다. IL 실패 구간 검출과 RL penalty에 함께 쓸 수 있다.

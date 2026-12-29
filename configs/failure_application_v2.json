@@ -1,0 +1,260 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A03",
+  "run_label": "failure-application-v2",
+  "data_category": "REAL_G1_FAILURE",
+  "description": "Apply the frozen normal criteria (v4-frozen: A-nobase for the first attempt, B-nobase for attempts with a closure and regrasps) to the judged operator-induced failure episodes 81-117. Reads failure episodes only through the merged judgement file. v2 (2026-12-22), deviations from the pre-registered v1 recorded before running: (1) judgements come from the replay judge folder 702c2aa6 (same clip IDs and taxonomy as 446e80db; the judge worked there), filtered to the 37 induced-failure clips of the 446e80db clip map; (2) require_all_episodes is false because the judge removed 12 of the 37 clips as successes (no failure in the pick window; the taxonomy has no 'no failure' value). The list is kept outside the repo in the judge folder (excluded_success_clips.json). Clips added later to that folder (team member 2's Trash reference episodes, WBT pillow, non-human samples) are outside the failure range or dataset and are not used. All thresholds, references, tests and Holm families are unchanged from v1.",
+  "frozen_config": {
+    "path": "configs/t1_1_envelope_v4_frozen.json",
+    "sha256": "de920f6c8775ce1e99b7f6c066a9259208def3bb4b1c078c384889e7836f0eb5"
+  },
+  "taxonomy": {
+    "path": "configs/taxonomy/failure_mode.json",
+    "sha256": "52dcf7fc7e3350e0922f198aaaf8831979e8be888b12d1ac7933f343fe347e48"
+  },
+  "judgements": {
+    "path": "outputs/A01/20261222T051508Z-judgement-merge-702c2aa6/merged_judgements.csv",
+    "produced_by": "judge_sheet.csv of 702c2aa6 (sha256 dde22732a8073144bacaddc765d1de79ffa45be0a09101e9be1762464bdcc6c0) filtered to 446e80db clip_map IDs, then review-validate --require-complete --clip-map outputs/A01/20261218T053415Z-taxonomy-v1-clips-446e80db/admin/clip_map.csv --merged-out; merged sha256 7c909ba1a72995f1b0123e9949455a3a7cd7e09a3a6614f956c63025be7113db"
+  },
+  "failure_range": [
+    81,
+    117
+  ],
+  "require_all_episodes": false,
+  "roles": {
+    "first_attempt": "A-nobase",
+    "closure": "B-nobase"
+  },
+  "debounce_frames": 5,
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 20261218,
+    "level": 0.95
+  },
+  "l1": {
+    "smpl_lower_joints": [
+      0,
+      1,
+      3,
+      4,
+      6,
+      7
+    ],
+    "smpl_upper_joints": [
+      12,
+      13,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "label": "조작자 행동 차이",
+    "excluded_metrics": [
+      {
+        "metric": "l1_vr_left_wrist_path_per_s",
+        "reason": "teleop.vr_3pt_position is zero in every frame of all 81 normal episodes (0-80), which looks like a recording omission. If failure sessions carry values, the difference would reflect recording setup, not operator behaviour. Removed from the L1 definition; no value is produced in the failure application. Decided before failure data are read (2026-12-18)."
+      }
+    ]
+  },
+  "unjudgeable_window": {
+    "primary": "actual_start",
+    "sensitivity": "nominal_start",
+    "rationale": "Criterion B's 0.3 s unjudgeable window starts at the first actually evaluated frame (primary). The v4 calibration and confirmation code measured it from the nominal start (-1.0 s); in all 72 reference and 9 confirm episodes the actual start equalled the nominal start (no window was clipped by the pick phase), so both bases agree on the normal data. Failure attempts can start late, so the nominal basis is reported as a sensitivity. v4-frozen c values are unchanged."
+  },
+  "holm": {
+    "family": "one_table",
+    "rationale": "Pre-registered before failure data are read. One Holm family is one table: type-vs-normal (criterion x merge level x unjudgeable basis), recovery-vs-normal (per basis), type-vs-type (criterion x merge level x basis x permutation scheme), first-vs-regrasp (per basis). Main and sensitivity tables are corrected separately and sensitivity tables carry 민감도. Every row records its family id (holm_family) and the number of tests in it (holm_family_tests)."
+  },
+  "channel_exclusions": {
+    "no_signal_in_normal": {
+      "action.wbc": [
+        26,
+        40
+      ],
+      "observation.cpp_rotation_offset": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "teleop.left_hand_joints": [
+        0
+      ],
+      "teleop.planner_facing": [
+        0,
+        1,
+        2
+      ],
+      "teleop.planner_height": [
+        0
+      ],
+      "teleop.planner_mode": [
+        0
+      ],
+      "teleop.planner_movement": [
+        0,
+        1,
+        2
+      ],
+      "teleop.planner_speed": [
+        0
+      ],
+      "teleop.right_hand_joints": [
+        0
+      ],
+      "teleop.vr_3pt_orientation": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "teleop.vr_3pt_position": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    "hand_command_elements": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "used_by_analysis": [
+      {
+        "channel": "teleop.left_hand_joints",
+        "elements": [
+          0
+        ],
+        "use": "hand-closed signal (any non-zero element) for closure alignment and attempt segmentation",
+        "action": "hand_command_elements excludes element 0; identical on the normal data because the element is always 0 there"
+      },
+      {
+        "channel": "teleop.vr_3pt_position",
+        "elements": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "use": "L1 VR left-wrist path",
+        "action": "metric removed from L1 (l1.excluded_metrics)"
+      },
+      {
+        "channel": "action.wbc",
+        "elements": [
+          26,
+          40
+        ],
+        "use": "left/right hand thumb_0 targets",
+        "action": "none needed: hand joints are already excluded from the joint criteria and L3 (v4-frozen excluded_joints)"
+      }
+    ],
+    "rationale": "Elements constant (zero included) or missing in every frame of all 81 normal episodes carry no signal in the normal data; a difference in a failure session would reflect recording setup, not behaviour. They are not used in any analysis metric. The list must equal the normal channel audit of the frozen L1 reference run. Channels not listed under used_by_analysis are not read by any analysis metric. The signal-consistency checker (frozen config, list-only, not an analysis input) is unchanged."
+  },
+  "source_datasets": {
+    "source": "info.json merged_from of the raw release (checked at run time)",
+    "ranges": [
+      {
+        "dataset": "trash_5phase",
+        "first": 0,
+        "last": 80
+      },
+      {
+        "dataset": "recover_trash_walk_5p",
+        "first": 81,
+        "last": 93
+      },
+      {
+        "dataset": "recover_trash_1_5p",
+        "first": 94,
+        "last": 107
+      },
+      {
+        "dataset": "recover_trash_2_5p",
+        "first": 108,
+        "last": 117
+      }
+    ]
+  },
+  "analysis_design": {
+    "primary": {
+      "label": "주 결과",
+      "comparisons": [
+        "type_vs_type",
+        "first_attempt_vs_regrasp"
+      ],
+      "description": "Comparisons inside the failure sessions: between failure types, and first attempt vs first regrasp in the same episode. The normal criteria (envelope, L3, L1) are used only as a common ruler; the differences between types are what is interpreted."
+    },
+    "secondary": {
+      "label": "보조 결과",
+      "comparisons": [
+        "type_vs_normal",
+        "recovery_vs_normal"
+      ],
+      "description": "Failure types against the normal reference. Normal episodes come from a different session (trash_5phase), so session differences may be mixed in.",
+      "session_note": "세션 차이 혼재 가능"
+    },
+    "sensitivity_suffix": " · 민감도",
+    "session_confound": {
+      "label": "세션과 구분 불가",
+      "single_session": true,
+      "type_share_of_session_min": 0.8,
+      "session_share_of_type_min": 0.8,
+      "rationale": "Type x source_dataset crosstab (judged failure episodes, every merge level and failure state) is reported first, right after the judgement merge. A type is marked when it occurs in one session only, when it makes up at least 80% of one session's episodes, or when at least 80% of its episodes come from one session."
+    }
+  },
+  "type_comparison": {
+    "statistic": "between_group_dispersion",
+    "test": "episode_label_permutation",
+    "sensitivity": "session_stratified_permutation",
+    "resamples": 10000,
+    "seed": 20261218,
+    "min_groups": 2,
+    "group_min_n": "taxonomy_min_n_for_inference",
+    "rationale": "Per criterion x merge level x part: one representative (first) attempt per episode, robot-side episodes only. Types with n >= min_n enter; statistic sum_g n_g (p_g - p)^2 of departure rates; type labels permuted across episodes (episode is the unit), p = (1 + #null >= observed) / (1 + resamples). Sensitivity: labels permuted within source_dataset only. Each table (criterion x level x unjudgeable basis x permutation scheme) is one Holm family; tables other than (actual start, unstratified) are labelled 민감도."
+  },
+  "first_vs_regrasp": {
+    "criterion": "B",
+    "segment": "regrasp1",
+    "test": "paired_sign_flip_two_sided",
+    "resamples": 10000,
+    "seed": 20261218,
+    "rationale": "Robot-side episodes whose first attempt and first regrasp were both evaluated with criterion B. Per part, the paired departure difference (first - regrasp) is tested by random sign flips (two-sided on the summed difference). Within-episode, so the session is held fixed. One Holm family per unjudgeable basis; the nominal-start table is 민감도."
+  },
+  "l1_normal_reference": {
+    "path": "configs/l1_normal_reference.json",
+    "sha256": "4de9749b5ae39cf06ea6f665eef4b83f27d31b1df2fcac327c2a00d285ecb048",
+    "run_id": "20261218T093744Z-l1-normal-reference-b31a752d",
+    "rule": "Pre-registered before failure data are read. Same split as the joint criteria (reference 72 / confirm 9) and the same alignment (criterion A pick start, criterion B longest-closure edge). Normal value = reference median; normal range = reference leave-one-out 95th percentile of |log(value / median of the others)|. No threshold (c) calibration; reported descriptively as 조작자 행동 차이 (operator behaviour difference). Computed from normal episodes 0-80 only. Metrics: SMPL lower and upper body activity (VR left-wrist path removed, see l1.excluded_metrics). The same run holds the normal channel audit that channel_exclusions must equal."
+  }
+}

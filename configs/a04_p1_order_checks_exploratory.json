@@ -1,0 +1,41 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A04",
+  "run_label": "a04-p1-order-checks-exploratory",
+  "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
+  "description": "Two descriptive checks around P1 of the window-similarity graph (9-2, 9-4), fixed before the run. No p-values. Window similarity has the same definition as the window-similarity run: Pearson correlation between two windows' 406 Fisher z values (upper triangle of the 29-joint tracking-deviation correlation matrix, first-order detrended Pearson), pairs finite in both rows only. Windows use the window-B rule of the pinned base config: [-1, +3) s around the debounced hand-closure rising edge, inside the publisher pick phase and before that closure's release, at least min_frames frames. Induced failure (first failed attempt) and first-regrasp windows are rebuilt from the closure anchors of the pinned failure-apply v2 segments table (criterion B rows), without reading judging sheets; normal windows (64) from the longest closure in the pick phase. A check requires the rebuilt induced, regrasp and normal window lengths to equal the pinned null-check run's windows table. (D) Natural failure windows: per natural episode the FIRST debounced closure whose rising edge lies in the pick phase. Reason: the window-B 'longest' rule picks the final closure that lasts into carrying, which is likely the final grasp rather than the failed attempt (pre-check 2026-12-29). The rater's natural-failure judging record (folder 8c491e71) holds attempt spans for episodes 6 and 7 only; each span contains the first closure in the pick phase. Episodes 24, 53, 73, 76 are not in that record, so the first-closure rule stands in for them. Episode 36 has a single closure in the pick phase and is reported separately, not counted with the other six. Per natural window: mean similarity to the induced failure windows, to the first-regrasp windows and to the normal windows; 'closer to induced failure' when the induced mean is the largest of the three. Count over the six. (A) First vs second failed attempt: in episodes where the attempt numbers given in failure_attempt_index both have a window, plus a first-regrasp window, report similarity of attempt 2 to attempt 1 and to the regrasp of the same episode, the window start times, and attempt 2's mean similarity to other episodes' induced failure and regrasp windows.",
+  "base_configs": {
+    "real": {
+      "path": "configs/a04_failure_relations_exploratory.json",
+      "sha256": "9468f51de69d2ab38fd286b59a4dafda89c0fffa4165bb944f8a9cf3cae66587"
+    },
+    "window_similarity": {
+      "path": "configs/a04_window_similarity_exploratory.json",
+      "sha256": "2c5913f403356f857f2530b8c27447db1bba5b0bcf5af31d125ffc7dfc357cd4"
+    }
+  },
+  "window_check": {
+    "path": "~/humanoid/outputs/A04/20261229T012314Z-a04-graph-null-checks-exploratory-real-a498abc3/windows.csv",
+    "sha256": "6adb603dbcedaf04f8a913b3001612dcaf9ee65bb75fdfd628eae87e3db4462a"
+  },
+  "natural": {
+    "episodes": [6, 7, 24, 53, 73, 76],
+    "separate_episodes": [36],
+    "anchor_rule": "first",
+    "judging_record_spans": [6, 7],
+    "min_frames": 100,
+    "min_frames_sensitivity": 50
+  },
+  "failure_attempt_index": [1, 2],
+  "attempt_min_frames": 100,
+  "attempt_min_frames_sensitivity": 50,
+  "limitations": [
+    "그래프 공통 프로필(팀원 2와 합의)이 아직 DRAFT일 때 계산한 탐색적 결과다. 기술 통계만 내고 p값은 내지 않는다.",
+    "D는 유도 실패 창이 '일부러 만든 실패'라서 닮았는지만 본다. 자연 실패 창도 pick 단계 앞쪽(재파지보다 먼저)에 놓이므로 순서 교란은 풀지 못한다.",
+    "자연 실패 에피소드는 참조 분할의 다른 세션이다. 유도 실패·재파지 창과 세션이 다르므로 세션 차이가 섞인다.",
+    "자연 실패 창의 닫힘은 6·7번만 판정 기록 구간으로 확인했고, 24·53·73·76번은 'pick 단계 안 첫 닫힘' 규칙으로 대신했다. 36번은 닫힘이 하나뿐이라 따로 적는다.",
+    "첫 닫힘은 짧은 경우가 많아 닫힘이 풀리는 시점에서 창이 잘린다. 주 기준(100프레임)에 들지 못하는 창은 50프레임 민감도에서만 보인다.",
+    "A는 둘째 실패 창이 있는 에피소드가 최대 4개라 기술 통계만 낸다. 실패2가 재파지와 더 닮아도 시각이 가까워서일 수 있다(실패1 → 실패2 → 재파지 순서).",
+    "그래프 특성은 관측 특징이다. 토크·접촉력·무게중심 근거가 없으므로 원인은 미확정이다."
+  ]
+}

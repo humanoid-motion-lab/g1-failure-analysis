@@ -215,3 +215,157 @@ def test_normal_recalibration_fixture():
     assert (
         abs(rn.tilt_deg(np.array([[0.0, np.sin(0.3), -np.cos(0.3)]]))[0] - np.degrees(0.3)) < 1e-6
     )
+
+
+def test_failure_attempt_eval_and_holm():
+    from g1_failure.simfail import real_failure as rf
+
+    c = json.loads((ROOT / "configs" / "penalty_trash_failure_check.json").read_text())
+    validate("penalty-failure-check-config", c)
+    nc = json.loads((ROOT / "configs" / "penalty_trash_normal.json").read_text())
+    n = 400
+    state, target, hand = np.zeros((n, 43)), np.zeros((n, 43)), np.zeros((n, 7))
+    hand[100:300] = 0.5
+    target[:, 15] = 0.02  # SYNTHETIC_FIXTURE: unloaded arm, open fingers -> empty grasp
+    table = {
+        "observation.state": list(state),
+        "action.wbc": list(target),
+        "observation.projected_gravity": list(np.tile([0.0, 0.0, -1.0], (n, 1))),
+        "teleop.left_hand_joints": list(hand),
+        "teleop.stream_mode": [[1]] * n,
+    }
+    s = rf.raw_series(table, nc)
+    t = {"R4_empty_grasp_residual": {"all": 0.19}}
+    ev = rf.attempt_eval(s, 50, 350, nc, t, 25, {"all": 0.15})
+    assert ev["closure"] and ev["R3"] and ev["R4"]
+    assert rf.attempt_eval(s, 320, 390, nc, t, 25, {"all": 0.15})["closure"] is False
+    assert rf.holm([0.01, 0.04, 0.03]) == pytest.approx([0.03, 0.06, 0.06])
+
+
+def test_carried_closure_window_and_r7():
+    from g1_failure.simfail import real_failure as rf
+
+    c = json.loads((ROOT / "configs" / "penalty_trash_failure_check_v2.json").read_text())
+    validate("penalty-failure-check-config", c)
+    nc = json.loads((ROOT / "configs" / "penalty_trash_normal.json").read_text())
+    n = 400
+    state, target, hand = np.zeros((n, 43)), np.zeros((n, 43)), np.zeros((n, 7))
+    hand[50:350] = 0.5
+    target[:, 15] = 0.3  # SYNTHETIC_FIXTURE: loaded arm
+    target[50:250, 22] = 0.4  # fingers blocked by the object, then it slips out at 250
+    table = {
+        "observation.state": list(state),
+        "action.wbc": list(target),
+        "observation.projected_gravity": list(np.tile([0.0, 0.0, -1.0], (n, 1))),
+        "teleop.left_hand_joints": list(hand),
+        "teleop.stream_mode": [[1]] * n,
+    }
+    s = rf.raw_series(table, nc)
+    t = {"R4_empty_grasp_residual": {"all": 0.19}}
+    assert rf.attempt_eval(s, 150, 340, nc, t, 25, {"all": 0.15})["closure"] is False
+    ev = rf.attempt_eval(s, 150, 340, nc, t, 25, {"all": 0.15}, "active_or_rise")
+    assert ev["carried"] and ev["R4"] is None and ev["R7"] and not ev["R3"]
+    assert ev["r3_frames"] == 191
+    early = rf.attempt_eval(s, 150, 240, nc, t, 25, {"all": 0.15}, "active_or_rise")
+    assert early["R7"] is False
+
+
+def test_r7_threshold_from_normal_hold_floor():
+    from g1_failure.simfail import real_failure as rf
+
+    c = json.loads((ROOT / "configs" / "penalty_trash_failure_check_v3.json").read_text())
+    validate("penalty-failure-check-config", c)
+    # SYNTHETIC_FIXTURE: finger residual 0.4 with one dip to 0.1 lasting 20 frames
+    x = np.full(200, 0.4)
+    x[100:120] = 0.1
+    idx = np.arange(200)
+    assert rf.hold_floor(x, idx, 15) == pytest.approx(0.1)
+    assert rf.hold_floor(x, idx, 25) == pytest.approx(0.4)
+    holds = [(None, None, idx, None, x * k, "reference") for k in (1.0, 2.0, 3.0)]
+    holds.append((None, None, idx, None, x * 0.01, "confirm"))  # confirm never used for fitting
+    assert rf.r7_threshold(holds, 15, 50) == pytest.approx(0.2)
+
+
+def test_failure_types_cover_every_label_once():
+    from g1_failure.simfail import typemap as tm
+
+    cfg = json.loads((ROOT / "configs" / "failure_penalty_types.json").read_text())
+    validate("failure-penalty-types-config", cfg)
+    taxonomy = json.loads((ROOT / "configs" / "taxonomy" / "failure_mode.json").read_text())
+    axes = {
+        a["id"]: [c["code"] for c in a["categories"]]
+        for a in taxonomy["axes"]
+        if a["id"] in ("stage", "manner")
+    }
+    for stage in axes["stage"]:
+        for manner in axes["manner"]:
+            label = {"stage": stage, "manner": manner}
+            if tm.excluded(cfg, "taxonomy_v1", label):
+                continue
+            assert len(tm.assign(cfg["types"], "taxonomy_v1", label)) == 1, label
+    for lab in ("NO_CONTACT", "LIFT_SLIP", "DROP", "ONE_HAND", "FALL", "TOPPLE", "OTHER_FAIL"):
+        assert len(tm.assign(cfg["types"], "sim", {"label": lab})) == 1, lab
+    assert tm.excluded(cfg, "sim", {"label": "SUCCESS"})
+    # SYNTHETIC_FIXTURE units
+    units = [
+        {
+            "source": "x",
+            "unit_id": "R-000000",
+            "attempt": "1",
+            "label_source": "taxonomy_v1",
+            "label": {"stage": "LIFTING", "manner": "SLIP_OR_DROP"},
+            "fired": {},
+        },
+        {
+            "source": "x",
+            "unit_id": "R-000001",
+            "attempt": "1",
+            "label_source": "taxonomy_v1",
+            "label": {"stage": "UNDETERMINED", "manner": "NO_REACH"},
+            "fired": {},
+        },
+        {
+            "source": "x",
+            "unit_id": "R-000002",
+            "attempt": "1",
+            "label_source": "taxonomy_v1",
+            "label": {"stage": "LIFTING", "manner": "EMPTY_CLOSE"},
+            "fired": {},
+            "out_of_scope": True,
+        },
+    ]
+    rows, problems, skipped = tm.map_units(cfg, units)
+    assert [r["type_id"] for r in rows] == ["F4_SLIP_AT_LIFT"] and not problems
+    assert sum(skipped.values()) == 2
+    assert tm.flag("True") == "1" and tm.flag("") == "" and tm.flag(False) == "0"
+
+
+def test_v4_excludes_induced_release_and_description_only_types():
+    from g1_failure.simfail import real_failure as rf
+    from g1_failure.simfail import typemap as tm
+
+    c = json.loads((ROOT / "configs" / "penalty_trash_failure_check_v4.json").read_text())
+    validate("penalty-failure-check-config", c)
+    for entries in c["manner_groups"].values():
+        assert not any("INDUCED_RELEASE" in e for e in entries)
+    row = {"stage": "LIFTING", "manner": "INDUCED_RELEASE"}
+    assert not any(rf.in_group(row, e) for e in c["manner_groups"].values())
+    cfg = json.loads((ROOT / "configs" / "failure_penalty_types.json").read_text())
+    cfg["description_only_types"] = ["F6_RELEASE"]
+    validate("failure-penalty-types-config", cfg)
+    unit = {
+        "source": "x",
+        "unit_id": "R-000000",
+        "attempt": "1",
+        "label_source": "taxonomy_v1",
+        "label": {"stage": "LIFTING", "manner": "INDUCED_RELEASE"},
+        "fired": {"R7_finger_closure_while_holding": "1"},
+    }  # SYNTHETIC_FIXTURE
+    rows, _, _ = tm.map_units(cfg, [unit])
+    assert rows[0]["type_id"] == "F6_RELEASE" and rows[0]["fired"] == {}
+
+
+def test_type_map_v2_config():
+    cfg = json.loads((ROOT / "configs" / "failure_penalty_types_v2.json").read_text())
+    validate("failure-penalty-types-config", cfg)
+    assert cfg["description_only_types"] == ["F6_RELEASE"]

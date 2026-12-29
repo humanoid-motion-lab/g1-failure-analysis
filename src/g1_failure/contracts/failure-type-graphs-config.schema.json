@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://g1-failure-analysis.local/contracts/failure-type-graphs-config.schema.json",
+  "title": "A04 exploratory joint-relation graphs by failure type",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "status",
+    "description",
+    "base_configs",
+    "real_types",
+    "sim_types",
+    "similarity",
+    "correspondence",
+    "graph",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A04"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "status": {"const": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT"},
+    "description": {"type": "string", "minLength": 1},
+    "base_configs": {
+      "type": "object",
+      "required": ["real", "sim"],
+      "additionalProperties": false,
+      "properties": {"real": {"$ref": "#/$defs/pin"}, "sim": {"$ref": "#/$defs/pin"}}
+    },
+    "real_types": {
+      "type": "object",
+      "required": ["axis", "groups", "min_paired_episodes"],
+      "additionalProperties": false,
+      "properties": {
+        "axis": {"enum": ["manner", "stage"]},
+        "groups": {
+          "type": "object",
+          "minProperties": 2,
+          "additionalProperties": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+        },
+        "min_paired_episodes": {"type": "integer", "minimum": 3}
+      }
+    },
+    "sim_types": {
+      "type": "object",
+      "required": ["min_runs_per_cell"],
+      "additionalProperties": false,
+      "properties": {"min_runs_per_cell": {"type": "integer", "minimum": 2}}
+    },
+    "similarity": {
+      "type": "object",
+      "required": ["min_finite_pairs"],
+      "additionalProperties": false,
+      "properties": {"min_finite_pairs": {"type": "integer", "minimum": 10}}
+    },
+    "correspondence": {
+      "type": "object",
+      "required": ["mantel_permutations"],
+      "additionalProperties": false,
+      "properties": {"mantel_permutations": {"type": "integer", "minimum": 100}}
+    },
+    "graph": {
+      "type": "object",
+      "required": ["layout_radius"],
+      "additionalProperties": false,
+      "properties": {"layout_radius": {"type": "number", "exclusiveMinimum": 0}}
+    },
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+  },
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    }
+  }
+}

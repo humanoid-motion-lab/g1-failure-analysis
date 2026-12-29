@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cause-candidate feature run config (judged failure attempts)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "data_category",
+    "envelope_config",
+    "judgments",
+    "clip_sources",
+    "exploratory_clips",
+    "hand",
+    "primary",
+    "normal_reference",
+    "sensitivity"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A03"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "data_category": {"enum": ["REAL_G1_FAILURE", "SYNTHETIC_FIXTURE"]},
+    "description": {"type": "string"},
+    "envelope_config": {"$ref": "#/$defs/pinned"},
+    "judgments": {
+      "type": "object",
+      "required": ["sheet", "taxonomy_sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "sheet": {"$ref": "#/$defs/pinned"},
+        "taxonomy_sha256": {"$ref": "#/$defs/sha"}
+      }
+    },
+    "clip_sources": {
+      "type": "object",
+      "required": ["clip_map_csv", "extra"],
+      "additionalProperties": false,
+      "properties": {
+        "clip_map_csv": {"$ref": "#/$defs/pinned"},
+        "extra": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["admin_json", "manifest_json"],
+            "additionalProperties": false,
+            "properties": {
+              "admin_json": {"$ref": "#/$defs/pinned"},
+              "manifest_json": {"$ref": "#/$defs/pinned"}
+            }
+          }
+        }
+      }
+    },
+    "exploratory_clips": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^R-[0-9a-f]{6}$"},
+      "uniqueItems": true
+    },
+    "hand": {
+      "type": "object",
+      "required": ["finger_joints", "hold_start_s"],
+      "additionalProperties": false,
+      "properties": {
+        "finger_joints": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "hold_start_s": {"type": "number", "minimum": 0}
+      }
+    },
+    "primary": {
+      "type": "object",
+      "required": ["feature", "test", "alternative", "alpha", "set"],
+      "additionalProperties": false,
+      "properties": {
+        "feature": {"const": "F1_finger_residual_hold"},
+        "test": {"const": "exact_sign_test_paired_within_episode"},
+        "alternative": {"const": "control_greater"},
+        "alpha": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "set": {"const": "confirmation"}
+      }
+    },
+    "normal_reference": {
+      "type": "object",
+      "required": ["exclude_episodes", "band_percentiles"],
+      "additionalProperties": false,
+      "properties": {
+        "exclude_episodes": {"type": "array", "items": {"type": "integer"}, "uniqueItems": true},
+        "band_percentiles": {
+          "type": "array",
+          "items": {"type": "number"},
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "sensitivity": {
+      "type": "object",
+      "required": ["hold_start_s", "hold_length_s", "normal_reference_all", "leave_one_out"],
+      "additionalProperties": false,
+      "properties": {
+        "hold_start_s": {"type": "array", "items": {"type": "number", "minimum": 0}},
+        "hold_length_s": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}},
+        "normal_reference_all": {"type": "boolean"},
+        "leave_one_out": {"type": "boolean"},
+        "not_applicable": {"type": "object", "additionalProperties": {"type": "string"}}
+      }
+    }
+  },
+  "$defs": {
+    "sha": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "pinned": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string"},
+        "sha256": {"$ref": "#/$defs/sha"}
+      }
+    }
+  }
+}

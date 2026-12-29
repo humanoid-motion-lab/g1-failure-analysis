@@ -1,0 +1,477 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A06",
+  "run_label": "failure-penalty-type-map-v2",
+  "data_category": "UNKNOWN",
+  "description": "Failure typology for penalty design and the mapping of every failure unit (synthetic run or judged real attempt) to one type, with the penalty criteria fired. Types are assigned from labels only (simulator ground truth, or taxonomy v1 stage x manner judged on video), never from the penalty signals. Mixed sources, so data_category UNKNOWN; synthetic units stay SIM_FAILURE and real units REAL_G1_FAILURE per row. Exploratory. v2: F6_RELEASE (taxonomy INDUCED_RELEASE) is description only (taxonomy v1 analysis_rules), so its units are counted but get no detection rates and no penalty derivation; R3 is marked on hold (no firing on real failures); R1/R2 for RL are a design choice, because the simulator labels are defined on the same contact-force and object-height signals.",
+  "sources": {
+    "sim_box_squeeze": {
+      "data_category": "SIM_FAILURE",
+      "provenance": "simulated",
+      "unit": "synthetic run",
+      "manifest": {
+        "path": "outputs/A06/20261228T031401Z-sim-box-squeeze-e7ed1520/manifest.jsonl",
+        "sha256": "d48ae70c36c84267de91a2288dfcc1aa4de8d65b3c482d20503129c55e89a6ce"
+      },
+      "firing": {
+        "path": "outputs/A06/20261228T034405Z-sim-penalty-calibration-9f7e6e10/calibration_per_run.json",
+        "sha256": "2cf50282f2b377ca7253e4f1d69da4be19166886fb3d8f1039935e191194d1d9"
+      }
+    },
+    "trash_dex3": {
+      "data_category": "REAL_G1_FAILURE",
+      "provenance": "robot_measured",
+      "unit": "judged attempt (INDUCED_REAL_FAILURE)",
+      "firing": {
+        "path": "outputs/A06/20261228T060859Z-penalty-trash-failure-check-v4-43be3682/attempt_firing.csv",
+        "sha256": "22d614baaad17addf600863d327077f8454b775cff38871e8cad7193704053ef"
+      }
+    },
+    "wbt_brainco": {
+      "data_category": "REAL_G1_FAILURE",
+      "provenance": "robot_measured",
+      "unit": "judged attempt (in grasp scope)",
+      "attempts": {
+        "path": "~/.local/share/humanoid-motion-lab/review-admin/analysis/20261228-grasp-penalty/penalty_probe.json",
+        "sha256": "7816081756c900a33757312a799f052b4e1a1f4c8309dde21c98fbdb424aacee"
+      },
+      "note": "Prototype probe outside the repository (no run.json); used for labels only. Per-attempt firing of WBT signals is not stored and is cited as aggregates in the results document."
+    }
+  },
+  "types": [
+    {
+      "type_id": "F1_REACH_FAIL",
+      "label_ko": "닿지 못함",
+      "definition": "The hand never reaches a graspable contact with the object (judged NO_REACH).",
+      "rules": [
+        {
+          "source": "taxonomy_v1",
+          "stage": [
+            "APPROACH",
+            "CLOSING",
+            "LIFTING",
+            "AFTER_STANDING"
+          ],
+          "manner": [
+            "NO_REACH"
+          ]
+        }
+      ],
+      "penalty_rl": [
+        "privileged hand-object distance (not calibrated here)"
+      ],
+      "penalty_il_real": [
+        "R4_empty_grasp_finger_residual (if the hand closes)",
+        "R7_finger_closure_while_holding"
+      ]
+    },
+    {
+      "type_id": "F2_EMPTY_GRASP",
+      "label_ko": "빈손 쥠",
+      "definition": "The hand closes without holding the object (judged EMPTY_CLOSE; simulator NO_CONTACT).",
+      "rules": [
+        {
+          "source": "taxonomy_v1",
+          "stage": [
+            "APPROACH",
+            "CLOSING",
+            "LIFTING",
+            "AFTER_STANDING"
+          ],
+          "manner": [
+            "EMPTY_CLOSE"
+          ]
+        },
+        {
+          "source": "sim",
+          "label": [
+            "NO_CONTACT"
+          ]
+        }
+      ],
+      "penalty_rl": [
+        "R2_hand_contact_loss (design choice: simulator label uses the same signal)",
+        "R1_object_slip_in_hand (design choice: simulator label uses the same signal)"
+      ],
+      "penalty_il_real": [
+        "R4_empty_grasp_finger_residual",
+        "R7_finger_closure_while_holding"
+      ]
+    },
+    {
+      "type_id": "F3_SLIP_AT_CLOSE",
+      "label_ko": "닫는 중 미끄러짐",
+      "definition": "Object slips or drops before it leaves the ground (SLIP_OR_DROP at APPROACH or CLOSING).",
+      "rules": [
+        {
+          "source": "taxonomy_v1",
+          "stage": [
+            "APPROACH",
+            "CLOSING"
+          ],
+          "manner": [
+            "SLIP_OR_DROP"
+          ]
+        }
+      ],
+      "penalty_rl": [
+        "R2_hand_contact_loss"
+      ],
+      "penalty_il_real": [
+        "R4_empty_grasp_finger_residual",
+        "R7_finger_closure_while_holding"
+      ]
+    },
+    {
+      "type_id": "F4_SLIP_AT_LIFT",
+      "label_ko": "드는 중 미끄러짐",
+      "definition": "Object slips while being lifted (SLIP_OR_DROP at LIFTING; simulator LIFT_SLIP: contact but never lifted).",
+      "rules": [
+        {
+          "source": "taxonomy_v1",
+          "stage": [
+            "LIFTING"
+          ],
+          "manner": [
+            "SLIP_OR_DROP"
+          ]
+        },
+        {
+          "source": "sim",
+          "label": [
+            "LIFT_SLIP"
+          ]
+        }
+      ],
+      "penalty_rl": [
+        "R1_object_slip_in_hand (design choice: simulator label uses the same signal)",
+        "R2_hand_contact_loss (design choice: simulator label uses the same signal)"
+      ],
+      "penalty_il_real": [
+        "R7_finger_closure_while_holding (insufficient real evidence)"
+      ]
+    },
+    {
+      "type_id": "F5_DROP_AFTER_LIFT",
+      "label_ko": "든 뒤 떨어뜨림",
+      "definition": "Object lost after it was lifted, while holding or carrying (SLIP_OR_DROP at AFTER_STANDING; simulator DROP).",
+      "rules": [
+        {
+          "source": "taxonomy_v1",
+          "stage": [
+            "AFTER_STANDING"
+          ],
+          "manner": [
+            "SLIP_OR_DROP"
+          ]
+        },
+        {
+          "source": "sim",
+          "label": [
+            "DROP"
+          ]
+        }
+      ],
+      "penalty_rl": [
+        "R1_object_slip_in_hand (design choice: simulator label uses the same signal)",
+        "R2_hand_contact_loss (design choice: simulator label uses the same signal)"
+      ],
+      "penalty_il_real": [
+        "R8_bimanual_release_lag (bimanual tasks)",
+        "R7_finger_closure_while_holding"
+      ]
+    },
+    {
+      "type_id": "F6_RELEASE",
+      "label_ko": "놓아버림",
+      "definition": "The grip is opened while the object should be held (judged INDUCED_RELEASE: operator-induced in these data).",
+      "rules": [
+        {
+          "source": "taxonomy_v1",
+          "stage": [
+            "APPROACH",
+            "CLOSING",
+            "LIFTING",
+            "AFTER_STANDING"
+          ],
+          "manner": [
+            "INDUCED_RELEASE"
+          ]
+        }
+      ],
+      "penalty_rl": [
+        "case description only (taxonomy v1: INDUCED_RELEASE excluded from failure-mode comparison)"
+      ],
+      "penalty_il_real": [
+        "case description only"
+      ]
+    },
+    {
+      "type_id": "F7_ONE_HAND_LOSS",
+      "label_ko": "한 손 이탈(양손 과제)",
+      "definition": "In a bimanual grasp one hand loses the object while the other holds (simulator ONE_HAND).",
+      "rules": [
+        {
+          "source": "sim",
+          "label": [
+            "ONE_HAND"
+          ]
+        }
+      ],
+      "penalty_rl": [
+        "R2_hand_contact_loss (design choice: simulator label uses the same signal)",
+        "R3_load_loss_arm_residual"
+      ],
+      "penalty_il_real": [
+        "R8_bimanual_release_lag",
+        "R3_load_loss_arm_residual on hold (no Trash cases of this type)"
+      ]
+    },
+    {
+      "type_id": "F8_BALANCE_LOSS",
+      "label_ko": "균형 상실",
+      "definition": "The robot falls (simulator FALL).",
+      "rules": [
+        {
+          "source": "sim",
+          "label": [
+            "FALL"
+          ]
+        }
+      ],
+      "penalty_rl": [
+        "R5_body_tilt (termination; design choice: FALL label uses the same tilt signal)",
+        "R2_hand_contact_loss"
+      ],
+      "penalty_il_real": [
+        "R5_body_tilt as termination only, threshold above normal maximum"
+      ]
+    },
+    {
+      "type_id": "F9_OBJECT_TOPPLE",
+      "label_ko": "물체 넘어짐",
+      "definition": "The object tips over (simulator TOPPLE). Real placement/topple regrasp cases were excluded from the grasp scope by the rater.",
+      "rules": [
+        {
+          "source": "sim",
+          "label": [
+            "TOPPLE"
+          ]
+        }
+      ],
+      "penalty_rl": [
+        "R1_object_slip_in_hand"
+      ],
+      "penalty_il_real": []
+    },
+    {
+      "type_id": "F10_INCOMPLETE_LIFT",
+      "label_ko": "덜 들림",
+      "definition": "Object lifted but not to the target height (simulator OTHER_FAIL).",
+      "rules": [
+        {
+          "source": "sim",
+          "label": [
+            "OTHER_FAIL"
+          ]
+        }
+      ],
+      "penalty_rl": [
+        "task progress term (not a penalty candidate here)"
+      ],
+      "penalty_il_real": []
+    }
+  ],
+  "excluded_labels": {
+    "taxonomy_v1": {
+      "stage": [
+        "UNDETERMINED"
+      ],
+      "manner": [
+        "UNDETERMINED"
+      ]
+    },
+    "sim": [
+      "SUCCESS"
+    ]
+  },
+  "candidates": [
+    {
+      "candidate_id": "R1_object_slip_in_hand",
+      "signal": "object height relative to the palms, change since lift start",
+      "observable_on_real_robot": "no",
+      "channels": {
+        "sim_box_squeeze": "box_pos, palm_L, palm_R"
+      },
+      "thresholds": [
+        {
+          "source": "sim_box_squeeze",
+          "value": -0.02,
+          "unit": "m",
+          "run": "outputs/A06/20261228T034405Z-sim-penalty-calibration-9f7e6e10"
+        }
+      ],
+      "form": "continuous -w*max(0, slip-0.02) plus event; simulator detection rates are circular (labels defined on the same signals)"
+    },
+    {
+      "candidate_id": "R2_hand_contact_loss",
+      "signal": "per-hand normal contact force on the object",
+      "observable_on_real_robot": "only with tactile sensing",
+      "channels": {
+        "sim_box_squeeze": "f_L, f_R"
+      },
+      "thresholds": [
+        {
+          "source": "sim_box_squeeze",
+          "value": 2.34,
+          "unit": "N",
+          "run": "outputs/A06/20261228T034405Z-sim-penalty-calibration-9f7e6e10"
+        }
+      ],
+      "form": "event, first firing per grasp, sustained 0.3 s; simulator detection rates are circular (labels defined on the same signals)"
+    },
+    {
+      "candidate_id": "R3_load_loss_arm_residual",
+      "signal": "|arm joint target - measured|, grasping arm(s)",
+      "observable_on_real_robot": "yes; on hold: no firing in 27 evaluable Trash failure attempts (22 episodes), skewed type mix (no F5/F7 cases)",
+      "channels": {
+        "sim_box_squeeze": "arm_target - arm_q (min over arms)",
+        "trash_dex3": "action.wbc - observation.state [15..21] (left arm)"
+      },
+      "thresholds": [
+        {
+          "source": "sim_box_squeeze",
+          "value": 0.0515,
+          "unit": "rad",
+          "run": "outputs/A06/20261228T034405Z-sim-penalty-calibration-9f7e6e10"
+        },
+        {
+          "source": "trash_dex3",
+          "value": 0.15,
+          "unit": "rad (POSE 0.134, mode 3 0.174)",
+          "run": "outputs/A06/20261228T034958Z-penalty-trash-normal-78727c3e"
+        }
+      ],
+      "form": "event, sustained 0.3 s; on hold for real data"
+    },
+    {
+      "candidate_id": "R4_empty_grasp_finger_residual",
+      "signal": "finger residual 0.5-1.0 s after the hand closes (below = fingers not blocked by the object)",
+      "observable_on_real_robot": "yes",
+      "channels": {
+        "trash_dex3": "action.wbc - observation.state [22,23,24,25,27,28] (left Dex3, thumb_0 excluded)",
+        "sim_box_squeeze": "arm residual at squeeze end (proxy)",
+        "wbt_brainco": "BrainCo hand cmd - state"
+      },
+      "thresholds": [
+        {
+          "source": "trash_dex3",
+          "value": 0.189,
+          "unit": "rad",
+          "run": "outputs/A06/20261228T034958Z-penalty-trash-normal-78727c3e"
+        },
+        {
+          "source": "sim_box_squeeze",
+          "value": 0.047,
+          "unit": "rad (arm proxy)",
+          "run": "outputs/A06/20261228T034405Z-sim-penalty-calibration-9f7e6e10"
+        }
+      ],
+      "form": "event at grasp commit"
+    },
+    {
+      "candidate_id": "R5_body_tilt",
+      "signal": "pelvis tilt from projected gravity",
+      "observable_on_real_robot": "yes",
+      "channels": {
+        "trash_dex3": "observation.projected_gravity",
+        "sim_box_squeeze": "tilt"
+      },
+      "thresholds": [
+        {
+          "source": "sim_box_squeeze",
+          "value": 6.31,
+          "unit": "deg",
+          "run": "outputs/A06/20261228T034405Z-sim-penalty-calibration-9f7e6e10"
+        },
+        {
+          "source": "trash_dex3",
+          "value": 56.6,
+          "unit": "deg (POSE; mode 3 8.1)",
+          "run": "outputs/A06/20261228T034958Z-penalty-trash-normal-78727c3e"
+        }
+      ],
+      "form": "termination only on real data"
+    },
+    {
+      "candidate_id": "R6_short_hold_regrasp",
+      "signal": "close-to-open duration and extra close edges",
+      "observable_on_real_robot": "yes",
+      "channels": {
+        "trash_dex3": "teleop.left_hand_joints (closure)",
+        "wbt_brainco": "BrainCo hand cmd"
+      },
+      "thresholds": [
+        {
+          "source": "trash_dex3",
+          "value": 14.5,
+          "unit": "s",
+          "run": "outputs/A06/20261228T034958Z-penalty-trash-normal-78727c3e"
+        },
+        {
+          "source": "wbt_brainco",
+          "value": "2.2-4.9",
+          "unit": "s by task",
+          "run": "prototype (no run.json)"
+        }
+      ],
+      "form": "count penalty per extra attempt after a successful grasp"
+    },
+    {
+      "candidate_id": "R7_finger_closure_while_holding",
+      "signal": "finger residual sustained 0.3 s below the normal hold floor while holding",
+      "observable_on_real_robot": "yes",
+      "channels": {
+        "trash_dex3": "action.wbc - observation.state [22,23,24,25,27,28]"
+      },
+      "thresholds": [
+        {
+          "source": "trash_dex3",
+          "value": 0.0587,
+          "unit": "rad",
+          "run": "outputs/A06/20261228T053404Z-penalty-trash-failure-check-v3-13af0807"
+        }
+      ],
+      "form": "event while holding"
+    },
+    {
+      "candidate_id": "R8_bimanual_release_lag",
+      "signal": "after one hand opens in a bimanual hold, time the other keeps holding",
+      "observable_on_real_robot": "yes",
+      "channels": {
+        "wbt_brainco": "BrainCo hand cmd, L fingers [0,2,3,4,5], R [6,8,9,10,11]"
+      },
+      "thresholds": [
+        {
+          "source": "wbt_brainco",
+          "value": "1.28 / 4.6",
+          "unit": "s (pillow / multiple cushions)",
+          "run": "prototype (no run.json)"
+        }
+      ],
+      "form": "event"
+    }
+  ],
+  "limitations": [
+    "Types come from labels (simulator ground truth or video judgement), not from the penalty signals; real WBT attempts are mapped by label only.",
+    "Simulated and real units are counted separately; synthetic types are not real failure evidence.",
+    "Thresholds and firing come from exploratory runs (post-hoc choices noted in their documents).",
+    "The WBT input is a prototype probe outside the repository without a run.json.",
+    "Simulator labels NO_CONTACT/ONE_HAND (contact force), DROP/LIFT_SLIP (object height) and FALL (tilt) are defined on the signals of R2, R1 and R5; their simulator detection rates are not evidence of detection power.",
+    "Trash judgements are single-rater; the pre-registered 8-clip self re-rating and the signal-consistency check (review-consistency) have not been run.",
+    "INDUCED_RELEASE (F6) is description only; v1-v3 failure checks wrongly included it in the loss group, v4 removes it."
+  ],
+  "description_only_types": [
+    "F6_RELEASE"
+  ]
+}
