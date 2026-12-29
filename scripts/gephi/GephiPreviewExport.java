@@ -80,8 +80,14 @@ public class GephiPreviewExport {
     static int[] style(Workspace ws, boolean difference, boolean nbsOnly) {
         UndirectedGraph g = Lookup.getDefault().lookup(GraphController.class).getGraphModel(ws).getUndirectedGraph();
         String key = difference ? "t" : "r";
+        // a graph without the signed attribute (e.g. the window-similarity graph) keeps the GEXF
+        // edge colours and all its edges
+        boolean signed = g.getModel().getEdgeTable().hasColumn(key);
         List<Edge> drop = new ArrayList<>();
         for (Edge e : g.getEdges().toArray()) {
+            if (!signed) {
+                continue;
+            }
             double v = ((Number) e.getAttribute(key)).doubleValue();
             if (nbsOnly && Math.abs(v) <= NBS_THRESHOLD) {
                 drop.add(e);

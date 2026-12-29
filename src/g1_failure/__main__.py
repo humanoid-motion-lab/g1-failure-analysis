@@ -259,6 +259,16 @@ def main(argv=None):
     )
     features.add_argument("--output-root", type=Path, default=Path("outputs"))
     features.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    windows_sim = commands.add_parser(
+        "window-similarity",
+        help="A04 exploratory graph of behaviour windows by joint-graph similarity (real or sim)",
+    )
+    windows_sim.add_argument("--dataset", choices=["real", "sim"], required=True)
+    windows_sim.add_argument(
+        "--config", type=Path, default=Path("configs/a04_window_similarity_exploratory.json")
+    )
+    windows_sim.add_argument("--output-root", type=Path, default=Path("outputs"))
+    windows_sim.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     l1_builder = commands.add_parser(
         "l1-reference", help="Fix the L1 operator normal reference from normal episodes only"
     )
@@ -305,6 +315,15 @@ def main(argv=None):
 
         print(
             graph_feature_analysis.run(
+                args.config, args.dataset, args.output_root, command, args.lockfile
+            )
+        )
+        return
+    if args.operation == "window-similarity":
+        from g1_failure.graph import window_similarity
+
+        print(
+            window_similarity.run(
                 args.config, args.dataset, args.output_root, command, args.lockfile
             )
         )
