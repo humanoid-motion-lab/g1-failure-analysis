@@ -30,6 +30,8 @@ testpaths = ["tests"]
 [tool.ruff]
 target-version = "py312"
 line-length = 100
+# provenance/ keeps earlier scripts byte-for-byte (see provenance/*/PROVENANCE.md); not linted.
+extend-exclude = ["provenance"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
