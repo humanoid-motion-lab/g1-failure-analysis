@@ -73,6 +73,11 @@ def test_graph_run_writes_new_folder_only(tmp_path):
     assert len(manifest["outputs"]) == len(names) and len(manifest["inputs"]) == 3
     with pytest.raises(FileExistsError):
         rf.run(run)  # never overwrites an earlier redraw
+    out2, names2 = rf.run(run, "viz_readable_v2")  # a new folder beside the first one
+    assert out2 == run / "viz_readable_v2" and sorted(names2) == sorted(names)
+    assert json.loads((out2 / "manifest.json").read_text(encoding="utf-8"))["output_folder"] == (
+        "viz_readable_v2"
+    )
 
 
 def test_null_check_and_window_runs(tmp_path):

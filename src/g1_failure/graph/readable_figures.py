@@ -12,7 +12,8 @@ Writes PNG (200 dpi) into a new <run>/viz_readable/ folder with manifest.json (i
 SHA-256, git commit). Existing files are never overwritten. Numbers are copied, not recomputed,
 except the MDS coordinates, which repeat the run's deterministic classical MDS.
 
-Usage: python -m g1_failure.graph.readable_figures <run folder> [<run folder> ...]
+Usage: python -m g1_failure.graph.readable_figures [--out <folder name>] <run folder> [...]
+(default folder name viz_readable; a new name gives a fresh redraw beside earlier ones)
 """
 
 import csv
@@ -32,6 +33,11 @@ OUT = "viz_readable"
 POS, NEG = "#c0392b", "#2c6fbb"
 TOP_EDGES = 25
 NOTE = "탐색 결과(공통 프로필 합의 전). 그림은 관측된 패턴이며 원인은 미확정."
+WHAT = "추종 오차(목표 자세 - 실제 자세)끼리의 상관이며, 관절 움직임 자체의 상관이 아님"
+TOP_NOTE = (
+    f"406쌍 중 가장 강한 {TOP_EDGES}쌍만 표시. 패널마다 고른 쌍이 다르므로 "
+    "선의 유무를 패널끼리 비교하지 않음"
+)
 
 SIDE = {"left": "왼", "right": "오른"}
 PART = {
@@ -234,8 +240,9 @@ def joint_legend(fig, regions, diff=False, y=0.02):
     from matplotlib.lines import Line2D
 
     # difference graphs: sign of t on Fisher z, i.e. r is higher/lower in failure (not |r|)
-    pos = "실패 때 상관값(r)이 더 높음" if diff else "같은 방향으로 함께 흔들림"
-    neg = "실패 때 상관값(r)이 더 낮음" if diff else "반대 방향으로 흔들림"
+    pos = "실패 때 추종 오차 상관값(r)이 더 높음" if diff else (
+        "두 관절의 추종 오차가 같은 방향으로 함께 변함")
+    neg = "실패 때 추종 오차 상관값(r)이 더 낮음" if diff else "반대 방향"
     handles = [Line2D([], [], color=POS, lw=4, label=f"빨강: {pos}"),
                Line2D([], [], color=NEG, lw=4, label=f"파랑: {neg}")]
     handles += [
@@ -273,14 +280,19 @@ def joint_graph_figures(run, out, written):
             sub = (
                 f"두 상태의 차이가 뚜렷한 관절 쌍만 표시({shown}쌍, 차이 점수 |t| > 3)"
                 if nbs
-                else (f"406쌍 중 차이가 큰 {shown}쌍만 표시" if diff
-                      else f"관절 29개, 406쌍 중 가장 강하게 연동하는 {shown}쌍만 표시. "
-                            "굵을수록 강함")
+                else (f"406쌍 중 차이가 큰 {shown}쌍만 표시. 굵을수록 차이가 큼" if diff
+                      else f"관절 29개, 406쌍 중 상관이 가장 강한 {shown}쌍. 굵을수록 강함")
             )
             ax.set_title(sub, fontsize=12, pad=4)
             joint_legend(fig, regions, diff=diff)
-            fig.text(0.5, -0.01, NOTE + " 연동 = 두 관절의 추종 편차(목표-실제) 상관.",
-                     ha="center", fontsize=9.5, color="#555555")
+            second = (
+                f"차이 점수 |t| > 3인 {shown}쌍만 표시(쌍마다 실패와 다시 잡기를 짝지어 비교)"
+                if nbs
+                else (f"406쌍 중 차이가 가장 큰 {TOP_EDGES}쌍만 표시. 다른 그림과 고른 쌍이 "
+                      "다르므로 선의 유무를 그림끼리 비교하지 않음" if diff else TOP_NOTE)
+            )
+            fig.text(0.5, -0.04, f"{WHAT}\n{second}\n{NOTE}", ha="center", fontsize=10.5,
+                     color="#444444", linespacing=1.6)
             _save(fig, out, name, written)
             info.append({"figure": name, "edges_shown": shown, "edges_total": total})
     # one overview per run: group graphs side by side on a shared scale
@@ -294,13 +306,13 @@ def joint_graph_figures(run, out, written):
             ax.set_title(graph_title(stem).replace(" · ", "\n"), fontsize=13)
         for ax in np.ravel(axes)[len(shared):]:
             ax.axis("off")
-        fig.suptitle(f"관절끼리 함께 흔들리는 정도: 상태별 비교 "
+        fig.suptitle(f"관절끼리 추종 오차가 함께 변하는 정도: 상태별 비교 "
                      f"(각 그림 가장 강한 {TOP_EDGES}쌍, 같은 굵기 기준)",
                      fontsize=16, y=1.0)
-        fig.text(0.5, 0.955, "선에 이어진 관절만 이름을 적음. "
+        fig.text(0.5, 0.94, f"{WHAT}\n{TOP_NOTE}\n선에 이어진 관절만 이름을 적음. "
                  "작은 점 = 상위 연결에 들지 않은 관절",
-                 ha="center", fontsize=11, color="#555555")
-        fig.subplots_adjust(top=0.86, bottom=0.08, wspace=0.05, hspace=0.25)
+                 ha="center", fontsize=11.5, color="#444444", linespacing=1.5, va="top")
+        fig.subplots_adjust(top=0.80, bottom=0.08, wspace=0.05, hspace=0.25)
         regions = list(dict.fromkeys((n["region"], n["color"]) for n in graphs[shared[0]]["nodes"]))
         joint_legend(fig, regions, y=-0.04)
         _save(fig, out, "overview_group_graphs", written)
@@ -472,7 +484,7 @@ def window_similarity_figure(run, out, written):
         s.set_visible(False)
     src = "실측" if "normal" in groups else "시뮬"
     fig.suptitle(f"행동 구간 지도 ({src}): 점 하나 = 구간 하나", fontsize=17)
-    ax.set_title("가까이 있을수록 관절끼리 흔들리는 패턴이 닮음. "
+    ax.set_title("가까이 있을수록 관절 추종 오차의 상관 패턴이 닮음. "
                  "같은 색이 모여 있으면 그 상태끼리 패턴이 비슷함",
                  fontsize=12)
     fig.text(0.5, -0.04, "위치는 구간 사이 닮음 정도로만 정함(축 자체에는 뜻 없음). " + NOTE,
@@ -562,10 +574,10 @@ def git_commit():
         return None, None
 
 
-def run(run_dir):
+def run(run_dir, out_name=OUT):
     run_dir = Path(run_dir)
     kind = kind_of(run_dir)
-    out = run_dir / OUT
+    out = run_dir / out_name
     out.mkdir(exist_ok=False)
     base._font()
     written, inputs, info = [], [], []
@@ -589,6 +601,7 @@ def run(run_dir):
         "run_kind": kind,
         "git_commit": sha,
         "git_dirty": dirty,
+        "output_folder": out_name,
         "settings": {"joint_graph_edges_shown": TOP_EDGES, "difference_graph_t_threshold": 3.0,
                      "window_map_neighbours": 2, "dpi": 200},
         "figures": info,
@@ -601,11 +614,16 @@ def run(run_dir):
 
 
 def main(argv):
-    if not argv:
+    out_name = OUT
+    if "--out" in argv:
+        i = argv.index("--out")
+        out_name = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
+    if not argv or "/" in out_name:
         print(__doc__)
         return 2
     for d in argv:
-        out, names = run(d)
+        out, names = run(d, out_name)
         print(out, len(names), "figures")
     return 0
 
