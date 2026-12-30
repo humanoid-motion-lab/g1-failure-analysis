@@ -248,7 +248,7 @@ def page(doc_text, s2, team2, fig_png, sources):
         "<li><b>협응 점수 D의 자리:</b> A07 2단계 결과 규칙상 스타일 보상으로만 둔다(5절). 이 결론에 동의하는지.</li>"
         "</ol></div>",
         "<h2>1. 원칙</h2><ol>" + "".join(f"<li>{inline(p)}</li>" for p in principle) + "</ol>",
-        "<h2>2. 지금 있는 항 (34개)</h2>",
+        f"<h2>2. 지금 있는 항 ({len(table)}개)</h2>",
         "<div class='cards'>"
         + "".join(
             f"<div class='card'><b>{html.escape(c['항 수'])}</b>{html.escape(c['분류'])}</div>"
@@ -260,7 +260,7 @@ def page(doc_text, s2, team2, fig_png, sources):
         + ", ".join(f"{html.escape(k)} {v}" for k, v in sorted(status.items(), key=lambda x: -x[1]))
         + "</p>",
         "<p class='small'>출처: 팀원 2 리워드 기준(병합본과 열린 PR #11), 패널티 규정 v1 초안, A07 계획·결과, 팀원 1 추종 PoC(열린 PR). 근거 수준과 상태의 뜻은 정렬표 문서 2절에 있다.</p>",
-        "<details><summary>정렬표 전체 열기 (34행)</summary>"
+        f"<details><summary>정렬표 전체 열기 ({len(table)}행)</summary>"
         + tbl(
             table,
             [
