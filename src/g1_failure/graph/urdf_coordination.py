@@ -226,7 +226,7 @@ def run(config_path, stage1_run, output_root, command, lockfile):
         (
             "halves equal the stage-1 run",
             [sorted(h) for h in halves] == [sorted(h) for h in ctx.halves],
-            "",
+            f"{len(halves[0])} / {len(halves[1])} episodes from summary.json",
         )
     ]
 
@@ -260,7 +260,10 @@ def run(config_path, stage1_run, output_root, command, lockfile):
             stack = [z_by_phase[p][e] for e in eps if e in z_by_phase[p]]
             groups[p, s] = mc.group_graph(np.stack(stack), cfg1["group"]["edge_min_fraction"])[0]
         same = np.allclose(groups[p, "full"], saved[p], equal_nan=True, atol=1e-10)
-        tests.append((f"group graph equals the stage-1 run ({p})", bool(same), ""))
+        diff = np.nanmax(np.abs(groups[p, "full"] - saved[p]))
+        tests.append(
+            (f"group graph equals the stage-1 run ({p})", bool(same), f"max |diff| {diff:.2e}")
+        )
 
     # (B) structure test
     tc = cfg["test"]
