@@ -876,6 +876,148 @@ def fig6(ctx):
     )
     _save(fig, ctx, "fig6_sim_composition")
     ctx.facts["sim_labels"] = tot
+    sim_family_table(ctx, w)
+
+
+# ---- table 6: what each perturbation family changed (from the generation config) -------------
+SIM_CONFIG = WT / "configs/sim_box_squeeze.json"
+# What the family changes, read from simfail/scenario.py: squeeze depth, left-hand offset and
+# early release change the scripted operator's arm/hand commands; walk_vx is the lower-body walk
+# command during hold; pos_err moves the real box while the operator aims at the nominal spot;
+# push is a 0.2 s force on torso_link during hold.
+SIM_FAMILY_KIND = {
+    "nominal": "없음",
+    "weak_squeeze": "동작 (팔 명령)",
+    "one_hand_offset": "동작 (팔 명령)",
+    "early_release": "동작 (팔·손 명령)",
+    "carry_walk": "동작 (보행 명령)",
+    "box_pos_error": "환경 (상자 실제 위치)",
+    "heavy": "환경 (상자 무게)",
+    "low_friction": "환경 (마찰)",
+    "push": "외력",
+}
+
+
+def _rng(spec, scale=1.0, unit="", nd=2):
+    def f(x):
+        s = f"{x * scale:.{nd}f}"
+        if "." in s:
+            s = s.rstrip("0").rstrip(".")
+        return s.replace("-", "−")
+
+    if isinstance(spec, dict) and "uniform" in spec:
+        lo, hi = spec["uniform"]
+        if lo == -hi:
+            return f"±{f(hi)}{unit}"
+        return f"{f(lo)}–{f(hi)}{unit}"
+    if isinstance(spec, dict) and "signed_uniform" in spec:
+        lo, hi = spec["signed_uniform"]
+        return f"±({f(lo)}–{f(hi)}){unit}"
+    return f"{f(spec)}{unit}"
+
+
+def sim_family_desc(fam, cfg):
+    t, j, s = cfg["task"], cfg["jitter"], cfg["families"][fam]
+    if fam == "nominal":
+        return (
+            f"섭동 없음. 모든 군 공통의 작은 흔들림: 무게 {_rng(j['mass'], unit=' kg')}, "
+            f"마찰 {_rng(j['mu'])}, 상자 위치 x {_rng(j['pos_err'][0], 100, ' cm')}·y {_rng(j['pos_err'][1], 100, ' cm')}"
+        )
+    if fam == "heavy":
+        return f"상자 무게 {_rng(s['mass'], unit=' kg')} (기본 {_rng(t['mass'], unit=' kg')})"
+    if fam == "low_friction":
+        return f"마찰계수 {_rng(s['mu'])} (기본 {_rng(t['mu'])})"
+    if fam == "weak_squeeze":
+        return (
+            f"양손이 상자 면을 눌러 들어가는 깊이 {_rng(s['squeeze'], 100, ' cm')} (기본 {_rng(t['squeeze'], 100, ' cm')}). "
+            "음수면 손이 상자 면 앞에서 멈춘다"
+        )
+    if fam == "box_pos_error":
+        x, y = s["pos_err"][0], s["pos_err"][1]
+        return (
+            f"상자의 실제 위치를 x {_rng(x, 100, ' cm')}·y {_rng(y, 100, ' cm')} 옮김. "
+            "조작 스크립트는 원래 위치를 겨냥한다(위치 인식 오차)"
+        )
+    if fam == "one_hand_offset":
+        x, y, z = s["left_off"]
+        return f"왼손 목표 위치만 x {_rng(x, 100, ' cm')}·y {_rng(y, 100, ' cm')}·z {_rng(z, 100, ' cm')} 어긋나게 함"
+    if fam == "early_release":
+        ph, frac, side = s["early_release"]
+        ph_ko = {"lift": "들기", "hold": "유지"}
+        side_ko = {"left": "왼손", "right": "오른손", "both": "양손"}
+        return (
+            f"{'·'.join(ph_ko[p] for p in ph['choice'])} 단계 진행 {_rng(frac, 100, '%', 0)} 시점에 "
+            f"{'·'.join(side_ko[x] for x in side['choice'])} 중 하나를 펴서 놓음"
+        )
+    if fam == "push":
+        return (
+            f"유지 단계 {_rng(s['push_t'], unit=' s')} 시점에 몸통을 수평 무작위 방향으로 "
+            f"{_rng(s['push_N'], nd=0, unit=' N')}의 힘으로 0.2 s 밂"
+        )
+    if fam == "carry_walk":
+        return f"상자를 든 채(유지 단계) 앞뒤로 {_rng(s['walk_vx'], unit=' m/s')} 걷기 명령"
+    raise KeyError(fam)
+
+
+def sim_family_table(ctx, w):
+    cfg_text = use(ctx, SIM_CONFIG).read_text(encoding="utf-8")
+    cfg = json.loads(cfg_text)
+    sim_inputs = json.loads(
+        use(ctx, ctx.src["sim_window_similarity"] / "run.json").read_text(encoding="utf-8")
+    )["inputs"]
+    sim_run = next(i["source"] for i in sim_inputs if i["version"] == "sim_run")
+    gen_run = json.loads(use(ctx, Path(sim_run).expanduser()).read_text(encoding="utf-8"))
+    cfg_sha = rf.sha256(SIM_CONFIG)
+    check(
+        ctx,
+        "table 6: the sim generation run used this exact config (SHA-256)",
+        gen_run["config"]["sha256"] == cfg_sha,
+        f"run {gen_run['config']['sha256'][:12]}, file {cfg_sha[:12]}",
+    )
+    per = {f: [r for r in w if r["family"] == f] for f in FAMILY_KO}
+    check(
+        ctx,
+        "table 6: config families = figure families = windows.csv families, runs_per_family each",
+        set(cfg["families"]) == set(FAMILY_KO) == {r["family"] for r in w}
+        and all(len(v) == cfg["runs_per_family"] for v in per.values()),
+        f"{ {f: len(v) for f, v in per.items()} }, runs_per_family {cfg['runs_per_family']}",
+    )
+    rows_out = []
+    for f in FAMILY_KO:
+        labs = [r["label"] for r in per[f]]
+        fails = sorted({lb for lb in labs if lb != "SUCCESS"}, key=lambda lb: (-labs.count(lb), lb))
+        rows_out.append(
+            {
+                "family": f,
+                "name": FAMILY_KO[f],
+                "kind": SIM_FAMILY_KIND[f],
+                "changed": sim_family_desc(f, cfg),
+                "n": len(labs),
+                "success": labs.count("SUCCESS"),
+                "top_failures": [(SIM_LABEL_KO[lb], labs.count(lb)) for lb in fails[:2]],
+            }
+        )
+    ctx.facts["sim_families"] = {"config_sha256": cfg_sha, "rows": rows_out}
+
+
+def _sim_family_html(ctx):
+    sf = ctx.facts["sim_families"]
+    head = "<tr><th>섭동 군</th><th>바꾼 것</th><th style='text-align:left'>바꾼 조건 (생성 config 값)</th><th>성공</th><th style='text-align:left'>많이 나온 실패</th></tr>"
+    body = "".join(
+        f"<tr><td>{html.escape(r['name'])}</td><td style='text-align:left'>{html.escape(r['kind'])}</td>"
+        f"<td style='text-align:left'>{html.escape(r['changed'])}</td><td>{r['success']}/{r['n']}</td>"
+        f"<td style='text-align:left'>{html.escape(', '.join(f'{a} {b}' for a, b in r['top_failures']) or '—')}</td></tr>"
+        for r in sf["rows"]
+    )
+    n_act = sum(r["kind"].startswith("동작") for r in sf["rows"])
+    return (
+        "<h3>섭동 9개 군: 무엇을 바꿨나</h3>"
+        f"<table>{head}{body}</table>"
+        f"<p class='small'>동작을 바꾼 군 {n_act}개(조작 스크립트의 팔·손 명령 또는 보행 명령), 환경·외력을 바꾼 군 "
+        f"{len(sf['rows']) - n_act - 1}개, 기본 1개. 값은 군마다 이 범위에서 균등하게 뽑았다(군당 40회). "
+        "'바꾼 것' 분류는 시뮬 생성 코드(simfail/scenario.py)를 읽고 정했다. 실측 데이터(action.wbc)를 고쳐 재생한 실험은 아니다. "
+        f"생성 config sim_box_squeeze.json(SHA-256 {sf['config_sha256'][:12]}…, 생성 run과 같은 파일).</p>"
+    )
 
 
 def fig7(ctx):
@@ -1570,6 +1712,8 @@ def _html(ctx, embed):
         parts.append(
             f"<div class='mean'><b>이 그림이 뜻하는 것:</b> {html.escape(MEANING[stem])}</div>"
         )
+        if stem == "fig6_sim_composition":
+            parts.append(_sim_family_html(ctx))
         parts.append(
             "<p class='src'>출처 run: " + ", ".join(html.escape(SOURCES[x]) for x in srcs) + "</p>"
         )
