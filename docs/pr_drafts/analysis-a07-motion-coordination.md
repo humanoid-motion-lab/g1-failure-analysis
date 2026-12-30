@@ -66,7 +66,7 @@
 
 ## 리뷰어에게 확인을 부탁할 점
 
-1. **run 스키마 `analysis_id`에 A07 추가:** `analyses/registry.toml`과 맞는지.
+1. **run 스키마 `analysis_id`에 A07 추가:** `analyses/registry.toml`(main과 이 브랜치 모두)에는 A07 항목이 아직 없다. 등록을 이 PR에 넣을지, 따로 할지 정해 주세요.
 2. **2단계 판정 규칙(8fe3714)과 결과 문장:** 결과 문장이 run 파일 숫자와 같은지.
 3. **결과 요약 검사 46개의 범위:** 입력 run.json SHA 확인을 포함한다.
 4. **`__main__.py` 자동 병합 결과:** 계약 목록 순서와 명령 등록.
