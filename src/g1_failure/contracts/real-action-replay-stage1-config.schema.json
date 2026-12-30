@@ -186,6 +186,26 @@
       "items": {
         "type": "string"
       }
+    },
+    "config_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "revision_history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "config_version",
+          "status"
+        ],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
     }
   }
 }

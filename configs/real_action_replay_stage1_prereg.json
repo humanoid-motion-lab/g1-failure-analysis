@@ -1,11 +1,27 @@
 {
   "schema_version": "0.1.0",
+  "config_version": 2,
+  "revision_history": [
+    {
+      "config_version": 1,
+      "status": "FROZEN",
+      "commit": "f2a000e",
+      "sha256": "b22ffb45d90cf74ce03653b4f020db778f9b89bb6225a6b21e980cbc459931cb",
+      "note": "first frozen version; never run"
+    },
+    {
+      "config_version": 2,
+      "status": "FROZEN",
+      "date": "2026-12-30",
+      "reason": "revision before any run: (1) remove the threshold circularity of the complete-failure track (sim R4/R7 thresholds were fitted on the same main twins that measure the false alarm; now fitted on the 40 pilot twins); (2) make the twins diverse (a per-twin constant target offset on top of the initial-position noise, because the PD replay converges and the initial noise alone may fade) and fix a twin-diversity gate that falls back to 10 independent units when the four twins of a source are too alike"
+    }
+  ],
   "analysis_id": "A06",
   "run_label": "real-action-replay-stage1",
   "data_category": "SIM_FAILURE",
   "provenance": "simulated",
   "status": "FROZEN",
-  "description": "Pre-registration draft for stage 1 of the real action replay plan (docs/analysis/REAL_ACTION_REPLAY_PLAN_DRAFT.md sections 12-14). Two tracks on replayed reference-split normal episodes: a fall track (stage-0b method B: GR00T Balance legs and waist, arms and fingers replay observation.state) with operator-error modifications and two environment controls, and a complete-failure track (stage-0 fixed-pelvis state replay plus a rigid handle) with reach and closing modifications. Every modified run is paired with the unmodified twin of the same source and seed (four seeded twins per source). Values marked CONFIRMED were decided by the user on 2026-12-30; values marked PROPOSED still wait for a decision; the fall-track primary analysis is the detection performance of pre-fall signals, and the fall-share difference is only a check of the boundary sampling; nothing runs while status is DRAFT_PROPOSED_VALUES. Simulated data only, never reported as real robot failures.",
+  "description": "Pre-registration draft for stage 1 of the real action replay plan (docs/analysis/REAL_ACTION_REPLAY_PLAN_DRAFT.md sections 12-14). Two tracks on replayed reference-split normal episodes: a fall track (stage-0b method B: GR00T Balance legs and waist, arms and fingers replay observation.state) with operator-error modifications and two environment controls, and a complete-failure track (stage-0 fixed-pelvis state replay plus a rigid handle) with reach and closing modifications. Every modified run is paired with the unmodified twin of the same source and seed (four seeded twins per source with initial-position noise and a constant target offset). Values marked CONFIRMED were decided by the user on 2026-12-30; values marked PROPOSED still wait for a decision; the fall-track primary analysis is the detection performance of pre-fall signals, and the fall-share difference is only a check of the boundary sampling; nothing runs while status is DRAFT_PROPOSED_VALUES. Simulated data only, never reported as real robot failures.",
   "plan_doc": "docs/analysis/REAL_ACTION_REPLAY_PLAN_DRAFT.md",
   "pinned_configs": {
     "stage0": {
@@ -95,12 +111,19 @@
       "per_source": 4,
       "seeds": "seed index k = 0..3; rng = numpy.random.default_rng([20261231, episode_index, k])",
       "initial_noise": "Gaussian noise, sigma 0.01 rad, clipped at +-0.03 rad, added to the initial positions of the 29 body joints (fall track: policy default stance for legs and waist, observation.state of the first frame for the arms; complete-failure track: observation.state of the first frame); fingers, pelvis pose and velocities get no noise",
-      "pairing": "modified run k of a source (main draw k, or the single pilot run per grid point with k = 0) starts from exactly the same noisy initial state as twin k of that source and differs only by the modification",
+      "pairing": "modified run k of a source (main draw k, or the single pilot run per grid point with k = 0) uses exactly the same initial noise and the same target offset as twin k of that source and differs only by the modification",
       "pilot_twins": "10 pilot sources x 4 = 40 independent twins (fit thresholds and references)",
-      "main_twins": "30 main sources x 4 = 120 twins (false alarm)"
+      "main_twins": "30 main sources x 4 = 120 twins (false alarm)",
+      "target_offset": "per twin k a constant offset vector, Gaussian sigma 0.01 rad clipped at +-0.03 rad, over the 29 body joints (fingers excluded), drawn from the same rng after the initial noise and added to every PD target of those joints for the whole replay (fall track: the replayed arm targets and the policy's leg and waist targets after inference; complete-failure track: all replayed body targets); same rule for both tracks",
+      "diversity_gate": {
+        "when": "on the 40 pilot twins, before any threshold is computed",
+        "statistic": "per signal (S1-S4, R4, R7): x = the per-twin value the threshold uses (S1-S4: maximum over the evaluable pick phase; R4, R7: the per-twin detector value); ratio = median over the 10 pilot sources of the SD of x across that source's 4 twins, divided by the SD across the 10 pilot sources of the per-source mean of x",
+        "rule": "ratio >= 0.1: the 40 twins count as independent and the threshold rule below applies; ratio < 0.1: the independent units are the 10 sources, the per-source value is the most extreme of its 4 twins (maximum for S1-S4, minimum for R4 and R7), the threshold is the most extreme of the 10 (the sensitivity rule), and the run record states this per signal",
+        "reported": "ratio per signal, the branch taken, and both thresholds"
+      }
     },
     "status": "CONFIRMED",
-    "basis": "user decision 2026-12-30 (freeze). The simulation is deterministic, so without noise all twins of a source would be identical; the noise makes the four twins distinct trajectories. sigma 0.01 rad is about a quarter of the stage-0 state-replay left-arm RMSE (0.037 rad, sim-real tracking difference) and well below the perturbations the Balance policy stood through in the probe (arm swing 1.5 rad, pitch command 0.8 rad), so it is a small variation of the same demonstration, not a perturbation; the clip keeps every joint within 0.03 rad of the demonstration. The boundary-sampling check (twins falling at most 0.1) also checks that the noise alone does not cause falls"
+    "basis": "user decision 2026-12-30 (freeze). The simulation is deterministic, so without noise all twins of a source would be identical; the noise makes the four twins distinct trajectories. sigma 0.01 rad is about a quarter of the stage-0 state-replay left-arm RMSE (0.037 rad, sim-real tracking difference) and well below the perturbations the Balance policy stood through in the probe (arm swing 1.5 rad, pitch command 0.8 rad), so it is a small variation of the same demonstration, not a perturbation; the clip keeps every joint within 0.03 rad of the demonstration. The boundary-sampling check (twins falling at most 0.1) also checks that the noise alone does not cause falls; user decision 2026-12-30 (v2 revision before any run): a constant offset of sigma 0.01 rad (same size as the initial noise, a quarter of the stage-0 left-arm RMSE 0.037 rad and a tenth of the smallest leg offset F3 0.1 rad) keeps the twins apart for the whole replay; the diversity gate checks it before thresholds are fitted"
   },
   "pilot_calibration": {
     "rule": {
@@ -112,7 +135,8 @@
       "value": 4,
       "status": "CONFIRMED",
       "basis": "30 sources x 4 draws = 120 modified runs per modification; draw k is paired with twin k; user decision 2026-12-30 (freeze)"
-    }
+    },
+    "pilot_twins_for_thresholds": "the pilot runs 40 twins per track (10 sources x 4 seeds); they fit the thresholds and references of both tracks and are never used to measure a false alarm"
   },
   "fall_track": {
     "base": "stage-0b balance_policy with the deploy controller profile (re-check run 632f14ee): legs and waist from GR00T Balance (command zero, height command 0.74), arms and fingers PD-track observation.state at k+1, pick phase, free pelvis on the floor",
@@ -334,9 +358,9 @@
       "handle height"
     ],
     "sim_thresholds": {
-      "value": "R4 and R7 thresholds re-fitted on the unmodified twin runs (4 seeds per source) of the main sources (R4: 5th percentile of the twins' residual; R7: same rule as the real re-fit), not the real 0.194 / 0.0635 rad",
+      "value": "R4 and R7 thresholds fitted on the 40 pilot twins (10 pilot sources x 4 seeds), not on the main sources, and not the real 0.194 / 0.0635 rad; both detectors alarm below their threshold, so the threshold is the 2nd smallest of the 40 per-twin values (expected false alarm on a new twin 2/41 = 4.9%); sensitivity only: the minimum of the 40; if the twin-diversity gate fails, the minimum of the 10 per-source minima; the false alarm is measured on the 120 main twins",
       "status": "CONFIRMED",
-      "basis": "stage 0: simulated finger gains (HAND_KP 3.0) are not known to match the real Dex3; free-space residual sim 0.07-0.11 vs real 0.19 when closed; user decision 2026-12-30"
+      "basis": "stage 0: simulated finger gains (HAND_KP 3.0) are not known to match the real Dex3; free-space residual sim 0.07-0.11 vs real 0.19 when closed; user decision 2026-12-30 (v2 revision before any run): fitting on the pilot twins removes the circularity of fitting and measuring the false alarm on the same main twins, as in the fall track"
     }
   },
   "analysis": {
@@ -353,9 +377,9 @@
         "basis": "user request 2026-12-30 (R5, pelvis height drop, tracking departure, D); tracking departure is relative to a normal reference of the same joint as CLAUDE.md requires; D follows configs/a07_motion_coordination_stage2.json except for the sim reference; user decision 2026-12-30 (freeze): S3 changed from the maximum to the RMS over the 15 joints, references from the 40 pilot twins"
       },
       "thresholds": {
-        "value": "per signal, one value per pilot twin = maximum of the signal over the twin's evaluable pick phase (after the settle); the threshold is the 39th of the 40 sorted values (expected exceedance on a new twin 2/41 = 4.9%, distribution-free); sensitivity only: the maximum of the 40 (expected exceedance 1/41 = 2.4%)",
+        "value": "per signal, one value per pilot twin = maximum of the signal over the twin's evaluable pick phase (after the settle); the threshold is the 39th of the 40 sorted values (expected exceedance on a new twin 2/41 = 4.9%, distribution-free); sensitivity only: the maximum of the 40 (1/41 = 2.4%); if the twin-diversity gate fails for the signal, the threshold is the maximum of the 10 per-source maxima",
         "status": "CONFIRMED",
-        "basis": "user decision 2026-12-30 (freeze): 40 independent pilot twins; the 95th percentile of 40 values is the 39th order statistic, and the 99th percentile cannot be estimated from 40; fitted on the pilot sources only and evaluated on the main sources"
+        "basis": "user decision 2026-12-30 (freeze): 40 independent pilot twins; the 95th percentile of 40 values is the 39th order statistic, and the 99th percentile cannot be estimated from 40; fitted on the pilot sources only and evaluated on the main sources; user decision 2026-12-30 (v2 revision before any run): twin-diversity gate added"
       },
       "alarm_rule": {
         "value": "first frame from the modification onset at which the signal stays above its threshold for 5 consecutive frames (0.1 s)",
@@ -398,7 +422,7 @@
       }
     },
     "complete_failure_track": {
-      "primary": "per modification and detector (sim-fitted R4, R7): detection share on EMPTY_CLOSE or NO_REACH runs minus false-alarm share on GRASPED same-seed twins, paired by source (sign-flip test, 10000 permutations, seed 20261231)",
+      "primary": "per modification and detector (R4, R7 with thresholds fitted on the 40 pilot twins): detection share on EMPTY_CLOSE or NO_REACH runs minus false-alarm share on GRASPED same-seed twins, paired by source (sign-flip test, 10000 permutations, seed 20261231)",
       "size_criterion": {
         "value": 0.3,
         "unit": "detection minus false alarm",
@@ -423,14 +447,15 @@
     "Counts follow the boundary sampling and say nothing about how often real failures happen.",
     "S1-S4 thresholds are fitted on simulated twins; their values do not transfer to the real robot, and S4 (D) and S3 may partly see the modification itself rather than an approaching fall (F1 changes arm velocities that enter D).",
     "Controller profile deploy follows the upstream deployment files paired with the Balance ONNX; the policy's training configuration is not published.",
-    "Complete-failure track: PD state replay converges, so the 0.01 rad initial noise may fade and its four twins per source may be close to identical; the sim R4/R7 thresholds then rest on fewer distinct trajectories than their count suggests."
+    "Twin diversity comes from small simulated noise (initial positions and a constant target offset); it stands for variation of the same demonstration, not for operator-to-operator variation, and the diversity gate only checks that the four twins differ enough relative to the sources."
   ],
   "decision_log": [
     "2026-12-30: the user confirmed sources, pilot rule, F1 (1.0-3.0 rad, 1.5 Hz, 2 s, clipped at the joint limits), F2 (upper bound from the Balance policy's training command range if found in a config file, else 0.8-1.2 rad), F3, E1, E2, handle, C1-C3, labels, sim R4/R7 thresholds, size criterion 0.3; the height-command squat is left out of the main condition; the fall-track primary analysis changes to pre-fall signal detection",
     "2026-12-30: W_real_waist_target held: waist channel check (plan doc 14-4) found the channel order and sign consistent; the waist-pitch target minus measured angle follows the trunk lean (about -1.0 x sin(trunk pitch) - 0.14 rad, per-episode r -0.85 to -0.93), consistent with a set-point offset of the real controller's PD under gravity load (estimate), so the real target depends on the real gains and has no meaning in the simulated PD",
     "2026-12-30: F2 upper bound: no torso-command range found in the published GR00T files (decoupled_wbc control/main/teleop/configs/g1_gear_wbc.yaml pitch_cmd 0.0, sim2mujoco/resources/robots/g1/g1_gear_wbc.yaml rpy_cmd [0, 0, 0], keyboard steps of 10 deg in g1_gear_wbc_policy.py, no training config for the Balance ONNX), so the fallback 0.8-1.2 rad is used",
     "2026-12-30: controller profile deploy for stage 1; stage-0b gate re-checked with deploy before stage 1 (configs/real_action_replay_stage0b_deploy.json, run 632f14ee): A 0/10, B 10/10, same outcome as v1_legacy run 834944f7",
-    "2026-12-30 (freeze): four seeded twins per source with sigma 0.01 rad initial noise and same-seed pairing; thresholds = 39th of 40 pilot-twin maxima (maximum as sensitivity); S3 = RMS of 15 z values; S4 reference = 40 pilot twins; alarm 5 frames; min lead 0.2 s primary and 0.5 s descriptive; 30 main sources disjoint from the pilot, fixed list; fixed-pelvis deploy check confirmed (b4fcfe4d); status FROZEN, not run"
+    "2026-12-30 (freeze): four seeded twins per source with sigma 0.01 rad initial noise and same-seed pairing; thresholds = 39th of 40 pilot-twin maxima (maximum as sensitivity); S3 = RMS of 15 z values; S4 reference = 40 pilot twins; alarm 5 frames; min lead 0.2 s primary and 0.5 s descriptive; 30 main sources disjoint from the pilot, fixed list; fixed-pelvis deploy check confirmed (b4fcfe4d); status FROZEN, not run",
+    "2026-12-30 (v2): R4/R7 sim thresholds fitted on the 40 pilot twins (2nd smallest, minimum as sensitivity), false alarm on the 120 main twins; per-twin constant target offset sigma 0.01 rad clipped at 0.03 on the 29 body joints for both tracks, same noise for modified run k and twin k; twin-diversity gate (ratio < 0.1 -> 10 units, extreme-of-10 threshold); status FROZEN again, not run"
   ],
   "pending_before_freeze": [],
   "controller_profile": {

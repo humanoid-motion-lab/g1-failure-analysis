@@ -49,7 +49,7 @@ def test_twins_are_seeded_and_paired():
     tw = CFG["twins"]["value"]
     assert tw["per_source"] == 4
     assert "0.01 rad" in tw["initial_noise"]
-    assert "same noisy initial state" in tw["pairing"]
+    assert "same initial noise" in tw["pairing"]
     assert "39th of the 40" in CFG["analysis"]["fall_track"]["thresholds"]["value"]
 
 
@@ -95,3 +95,22 @@ def test_comparison_count_matches_holm_families():
     controls = signals * len(CFG["fall_track"]["environment_controls"])
     reach = len(CFG["complete_failure_track"]["modifications"]) * 2
     assert CFG["analysis"]["comparisons_total"] == primary + controls + reach == 18
+
+
+def test_v2_records_the_previous_frozen_version():
+    assert CFG["config_version"] == 2
+    v1 = CFG["revision_history"][0]
+    assert v1["config_version"] == 1 and v1["commit"] == "f2a000e"
+    assert v1["sha256"].startswith("b22ffb45")
+    assert "circularity" in CFG["revision_history"][1]["reason"]
+
+
+def test_v2_thresholds_use_pilot_twins_and_a_diversity_gate():
+    sim = CFG["complete_failure_track"]["sim_thresholds"]["value"]
+    assert "40 pilot twins" in sim and "not on the main sources" in sim
+    tw = CFG["twins"]["value"]
+    assert "0.01 rad" in tw["target_offset"] and "fingers excluded" in tw["target_offset"]
+    assert "same target offset" in tw["pairing"]
+    gate = tw["diversity_gate"]
+    assert "0.1" in gate["rule"] and "10 sources" in gate["rule"]
+    assert "diversity gate" in CFG["analysis"]["fall_track"]["thresholds"]["value"]
