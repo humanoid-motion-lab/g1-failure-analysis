@@ -93,6 +93,32 @@ def _f(x):
     return None if x in ("", "None", "nan", None) else float(x)
 
 
+CONFIG_COMPARISONS = 18  # analysis.comparisons_total of config v2
+
+
+def holm(pvals):
+    """Holm step-down adjusted p values in the given order."""
+    order = sorted(range(len(pvals)), key=lambda i: pvals[i])
+    adj, run, m = [0.0] * len(pvals), 0.0, len(pvals)
+    for k, i in enumerate(order):
+        run = max(run, min(1.0, (m - k) * pvals[i]))
+        adj[i] = run
+    return adj
+
+
+def holm_sensitivity(tests, size_criterion=0.3, alpha=0.05):
+    """Holm over the config's full 18 comparisons: comparisons that were not run or not tested
+    get p = 1. Returns {comparison: (p_holm_18, verdict)} for the tested rows."""
+    tested = [r for r in tests if _f(r["p"]) is not None]
+    pv = [_f(r["p"]) for r in tested] + [1.0] * (CONFIG_COMPARISONS - len(tested))
+    adj = holm(pv)
+    out = {}
+    for r, a in zip(tested, adj, strict=False):
+        ok = a < alpha and _f(r["mean_difference"]) >= size_criterion
+        out[r["comparison"]] = (a, "signal warns before the fall" if ok else "no warning confirmed")
+    return out
+
+
 def stage1(ctx):
     """Facts, checks and figures of the stage-1 section."""
     s = ctx.stage1
@@ -151,6 +177,24 @@ def stage1(ctx):
         "tests": tests,
         "grid": grid,
     }
+    tested = [r for r in tests if _f(r["p"]) is not None]
+    rerun = holm([_f(r["p"]) for r in tested])
+    ctx.checks.append(
+        {
+            "check": "stage-1 Holm over the comparisons that ran reproduces the run's p_holm",
+            "ok": all(abs(a - _f(r["p_holm"])) < 1e-12 for a, r in zip(rerun, tested, strict=True)),
+            "evidence": [round(a, 6) for a in rerun],
+        }
+    )
+    f["holm18"] = holm_sensitivity(tests)
+    same = [f["holm18"][r["comparison"]][1] == r["verdict"] for r in tested]
+    ctx.checks.append(
+        {
+            "check": "stage-1 Holm sensitivity (18 comparisons, p = 1 for the rest) keeps every verdict (page says so)",
+            "ok": all(same) and len(same) == 4,
+            "evidence": {k: [round(v[0], 6), v[1]] for k, v in f["holm18"].items()},
+        }
+    )
     n_tests = len(tests)
     ctx.checks.append(
         {
@@ -434,24 +478,27 @@ def stage1_html(ctx, embed):
         mod = r["mods"]
         mt = met[(r["signal"], mod)]
         p_h = _f(r["p_holm"])
+        h18 = f["holm18"].get(r["comparison"])
         trs.append(
             f"<tr><td>{html.escape(SIGNAL_KO[r['signal']])}</td><td>{html.escape(MOD_KO[mod])}</td><td>{mt['n_fallen']}</td>"
             f"<td>{_f(mt['detection_share']):.2f}</td><td>{_f(mt['false_alarm_share']):.3f}</td>"
             f"<td>{'' if _f(mt['lead_median_s']) is None else f'{_f(mt["lead_median_s"]):.2f}'}</td>"
             f"<td>{_f(mt['detection_share_lead_0_5s_descriptive']):.2f}</td>"
             f"<td>{_f(r['mean_difference']):.2f}</td><td>{r['n_sources']}</td><td>{'—' if p_h is None else f'{p_h:.4f}'}</td>"
-            f"<td>{html.escape(VERDICT_KO[r['verdict']])}</td></tr>"
+            f"<td>{html.escape(VERDICT_KO[r['verdict']])}</td>"
+            f"<td>{'—' if h18 is None else f'{h18[0]:.4f}'}</td><td>{'—' if h18 is None else html.escape(VERDICT_KO[h18[1]])}</td></tr>"
         )
     out.append(
         "<table><tr><th>신호</th><th>수정</th><th>넘어진 run</th><th>검출률</th><th>오경보율</th><th>선행 중앙값 (s)</th><th>0.5 s 이상 앞선 비율(기술)</th>"
-        "<th>원본별 차이 평균</th><th>원본 수</th><th>Holm p</th><th>판정 (config 문장)</th></tr>"
+        "<th>원본별 차이 평균</th><th>원본 수</th><th>Holm p (돈 비교 안)</th><th>판정 (config 문장)</th><th>Holm p 감도 (비교 18개)</th><th>감도 기준 판정</th></tr>"
         + "".join(trs)
         + "</table>"
     )
     out.append(
         "<p class='small'>원본별 차이 = 그 원본의 검출률 − 같은 시드 쌍둥이의 오경보율. 넘어진 run이 하나 이상인 원본만 쓴다. 부호 뒤집기 검정(양측, 10000회)을 쓰고, Holm 보정은 config의 가족 안에서 실제로 돈 비교에만 적용했다(대조 가족 E1 4개). 크기 기준은 0.3이다. "
         "config의 비교 18개 중 돈 것은 8개다. 1차 가족 4개(F3)는 경계 밖이라 검정하지 않았고, 아예 안 됨 6개와 E2 4개는 돌지 않았다. "
-        "S4 × F1(수정 자체 감지, 해석 제외로 표시할 짝)은 F1이 빠져 결과가 없다.</p>"
+        "S4 × F1(수정 자체 감지, 해석 제외로 표시할 짝)은 F1이 빠져 결과가 없다. "
+        "<b>Holm 감도:</b> config 원래 범위(비교 18개 전체를 한 묶음으로, 돌지 않았거나 검정하지 않은 비교 14개는 p = 1로 둠)로 다시 보정한 값과 그 기준의 판정을 오른쪽 두 열에 함께 적었다. 두 기준의 판정이 같다.</p>"
     )
     out.append(img("s1_fig2_detection", "그림 S1-2. 신호별 검출률·오경보율과 선행 시간"))
     out.append(src_line)
@@ -468,6 +515,8 @@ def stage1_html(ctx, embed):
         "<li>실측 허리 목표를 그대로 넣는 조건(W_real)은 보류했다. 허리 목표와 실측 각도의 차이가 제어기 쪽 차이로 보여서다.</li>"
         "<li>쌍둥이 다양성은 작은 시뮬 노이즈(σ 0.01 rad)로 만든 것이다. 조작자마다 다른 동작을 대신하지 않는다.</li>"
         f"<li>본 원본은 30개다. 검정 단위는 원본이고, E1은 넘어진 run이 있는 원본 {next(r['n_sources'] for r in f['tests'] if r['mods'] == 'E1_push')}개로 검정했다. 효과가 작은 신호를 놓칠 수 있다.</li>"
-        "<li>남은 두 수정의 본 범위는 모두 steep이다(격자 한 칸 사이에서 넘어짐 비율이 급히 바뀜). F3는 본 단계에서 경계를 벗어났다.</li></ul>",
+        "<li>남은 두 수정의 본 범위는 모두 steep이다(격자 한 칸 사이에서 넘어짐 비율이 급히 바뀜). F3는 본 단계에서 경계를 벗어났다.</li>"
+        "<li>F2 허리 명령은 상한 1.2 rad로 묶여 있다. 이 값은 균형 정책의 학습 명령 범위를 공개 파일에서 찾지 못해 쓴 대체값이다. 그래서 F2에서 넘어지지 않은 것이 정책이 강건해서인지 상한 때문인지 가를 수 없다.</li>"
+        "<li>F1·F2·E2 격자 전체에서 넘어짐이 0/10이었던 것은 '이 범위에서 넘어짐 없음'으로만 읽는다. 더 큰 수정에서도 넘어지지 않는다는 뜻이 아니다.</li></ul>",
     ]
     return "\n".join(out)

@@ -52,6 +52,8 @@ A07_SOURCES = {
     "a07_stage1": "A07/20261230T013036Z-a07-motion-coordination-stage1-a0ce796a",
     "a07_stage1b": "A07/20261230T014614Z-a07-urdf-coordination-stage1b-4a31f2bc",
 }
+A07_STAGE2 = "A07/20261230T023107Z-a07-motion-coordination-stage2-aabb72d2"
+A07_STAGE2_CONFIG_SHA = "ea149a1377df4962e3867d83635c20a97b99a78955226fa09187325fd0ca4e28"
 A07_FIGS = [
     ("a07_stage1", "fig1_coordination_graphs", "A07-1. 단계별 관절 협응 그래프"),
     ("a07_stage1", "fig2_stable_triangles", "A07-2. 단계별 안정 삼각형 (패턴 기술)"),
@@ -64,7 +66,7 @@ A07_MEANING = {
     "fig2_stable_triangles": "에피소드를 반으로 나눈 두 집단에서 같은 부호로 나온 관절 세 개 묶음이다. 대부분 '둘은 같이, 하나는 반대(+--)' 형태다. 이 그림은 단계별 협응 패턴을 보여 주는 기술이며, 통계적 구조가 있다는 주장이 아니다.",
     "fig3_balance_vs_null": "관절 움직임의 관계 자체는 진짜다(위상 무작위 대리 신호에서는 삼각형이 0개). 하지만 균형 비율은 실제도 1.00, 같은 세기의 무작위 상관 행렬도 1.00이다. 상관 행렬의 수학적 성질 때문에 강한 선의 삼각형은 저절로 균형이 되므로, 균형 비율로는 협응 구조를 말할 수 없다.",
     "fig4_urdf_structure": "URDF에서 가까운 관절일수록 더 같이 움직인다(운반 제외 4단계, 미리 정한 크기 기준 통과). 다만 가장 강한 관계는 오히려 왼쪽과 오른쪽의 같은 관절(양 엉덩이·양 어깨) 사이에 있다. 몸 기준으로 보면 집기·투입은 거울 대칭으로 같이, 다가가기·운반의 엉덩이는 엇갈린다.",
-    "fig5_fidelity_scores": "관련 관절 쌍이 정상처럼 함께 움직였는지를 재는 점수 D의 정상 분포와 패널티 기준 후보(정상 95%)다. 기준선은 정상 오경보 5%가 되도록 정한 값일 뿐이며, 실패를 잡아내는지는 아직 확인하지 않았다. 창이 짧을수록 D가 크므로 보상에 쓰려면 창 길이를 고정하거나 길이별 기준이 필요하다.",
+    "fig5_fidelity_scores": "관련 관절 쌍이 정상처럼 함께 움직였는지를 재는 점수 D의 정상 분포와 패널티 기준 후보(정상 95%)다. 기준선은 정상 오경보 5%가 되도록 정한 값이다. 실패를 잡아내는지는 2단계(A07-6)에서 확인했고, 유도 실패와 정상의 차이는 확인되지 않았다. 창이 짧을수록 D가 크므로 보상에 쓰려면 창 길이를 고정하거나 길이별 기준이 필요하다.",
 }
 SIM_TAG = "시뮬 합성 실패(SIM_FAILURE) - 실제 로봇 실패가 아님"
 SIM_LABEL_KO = {
@@ -1437,6 +1439,70 @@ def _a07_rows(ctx, key, name):
     return rows(use(ctx, ctx.a07[key] / name))
 
 
+def a07_stage2(ctx):
+    """A07 stage 2 (failure vs matched normal, session control): numbers and the figure, read
+    from the run files; the joint reading and the D rule come from the run itself."""
+    import shutil
+
+    d = ctx.a07["a07_stage2"]
+    rec = json.loads(use(ctx, d / "run.json").read_text(encoding="utf-8"))
+    summ = json.loads(use(ctx, d / "summary.json").read_text(encoding="utf-8"))
+    comp = _a07_rows(ctx, "a07_stage2", "comparisons.csv")
+    joint = _a07_rows(ctx, "a07_stage2", "joint_reading.csv")
+    check(
+        ctx,
+        "A07 stage 2 run PASS with its frozen config",
+        rec["results"]["status"] == "PASS" and rec["config"]["sha256"] == A07_STAGE2_CONFIG_SHA,
+        rec["run_id"],
+    )
+    jd = next(r for r in joint if r["metric"] == "D")
+    check(
+        ctx,
+        "A07 stage 2: D joint reading is no difference and the rule keeps D as style reward only",
+        jd["joint_reading"] == "no difference confirmed"
+        and summ["D_decision"] == "STYLE_REWARD_ONLY",
+        f"{jd['joint_reading']} / {summ['D_decision']}",
+    )
+    fig = d / "figures" / "fig1_stage2_D.png"
+    dst = ctx.out / "a07_fig6_stage2_D.png"
+    shutil.copyfile(use(ctx, fig), dst)
+    ctx.written.append(dst)
+    keep = (
+        "comparison",
+        "metric",
+        "n_a",
+        "n_b",
+        "mean_a",
+        "mean_b",
+        "diff",
+        "p_holm",
+        "verdict_ko",
+        "checks_failed",
+    )
+    return {
+        "run": A07_STAGE2,
+        "config_sha256": rec["config"]["sha256"],
+        "comparisons": [{k: r[k] for k in keep} for r in comp if r["family"] == "family1"],
+        "joint": [
+            {
+                k: r[k]
+                for k in (
+                    "metric",
+                    "name",
+                    "family",
+                    "joint_reading_ko",
+                    "primary_verdict",
+                    "session_verdict",
+                )
+            }
+            for r in joint
+        ],
+        "D_decision_ko": summ["D_decision_ko"],
+        "describe": summ["describe"],
+        "n": summ["n"],
+    }
+
+
 def a07(ctx):
     """A07 section: copies the figures_v2 redraws (SHA checked against their manifests) and
     collects the numbers the page states from the run files."""
@@ -1518,7 +1584,9 @@ def a07(ctx):
         all(thr[p]["D_threshold_q95"] for p, _ in phases),
         {p: thr[p]["D_threshold_q95"] for p, _ in phases},
     )
+    s2 = a07_stage2(ctx)
     ctx.facts["a07"] = {
+        "stage2": s2,
         "runs": A07_SOURCES,
         "config_sha256": rec["config"]["sha256"],
         "tau_primary": tau,
@@ -1552,7 +1620,7 @@ def _a07_html(ctx, embed):
         "<li>관절 움직임의 관계는 진짜다: 위상 무작위 대리 신호에서는 어느 단계에서도 삼각형이 0개였다.</li>",
         "<li>삼각형 균형 비율은 상관 행렬의 수학적 성질로 설명되어 구조 판정을 할 수 없다(실제와 같은 세기의 무작위 행렬 모두 1.00). 안정 삼각형은 패턴 기술로만 쓴다.</li>",
         "<li>URDF상 가까운 관절일수록 더 같이 움직인다(운반 제외 4단계). 가장 강한 관계는 좌우 대칭 쌍(양 엉덩이·양 어깨)이다.</li>",
-        "<li>협응 이탈 점수 D는 보상·패널티 후보지만, 실패를 잡아내는지는 아직 확인하지 않았다.</li>",
+        "<li>협응 이탈 점수 D는 유도 실패 첫 시도와 시각을 맞춘 정상 사이에 차이가 확인되지 않았다(2단계, A07-6). 규칙에 따라 D는 스타일 보상 후보로만 둔다(실패 예방 근거 아님).</li>",
         "</ol>",
     ]
     by = {}
@@ -1590,7 +1658,82 @@ def _a07_html(ctx, embed):
             f"<div class='mean'><b>이 그림이 뜻하는 것:</b> {html.escape(A07_MEANING[stem])}</div>"
         )
         out.append(f"<p class='src'>출처 run: {html.escape(A07_SOURCES[key])} (figures_v2)</p>")
+    out.append(_a07_stage2_html(ctx, embed))
     return "\n".join(out)
+
+
+CHECK_KO = {
+    "full_length": "창 대신 집기 단계 전체",
+    "frames_150": "150프레임 창",
+    "detrend_0": "추세 제거 안 함",
+    "detrend_2": "2차 추세 제거",
+    "relative_match": "상대 위치로 시각 맞춤",
+    "with_excluded_manner": "제외한 에피소드 포함",
+}
+
+
+def _check_ko(text):
+    """Sensitivity-check codes of the stage-2 run in plain Korean (episode numbers kept)."""
+    if not text:
+        return "없음"
+    out = []
+    for c in text.split("|"):
+        out.append(
+            f"{c.split('_')[1]}번 에피소드 제외" if c.startswith("without_") else CHECK_KO.get(c, c)
+        )
+    return ", ".join(out)
+
+
+def _a07_stage2_html(ctx, embed):
+    import base64
+
+    s = ctx.facts["a07"]["stage2"]
+    cmp_ko = {
+        "primary": "주 비교: 유도 실패 첫 시도 vs 시각 맞춘 정상",
+        "session": "세션 대조: 첫 재파지 vs 정상 64",
+    }
+    met_ko = {"D": "협응 이탈 D", "A": "협응 일치 A"}
+    trs = "".join(
+        f"<tr><td>{cmp_ko[r['comparison']]}</td><td>{met_ko[r['metric']]}</td>"
+        f"<td>{r['n_a']} / {r['n_b']}</td><td>{float(r['mean_a']):.3f} / {float(r['mean_b']):.3f}</td>"
+        f"<td>{float(r['diff']):+.3f}</td><td>{float(r['p_holm']):.3g}</td><td>{html.escape(r['verdict_ko'])}</td>"
+        f"<td>{html.escape(_check_ko(r['checks_failed']))}</td></tr>"
+        for r in s["comparisons"]
+    )
+    jt = "".join(
+        f"<tr><td>{html.escape(r['name'])}</td><td>{html.escape(r['joint_reading_ko'])}</td></tr>"
+        for r in s["joint"]
+        if r["family"] == "family1"
+    )
+    cand = [
+        r["name"]
+        for r in s["joint"]
+        if r["family"] == "family2" and r["joint_reading_ko"] != "차이 확인 안 됨"
+    ]
+    n2 = sum(r["family"] == "family2" for r in s["joint"])
+    ds = s["describe"]
+    png = ctx.out / "a07_fig6_stage2_D.png"
+    src = (
+        "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode("ascii")
+        if embed
+        else png.name
+    )
+    return (
+        "<h2>A07-6. 2단계: 협응 이탈 D가 유도 실패를 가르는가</h2>"
+        "<p>집기 단계에서 유도 실패 첫 시도 창과, 같은 시각 위치에서 자른 정상 창의 D를 비교했다(주 비교). "
+        "실패와 정상은 세션이 달라서, 같은 실패 에피소드의 첫 재파지 창과 정상을 비교해 세션 차이만으로 생기는 차이를 따로 봤다(세션 대조). "
+        "두 비교를 함께 읽어 '실패 관련 차이'로 볼지 정한다. 판정 규칙과 민감도 점검은 실행 전에 config로 고정했다.</p>"
+        "<table><tr><th>비교</th><th>지표</th><th>창 수 (앞 / 뒤)</th><th>평균 (앞 / 뒤)</th><th>차이</th><th>Holm p</th><th>판정</th><th>민감도 점검 중 부호가 바뀐 것</th></tr>"
+        + trs
+        + "</table>"
+        "<table><tr><th>지표</th><th>두 비교를 함께 읽은 결론</th></tr>" + jt + "</table>"
+        f"<p class='small'>보조로 본 관련 관절 쌍 {n2}개 중 '실패 관련 차이 후보'는 {len(cand)}개({html.escape(', '.join(cand)) or '없음'})다. 쌍 단위 결과는 다중 비교 중 하나이므로 탐색적 결과로만 읽는다. "
+        f"정상 95% 기준({ds['D_threshold_q95_normal64']:.2f})을 넘은 창 비율: 유도 실패 {ds['share_failure_above']:.3f}, 첫 재파지 {ds['share_regrasp_above']:.3f}, 시각 맞춘 정상 {ds['share_matched_normal_above']:.3f}(기술 통계).</p>"
+        f"<img src='{src}' alt='A07-6 2단계 D 분포'>"
+        "<div class='mean'><b>이 그림이 뜻하는 것:</b> 유도 실패 첫 시도의 D는 시각을 맞춘 정상과 겹친다. 첫 재파지는 조금 높지만 세션 대조에서 차이가 불안정했다. "
+        "규칙 결론: <b>차이 확인 안 됨. D는 스타일 보상 후보로만 둔다</b>(실패 예방 근거 아님).</div>"
+        f"<p class='src'>출처 run: {html.escape(s['run'])} (config {s['config_sha256'][:8]}…)</p>"
+    )
 
 
 def _ankle_html(ak):
@@ -1651,8 +1794,8 @@ def _html(ctx, embed):
         f"{nat['sensitivity']['n_windows']}).",
         "시점을 맞춘 성공 비교에서도 튼튼한 차이는 없었다(약한 후보 1칸).",
         "A07(실제 관절 속도, 추종 오차와 다른 신호): 관절 움직임의 관계는 진짜이고 URDF상 가까운 관절일수록 더 같이 움직이지만, "
-        "삼각형 균형으로는 구조를 말할 수 없고 협응 이탈 점수의 실패 검출 여부는 아직 모른다.",
-        "실측 재생 1단계(시뮬): 실측 동작을 밀어서 넘어뜨린 경우 몸통 기울기·골반 높이·하체 추종 이탈·협응 이탈 D 모두 넘어지기 전에 경보했다. "
+        "삼각형 균형으로는 구조를 말할 수 없다. 협응 이탈 점수 D는 유도 실패와 정상 사이에 차이가 확인되지 않아(2단계) 스타일 보상 후보로만 둔다.",
+        "실측 재생 1단계(시뮬): 밀어서 넘어뜨린 경우(E1) 몸통 기울기·골반 높이·하체 추종 이탈은 넘어진 run 모두에서 0.2초 이상 앞서 경보했고, 협응 이탈 D는 절반 정도(0.45)만 경보했다. "
         "조작자 실수형 수정은 넘어지지 않거나 경계 밖이었고, 손잡이 쥐기 트랙은 배치 문제로 멈췄다.",
     ]
     parts = [
@@ -1784,6 +1927,7 @@ def main(argv):
     ctx = Ctx()
     ctx.src = {k: root / v for k, v in SOURCES.items()}
     ctx.a07 = {k: a07_root / v for k, v in A07_SOURCES.items()}
+    ctx.a07["a07_stage2"] = a07_root / A07_STAGE2
     ctx.stage1 = {k: s1_root / v for k, v in s1s.STAGE1_SOURCES.items()}
     missing = [
         str(p)
