@@ -29,3 +29,10 @@ def test_v3_draft_config_is_valid_and_not_frozen():
     assert c["revision_history"][-2]["sha256"].startswith("e337e264")
     crit = c["v3_probe"]["value"]["pass_criteria"]
     assert crit["min_grasped"] == 2 and crit["max_floor_penetrations"] == 0
+
+
+def test_revision_3_stop_rule_and_floor_bits_fixed_before_the_run():
+    c = json.loads(Path("configs/real_action_replay_stage1_v3_draft.json").read_text("utf-8"))
+    assert "on hold" in c["v3_probe"]["value"]["stop_rule"]
+    assert "conaffinity 8" in c["complete_failure_track"]["floor"]["value"]
+    assert p3.HAND_FLOOR_BIT == 8

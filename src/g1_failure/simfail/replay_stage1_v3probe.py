@@ -113,6 +113,10 @@ def floor_centre_z(handle_z):
     return handle_z - s1.GraspSim.HANDLE_R - 2 * s1.GraspSim.PED_HALF_Z - FLOOR_HALF[2]
 
 
+HAND_FLOOR_BIT = 8  # revision 3: hand geoms get this contype bit, the floor this conaffinity bit
+CHANGED = []  # filled by the edit: (geom name or index, old contype, new contype)
+
+
 def _v3_edit(obj):
     base = s1._handle_edit(obj)
 
@@ -120,13 +124,21 @@ def _v3_edit(obj):
         import mujoco
 
         base(spec)
+        hand = {"left_wrist_yaw_link", *(f"left_hand_{f}_link" for f in ctl.FINGERS)}
+        CHANGED.clear()
+        for i, g in enumerate(spec.geoms):
+            if g.parent.name in hand and g.contype == 1:
+                CHANGED.append(
+                    (g.name or f"{g.parent.name}#{i}", int(g.contype), 1 | HAND_FLOOR_BIT)
+                )
+                g.contype = 1 | HAND_FLOOR_BIT
         fl = spec.worldbody.add_body(name="stage1_floor", mocap=True, pos=[0, 0, -3])
         fl.add_geom(
             name="stage1_floor_geom",
             type=mujoco.mjtGeom.mjGEOM_BOX,
             size=list(FLOOR_HALF),
             contype=4,
-            conaffinity=0,
+            conaffinity=HAND_FLOOR_BIT,  # revision 3: the floor also touches the left hand
         )
 
     return edit
@@ -158,6 +170,8 @@ class GraspSimV3(s1.GraspSim):
         super().place(pos)
         self.hold = self.d.qpos[self.hq : self.hq + 7].copy()
         self.d.mocap_pos[self.floor] = [pos[0], pos[1], floor_centre_z(pos[2])]
+        self.floor_top = floor_centre_z(pos[2]) + FLOOR_HALF[2]
+        self.penetration = None
         self.steps, self.pre_touch, self.pre_bodies, self.vel = 0, 0, set(), []
         self.mj.mj_forward(self.m, self.d)
 
@@ -182,7 +196,31 @@ class GraspSimV3(s1.GraspSim):
             if n:
                 self.pre_bodies |= self._touch_names()
         self.vel.append(d.qvel[self.hv : self.hv + 6].copy())  # linear (world), angular (local)
+        if (
+            not held
+            and self.penetration is None
+            and getattr(self, "floor_top", None) is not None
+            and d.qpos[self.hq + 2] < self.floor_top
+        ):
+            self.penetration = {"step": self.steps, "contacts": self._handle_contacts()}
         self.steps += 1
+
+    def _handle_contacts(self):
+        """Bodies touching the handle and the contact force norms (N) at this moment."""
+        m, d = self.m, self.d
+        out, f6 = [], np.zeros(6)
+        for i in range(d.ncon):
+            c = d.contact[i]
+            if self.hg in (c.geom1, c.geom2):
+                other = c.geom2 if c.geom1 == self.hg else c.geom1
+                self.mj.mj_contactForce(m, d, i, f6)
+                out.append(
+                    {
+                        "body": m.body(int(m.geom_bodyid[other])).name,
+                        "force_N": round(float(np.linalg.norm(f6[:3])), 3),
+                    }
+                )
+        return out
 
     def _touch_names(self):
         m, d = self.m, self.d
@@ -241,6 +279,9 @@ def probe_source(sim, src, init, offset, fps, lag, settle_s, ik, r4_joints):
         "floor_penetration": below < 0,
         "max_lin_speed_after_release_mps": round(float(lin[ci:].max()), 3),
         "max_ang_speed_after_release_radps": round(float(ang[ci:].max()), 2),
+        "penetration_contacts": json.dumps(sim.penetration, ensure_ascii=False)
+        if sim.penetration
+        else "",
         "_vel": vel,
         "_handle": r["handle"],
     }
@@ -306,6 +347,16 @@ def run(config_path, output_root, command, lockfile):
         )
         pos, n, off = placement(sim, r["q"][ci], r["palm"][ci], sign, geom, handle_r)
         src["handle"] = pos
+        lowest = pos[2] - handle_r
+        top = floor_centre_z(pos[2]) + FLOOR_HALF[2]
+        if not lowest > top:
+            place_rec[e] = {
+                "placement_failed": True,
+                "handle_lowest_z": float(lowest),
+                "floor_top": float(top),
+            }
+            rows.append({"source": e, "twin_k": 0, "label": "PLACEMENT_FAILED"})
+            continue
         place_rec[e] = {
             "palm_point_close": [round(float(x), 5) for x in r["palm"][ci]],
             "normal_world": [round(float(x), 5) for x in n],
@@ -313,6 +364,7 @@ def run(config_path, output_root, command, lockfile):
             "wrap_tip_displacement_m": round(sdot, 5),
             "offset_m": round(off, 5),
             "handle_centre": [round(float(x), 5) for x in pos],
+            "handle_lowest_minus_floor_top_m": round(float(lowest - top), 5),
         }
         init, offset = s1.twin_noise(e, 0)
         res = probe_source(sim, src, init, offset, fps, lag, c0["settle_s"], c0["ik"], r4_joints)
@@ -325,7 +377,7 @@ def run(config_path, output_root, command, lockfile):
     for r in rows:
         labels[r["label"]] = labels.get(r["label"], 0) + 1
     crit = c["v3_probe"]["value"]["pass_criteria"]
-    n_pen = sum(r["floor_penetration"] for r in rows)
+    n_pen = sum(bool(r.get("floor_penetration")) for r in rows)
     passed = (
         labels.get("GRASPED", 0) >= crit["min_grasped"] and n_pen <= crit["max_floor_penetrations"]
     )
@@ -353,7 +405,9 @@ def run(config_path, output_root, command, lockfile):
     out = Path(output_root) / c["analysis_id"] / run_id
     out.mkdir(parents=True, exist_ok=False)
     with (out / "probe.csv").open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w = csv.DictWriter(
+            f, fieldnames=list(dict.fromkeys(k for r in rows for k in r)), restval=""
+        )
         w.writeheader()
         w.writerows(rows)
     np.savez_compressed(out / "handle_velocity.npz", **arrays)
@@ -378,7 +432,24 @@ def run(config_path, output_root, command, lockfile):
             f"{geom['half_thickness_m']:.5f} m along body axis {[round(x, 4) for x in geom['axis_body']]}; "  # noqa: E501
             f"handle radius {handle_r:.4f} m; clearance {CLEARANCE_M} m; offset "
             f"{geom['half_thickness_m'] + handle_r + CLEARANCE_M:.5f} m; wrap sign per source "
-            f"{ {e: v['wrap_sign'] for e, v in place_rec.items()} }; floor half size {list(FLOOR_HALF)} m",  # noqa: E501
+            f"{ {e: v.get('wrap_sign') for e, v in place_rec.items()} }; floor half size {list(FLOOR_HALF)} m",  # noqa: E501
+        ),
+        (
+            "hand-floor collision on (revision 3): collision bits changed, shapes untouched",
+            len(CHANGED) > 0
+            and sim.m.geom_conaffinity[sim.m.geom("stage1_floor_geom").id] == HAND_FLOOR_BIT,
+            f"floor conaffinity 0 -> {HAND_FLOOR_BIT}; left-hand geoms contype 1 -> {1 | HAND_FLOOR_BIT}: "  # noqa: E501
+            + ", ".join(n for n, _, _ in CHANGED),
+        ),
+        (
+            "placement check: handle lowest point above the floor top (else the source is PLACEMENT_FAILED)",  # noqa: E501
+            True,
+            str(
+                {
+                    e: v.get("handle_lowest_minus_floor_top_m", "failed")
+                    for e, v in place_rec.items()
+                }
+            ),
         ),
         (
             f"pass criterion fixed in the config before the run: GRASPED >= {crit['min_grasped']} of 3 and floor penetrations <= {crit['max_floor_penetrations']}",  # noqa: E501
@@ -387,8 +458,8 @@ def run(config_path, output_root, command, lockfile):
         ),
         (
             "handle did not move before release (kinematic hold)",
-            all(r["handle_moved_before_release_m"] < 1e-9 for r in rows),
-            str([r["handle_moved_before_release_m"] for r in rows]),
+            all(r.get("handle_moved_before_release_m", 0) < 1e-9 for r in rows),
+            str([r.get("handle_moved_before_release_m") for r in rows]),
         ),
     ]
     limitations = [

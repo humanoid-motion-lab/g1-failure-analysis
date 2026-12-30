@@ -26,7 +26,7 @@
       "config_version": 3,
       "status": "DRAFT_PROPOSED_VALUES",
       "date": "2026-12-30",
-      "reason": "complete-failure track only: the v2 pilot twins were GRASPED 0/40 because the palm body (left_wrist_yaw_link) struck the free handle 0.6-1.6 s before the close frame and knocked it off the pedestal (exploratory diagnosis, 5 pilot sources, no run.json); v3 holds the handle on the pedestal until the hand-close command and adds a floor under the pedestal. The fall track, its runs and its results are unchanged and not re-run. Revision 2 (2026-12-30): placement offset along the palm normal, 0.10 m floor, handle velocities recorded, pass criteria fixed before the probe."
+      "reason": "complete-failure track only: the v2 pilot twins were GRASPED 0/40 because the palm body (left_wrist_yaw_link) struck the free handle 0.6-1.6 s before the close frame and knocked it off the pedestal (exploratory diagnosis, 5 pilot sources, no run.json); v3 holds the handle on the pedestal until the hand-close command and adds a floor under the pedestal. The fall track, its runs and its results are unchanged and not re-run. Revision 2 (2026-12-30): placement offset along the palm normal, 0.10 m floor, handle velocities recorded, pass criteria fixed before the probe. Revision 3 (2026-12-30, last probe): hand-floor collision on, placement check, contacts at penetration; stop rule fixed before the run."
     }
   ],
   "analysis_id": "A06",
@@ -300,7 +300,7 @@
       "status": "DRAFT_PROPOSED",
       "basis": "plan section 8 item 2 (rigid handle replaces the bag); size near a bag knot; mass below the v1 box (1 kg) because the grasp is one-handed; user decision 2026-12-30; v3 draft 2026-12-30 (user): hold on the pedestal (weld or kinematic) and release at the hand-close command; kinematic chosen because it is exact (a weld constraint is soft)"
     },
-    "placement": "v3 draft revision 2 (2026-12-30, user): handle centre = palm point of the noiseless unmodified replay at the close frame + n x (palm body half thickness + handle radius + 0.01 m); n = the palm normal on the finger-wrapping side: the thinnest axis of the palm collision geom's geom-frame bounding box (left_wrist_yaw_link, contype 1, nearest the palm point), signed so that closing the fingers (open = the pick-start finger angles, closed = the v2 closed-finger median) moves the thumb/index/middle tips toward it; half thickness and radius are read from the MuJoCo model and written to run.json. Revision 1 (palm point itself) gave GRASPED 0/3 in probe 380f6927.",
+    "placement": "v3 draft revision 2 (2026-12-30, user): handle centre = palm point of the noiseless unmodified replay at the close frame + n x (palm body half thickness + handle radius + 0.01 m); n = the palm normal on the finger-wrapping side: the thinnest axis of the palm collision geom's geom-frame bounding box (left_wrist_yaw_link, contype 1, nearest the palm point), signed so that closing the fingers (open = the pick-start finger angles, closed = the v2 closed-finger median) moves the thumb/index/middle tips toward it; half thickness and radius are read from the MuJoCo model and written to run.json. Revision 1 (palm point itself) gave GRASPED 0/3 in probe 380f6927. Revision 3: before the replay, check that the handle lowest point (centre z - radius) is above the floor top; if not, the source is recorded as PLACEMENT_FAILED and not replayed.",
     "modifications": [
       {
         "id": "C1_under_reach",
@@ -381,12 +381,12 @@
       "basis": "user v3 instruction 2026-12-30: release at the hand-close command frame"
     },
     "floor": {
-      "value": "static box (half-size 1.0 x 1.0 x 0.05 m, i.e. 0.10 m thick, mocap) whose top is at the pedestal bottom (handle centre z - 0.015 - 0.02 m); collides with the handle only (contype 4, conaffinity 0), never with the robot",
+      "value": "static box (half-size 1.0 x 1.0 x 0.05 m, 0.10 m thick, mocap), top at the pedestal bottom (handle centre z - 0.015 - 0.02 m); collides with the handle (contype 4) and, from revision 3, with the left hand: floor conaffinity 8, left palm/finger collision geoms contype 1 -> 9 (collision bits only; hand collision shapes unchanged); never with the rest of the robot",
       "status": "DRAFT_PROPOSED",
-      "basis": "user v3 instruction 2026-12-30: a dropped handle must not keep falling (the fixed-pelvis replay has no floor); revision 2: 0.10 m thick (user), the 0.01 m floor was crossed in probe 380f6927"
+      "basis": "user v3 instruction 2026-12-30: a dropped handle must not keep falling (the fixed-pelvis replay has no floor); revision 2: 0.10 m thick (user), the 0.01 m floor was crossed in probe 380f6927; revision 3 (user, last probe): hand-floor collision on, because in probe 2bb94036 the handle resting on the floor went through it (the hand was not blocked by the floor, inferred)"
     },
     "recorded_v3": {
-      "value": "handle linear (world) and angular (local) velocity every frame (free-joint qvel), and the minimum handle centre height minus the floor top; floor penetration = handle centre below the floor top at any frame",
+      "value": "handle linear (world) and angular (local) velocity every frame (free-joint qvel), and the minimum handle centre height minus the floor top; floor penetration = handle centre below the floor top at any frame; revision 3: at the first frame the handle centre is below the floor top, the bodies touching the handle and their contact force norms",
       "status": "DRAFT_PROPOSED",
       "basis": "user 2026-12-30"
     }
@@ -512,8 +512,11 @@
         "note": "fixed before the probe run (user 2026-12-30); passing does not freeze v3"
       },
       "history": [
-        "revision 1 probe 380f6927: GRASPED 0/3 (palm body occupied the handle spot)"
-      ]
+        "revision 1 probe 380f6927: GRASPED 0/3 (palm body occupied the handle spot)",
+        "revision 2 probe 2bb94036: GRASPED 0/3, floor penetrations 2"
+      ],
+      "stop_rule": "last probe of the handle track: if the revision 3 probe does not meet the pass criteria, the handle track is put on hold and the A04 limitations record that the sim check of R4/R7 was not done",
+      "expected_before_run": "exploratory check before revision 3 (noiseless replays, no run.json): the left hand's lowest collision geom (bounding-sphere approximation) is below the floor top in 89-100% of the frames before the close frame, so the floor may block the reach"
     },
     "status": "DRAFT_PROPOSED",
     "basis": "user v3 instruction 2026-12-30: check GRASPED on 3 sources x 1 twin first, report, then ask whether to freeze v3"
