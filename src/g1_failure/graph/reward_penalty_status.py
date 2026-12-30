@@ -133,6 +133,8 @@ AGENDA = [
     "진척 없음 벌점의 T_np·ε·c: 누적이 헛손질 −0.05를 크게 넘지 않고 성공 +1보다 작게.",
     "no_attempt(−0.2)를 진척 없음 벌점에 통합할지.",
     "쓰레기 과제 넘어짐 기준: 골반 높이 값과 무릎 접촉 처리.",
+    "S3 하체 추종 이탈을 감지기·조기 종료 후보로 패널티 규정에 올릴지(시뮬 E1: 선행 중앙값 0.63 s, 쌍둥이 오경보 0.017, 실측 근거 없음).",
+    "손잡이 트랙 config v3(손잡이를 받침대에 고정했다가 손 닫힘 순간 풀기, 바닥 추가)를 언제 진행할지.",
 ]
 
 
@@ -303,18 +305,23 @@ def build(args):
     conflicts = rb.md_tables(asec["6. 충돌 목록"])[0]
     extra = {
         "3": "기준점은 정상 64 값으로 바뀌었으나 f3bf759의 '정상 72개 중 29개' 줄에는 이전 기준 표시가 없다(후속 3번)",
-        "13": "결정 M으로 유도 보상 가중치(각 0.1, 합 ≤ 0.3)가 생겨 '사건 벌점 −0.05 ≤ 유도 보상' 비교는 이제 할 수 있다(f3bf759)",
+    }
+    # rows resolved since the alignment document was written (state, note)
+    resolved_now = {
+        "13": "해결: 결정 M으로 유도 보상 합이 0.3이 되어 사건 벌점 −0.05 ≤ 유도 보상 합 0.3이 성립한다. 넘어짐은 벌점 크기 비교 대신 종료(−1)로 처리한다(f3bf759)",
     }
     crow = []
     for r in conflicts:
-        done = r["남은 일"].strip() == "없음"
+        done = r["남은 일"].strip() == "없음" or r["#"] in resolved_now
         crow.append(
             {
                 "#": r["#"],
                 "내용": re.match(r"\*\*(.+?)\*\*", r["내용"]).group(1),
                 "PR #11 반영": r["PR #11 반영"],
                 "상태": "해결" if done else "남음",
-                "남은 일": r["남은 일"] + (f" ※ {extra[r['#']]}" if r["#"] in extra else ""),
+                "남은 일": resolved_now[r["#"]]
+                if r["#"] in resolved_now
+                else r["남은 일"] + (f" ※ {extra[r['#']]}" if r["#"] in extra else ""),
             }
         )
     n_done = sum(r["상태"] == "해결" for r in crow)
@@ -331,6 +338,59 @@ def build(args):
     met = {(r["signal"], r["mod"]): r for r in metrics}
     s1e1 = met[("S1_R5_tilt", "E1_push")]
     e1_tests = [t for t in tests if t["mods"] == "E1_push"]
+    e1v = {t["signal"]: t["verdict"] for t in e1_tests}
+    checks.append(
+        (
+            "stage-1 E1 verdicts and S3/S4 numbers match the page text",
+            all(v == "signal warns before the fall" for v in e1v.values())
+            and len(e1v) == 4
+            and abs(float(met[("S3_tracking_departure", "E1_push")]["lead_median_s"]) - 0.63)
+            < 0.005
+            and abs(float(met[("S3_tracking_departure", "E1_push")]["false_alarm_share"]) - 0.017)
+            < 0.0005
+            and abs(float(met[("S4_D", "E1_push")]["detection_share"]) - 0.45) < 0.005,
+            json.dumps(e1v),
+        )
+    )
+
+    def signal_rows():
+        read = {
+            "S1_R5_tilt": (
+                "S1 몸통 기울기 (규정 R5)",
+                "넘어짐 정의와 겹친다(같은 사건의 앞부분). 검출률보다 선행 시간이 핵심",
+                "규정 v1대로 종료 조건 후보. 패널티 항 아님",
+            ),
+            "S2_pelvis_drop": (
+                "S2 골반 높이 내려감",
+                "넘어짐 정의(골반 0.30 m)와 겹친다. 선행 시간이 핵심",
+                "S1과 같은 감시용. 따로 올리지 않음",
+            ),
+            "S3_tracking_departure": (
+                "S3 하체 추종 이탈",
+                "넘어짐 정의와 독립인 신호(정책 목표와 실제 관절의 차이)",
+                "감지기·조기 종료 후보(안건 ⑦)",
+            ),
+            "S4_D": (
+                "S4 협응 이탈 D",
+                "검출률 절반 정도. A07 2단계에서도 실패와 정상 차이 확인 안 됨",
+                "스타일 보상 후보로만(A07 결론과 같음)",
+            ),
+        }
+        out = []
+        for sig, (name, how, use_) in read.items():
+            r = met[(sig, "E1_push")]
+            out.append(
+                {
+                    "신호": name,
+                    "검출률": f"{float(r['detection_share']):.2f}",
+                    "선행 시간 중앙값": f"{float(r['lead_median_s']):.2f} s",
+                    "쌍둥이 오경보율": f"{float(r['false_alarm_share']):.3f}",
+                    "판정 (config 문장)": e1v[sig],
+                    "읽는 법": how,
+                    "쓰임 후보": use_,
+                }
+            )
+        return out
 
     def glance_rows():
         out = []
@@ -349,6 +409,7 @@ def build(args):
         f"{html.escape(pr['state'])}, 머지 시각 {html.escape(pr.get('mergedAt') or '—')}, 머지 커밋 <code>{html.escape((merge or '—')[:7])}</code>, 머지된 head <code>{html.escape(pr['headRefOid'][:7])}</code>. "
         f"리워드 기준은 {html.escape(crit['version'])}({html.escape(crit['status'])}), 결정 A–{html.escape(crit['decisions'][-1]['id'])} {len(crit['decisions'])}개다. 결정 기록자: {', '.join(owners)}.</div>",
         "<h2>① 한눈에 보기</h2>",
+        "<p><b>'정함'은 리워드 기준 초안 draft4에서 합의한 시작값이며 효과 실험 전이다.</b></p>",
         _table(glance_rows(), ["항목", "상태", "담당", "근거"]),
         _src(
             f"g1-success-analysis reports/reward_criteria.draft.json @ {(merge or '')[:7]} (PR #11 머지본), docs/penalty/PPO_REWARD_DESIGN_PROPOSAL.md @ {PPO_COMMIT}"
@@ -388,7 +449,7 @@ def build(args):
         "손익분기 가중치는 스텝당 약 0.003–0.012이고(γ와 성공 시점에 따라 다름), 결정 O는 γ 0.995에서 약 0.005보다 충분히 작게 두라고 적었다.</div>",
         _src(f"PPO_REWARD_DESIGN_PROPOSAL.md 1-2·1-3·1-4절 @ {PPO_COMMIT}; 결정 O"),
         "<h2>⑤ 정렬표 충돌 목록의 현재 상태</h2>",
-        f"<p>15건 중 해결 {n_done}, 남음 {len(crow) - n_done}. 정렬표 6절의 '남은 일'이 '없음'이면 해결로 셌다.</p>",
+        f"<p>{len(crow)}건 중 해결 {n_done}, 남음 {len(crow) - n_done}. 정렬표 6절의 '남은 일'이 '없음'이면 해결로 셌다. 13번은 정렬표 작성 뒤 결정 M으로 해결되어 이 페이지에서 해결로 바꿨다.</p>",
         _table(crow, ["#", "내용", "PR #11 반영", "상태", "남은 일"]),
         _src(
             f"docs/penalty/REWARD_PENALTY_ALIGNMENT.md 6절 @ {PPO_COMMIT}; PR #11 head f3bf759 확인"
@@ -397,19 +458,34 @@ def build(args):
         + "".join(f"<li><b>{html.escape(a)}.</b> {html.escape(b)}</li>" for a, b in FOLLOW_UPS)
         + "</ol>",
         "<h3>첫 과제 시작 상태 (결정 N)</h3>",
-        f"<p>{rb.inline(dec['N']['decision'].split('. Revised')[0])}.</p>"
+        "<p><b>결정 N(한국어 옮김):</b> 시작 상태로 커리큘럼을 짠다. 각본 nominal run의 상태(쥐기 전, 다가간 뒤, 안정 자세)에서 리셋하고, 성공률이 오르면 안정 자세 시작 쪽으로 옮겨 간다. 평가는 항상 안정 자세에서 시작한다. "
+        "2026-12-30 팀원 4의 검토(9164ac3)로 고친 내용: 시뮬 상태 전체를 저장하고, 리셋 뒤 잠깐 안정시키며, 시드 여러 개 또는 작은 노이즈를 쓴다. 팀장의 각속도 명령 배율 확인 전까지는 확정이 아니다(run을 다시 만들 수 있음).</p>"
         "<p>각속도 명령 배율 확인은 끝났다. 시뮬 제어기의 새 run은 배포용 deploy 설정(각속도 배율 0.5, 무릎 kp 200)을 쓴다. 그래서 각본 nominal run을 deploy 설정으로 다시 만든 뒤 시작 상태로 쓴다. 이 재생성은 아직 하지 않았다.</p>",
-        _src("결정 N @ 머지본; 제어기 프로필 결정: 브랜치 plan/sim-generation-v2 28d3418"),
+        _src(
+            f"결정 N 원문(영어): reward_criteria.draft.json decisions[N] @ {(merge or '')[:7]}; 제어기 프로필 결정: 브랜치 plan/sim-generation-v2 28d3418"
+        ),
         "<h2>⑥ 패널티 규정 v1 감지기와 실측 재생 1단계</h2>",
         _table(det, det_cols),
         _src(
             f"docs/penalty/PENALTY_RULES_V1_DRAFT.md @ {PENALTY_COMMIT} (브랜치 docs/penalty-rules-v1)"
         ),
+        "<p><b>아래 신호는 보상 항이 아니다. 감지기·종료 조건 후보로만 본다.</b> 숫자는 시뮬에서 밀어서 넘어뜨린 경우(E1, 넘어진 run "
+        f"{s1e1['n_fallen']}개)의 결과다. 검출 = 넘어지기 0.2 s 이상 전 경보, 오경보 = 수정 없는 쌍둥이 run에서 울린 경보다.</p>",
+        _table(
+            signal_rows(),
+            [
+                "신호",
+                "검출률",
+                "선행 시간 중앙값",
+                "쌍둥이 오경보율",
+                "판정 (config 문장)",
+                "읽는 법",
+                "쓰임 후보",
+            ],
+        ),
         "<ul>"
-        f"<li><b>R5 몸 기울기 ↔ 1단계 S1:</b> 시뮬에서 밀어서 넘어뜨린 경우(E1), 넘어진 run {s1e1['n_fallen']}개 모두 0.2 s 이상 앞서 경보했다. 선행 시간 중앙값은 {float(s1e1['lead_median_s']):.2f} s이고, 쌍둥이 오경보는 {float(s1e1['false_alarm_share']):.2f}였다. "
-        f"E1 비교 {len(e1_tests)}개의 config 판정 문장은 '{html.escape(e1_tests[0]['verdict'])}'이다. 규정 v1의 R5 결정(패널티 항 제외, 종료 조건만 보류)을 바꾸는 근거는 아니다. 넘어지기 전 감시 신호 후보로만 본다.</li>"
         "<li><b>R4·R7:</b> 1단계 아예 안 됨 트랙이 손잡이 배치 문제로 멈춰 시뮬 검출률이 없다. 규정 v1의 '채택 후보, 손가락 모델 도입 뒤' 상태 그대로다.</li>"
-        f"<li>자세한 결과: 결과 요약 {html.escape(args.summary_run)}의 '실측 재생 1단계' 절 ④.</li></ul>",
+        f"<li>자세한 결과: 결과 요약 {html.escape(args.summary_run)}의 '실측 재생 1단계' 절과 A07-6.</li></ul>",
         _src(f"run {mrec['run_id']} (config e337e264…, 코드 {mrec['git_commit_sha'][:7]})"),
         "<h2>⑦ 다음에 정할 것 (회의 안건)</h2><ol class='decide'>"
         + "".join(f"<li>{html.escape(a)}</li>" for a in AGENDA)
