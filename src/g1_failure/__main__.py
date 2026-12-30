@@ -159,6 +159,7 @@ def main(argv=None):
             "sim-v2-stage1-config",
             "real-action-replay-stage0-config",
             "real-action-replay-stage0b-config",
+            "real-action-replay-stage1-config",
             "penalty-normal-recalibration-config",
             "penalty-failure-check-config",
             "failure-penalty-types-config",

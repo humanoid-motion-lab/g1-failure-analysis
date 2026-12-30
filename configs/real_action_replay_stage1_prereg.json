@@ -1,0 +1,166 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A06",
+  "run_label": "real-action-replay-stage1",
+  "data_category": "SIM_FAILURE",
+  "provenance": "simulated",
+  "status": "DRAFT_PROPOSED_VALUES",
+  "description": "Pre-registration draft for stage 1 of the real action replay plan (docs/analysis/REAL_ACTION_REPLAY_PLAN_DRAFT.md sections 12-14). Two tracks on replayed reference-split normal episodes: a fall track (stage-0b method B: GR00T Balance legs and waist, arms and fingers replay observation.state) with operator-error modifications and two environment controls, and a complete-failure track (stage-0 fixed-pelvis state replay plus a rigid handle) with reach and closing modifications. Every modified run has an unmodified twin. Values marked PROPOSED wait for the user's decision; nothing runs while status is DRAFT_PROPOSED_VALUES. Simulated data only, never reported as real robot failures.",
+  "plan_doc": "docs/analysis/REAL_ACTION_REPLAY_PLAN_DRAFT.md",
+  "pinned_configs": {
+    "stage0": {"path": "configs/real_action_replay_stage0.json", "sha256": "0e0077e2efd1db213f49d44ed0e2d79d7858b4815e82f12076130fd040685c98"},
+    "stage0b": {"path": "configs/real_action_replay_stage0b.json", "sha256": "62532ea75bf9a0a81c5ac2fa5af88e2c014ce112b97180f19769966affcf682f"}
+  },
+  "evidence_runs": {
+    "stage0": "outputs/A06/20261230T053545Z-real-action-replay-stage0-c5a7bc80",
+    "stage0b": "outputs/A06/20261230T055752Z-real-action-replay-stage0b-834944f7",
+    "policy_probe": "g1_failure.simfail.policy_injection_probe (synthetic stance, no dataset), results in the plan doc section 14-1"
+  },
+  "sources": {
+    "pilot": {"value": "the ten stage-0 sources", "status": "PROPOSED", "basis": "already replayed in stages 0 and 0b; using them only for the pilot keeps the main sources untouched by calibration"},
+    "main": {"value": {"n": 20, "seed": 20261231, "exclude": "stage-0 sources and the flags of the stage-0 config"}, "status": "PROPOSED", "basis": "plan section 8 item 4 (20 sources); 54 eligible reference episodes remain after the exclusions (64 unflagged minus the 10 stage-0 sources)"},
+    "unit_of_analysis": "source episode"
+  },
+  "twins": "for every source and seed, the same replay with the modification removed; simulation is deterministic, so one twin per source and track",
+  "pilot_calibration": {
+    "rule": {
+      "value": "each graded modification runs its 5-point grid on the 10 pilot sources (onset seed 20261231); the main range is the interval between the two adjacent grid points whose failure share brackets 0.5, widened to the nearest grid points if the share there is outside 0.3-0.7; a modification with no bracketing pair is dropped and the reason is written to the run record",
+      "status": "PROPOSED",
+      "basis": "same boundary-sampling rule as the sim v2 stage-1 draft (SIM_GENERATION_V2_PLAN_DRAFT.md 3-1)"
+    },
+    "main_draws_per_source": {"value": 4, "status": "PROPOSED", "basis": "20 sources x 4 draws = 80 modified runs per modification, the same count as the v2 stage-1 draft per cause"}
+  },
+  "fall_track": {
+    "base": "stage-0b balance_policy: legs and waist from GR00T Balance (command zero, height command 0.74), arms and fingers PD-track observation.state at k+1, pick phase, free pelvis on the floor",
+    "injection_points_checked": {
+      "torso_pitch_command": "policy observation input obs[4:7] (upstream decoupled_wbc g1_gear_wbc_policy.py torso_orientation_rpy); the policy follows it partly: pitch command 0.2/0.4/0.8 rad gave torso tilt 11/22/49 deg and waist pitch 0.16/0.32/0.52 rad, no fall",
+      "base_height_command": "policy observation input obs[3]; height command 0.65/0.55/0.45 m gave pelvis 0.67/0.57/0.48 m, no fall",
+      "waist_output_override": "offset added to the waist-pitch target after inference; waist pitch reached the joint limit 0.52 rad already at +0.2 rad offset (0.54-0.55 rad for +0.2/+0.4/+0.8), no fall",
+      "leg_output_override": "offset added to both knee targets after inference; +0.2 rad no fall (pelvis 0.58 m), +0.4 rad fell at 2.3 s, +0.8 rad fell at 0.26 s; left hip pitch +-0.4 rad no fall",
+      "arm_targets": "external to the policy; shoulder-pitch swing 0.5/1.0/1.5 rad at 1 Hz, no fall (torso tilt up to 13 deg)"
+    },
+    "modifications": [
+      {
+        "id": "F1_arm_swing",
+        "plan_name_ko": "팔 크게 휘두르기",
+        "kind": "operator error (primary)",
+        "injection": "added to both shoulder-pitch targets (arm targets are external to the policy)",
+        "shape": {"value": "sinusoid, 1.5 Hz, 2.0 s, onset uniform in the pick phase", "status": "PROPOSED", "basis": "probe at 1 Hz up to 1.5 rad did not fall, so a faster and larger swing is needed for a boundary"},
+        "calibration_grid": {"value": [1.0, 1.5, 2.0, 2.5, 3.0], "unit": "rad amplitude", "status": "PROPOSED", "basis": "probe: 1.5 rad at 1 Hz no fall; joint ranges clip the target physically"}
+      },
+      {
+        "id": "F2_waist_pitch_command",
+        "plan_name_ko": "허리 명령 과하게 숙이기",
+        "kind": "operator error (primary)",
+        "injection": "policy command input: torso pitch command (obs[4:7]) held for 2.0 s from an onset uniform in the pick phase",
+        "calibration_grid": {"value": [0.8, 1.2, 1.6, 2.0, 2.5], "unit": "rad command", "status": "PROPOSED", "basis": "probe: 0.8 rad gave 49 deg torso tilt and waist at its 0.52 rad limit without a fall; larger commands are untested and may be outside the policy's training range"}
+      },
+      {
+        "id": "F3_leg_target_offset",
+        "plan_name_ko": "다리 목표 어긋남",
+        "kind": "operator error (primary)",
+        "injection": "policy output override: offset added to both knee targets after inference for 1.0 s from an onset uniform in the pick phase",
+        "calibration_grid": {"value": [0.1, 0.2, 0.3, 0.4, 0.6], "unit": "rad", "status": "PROPOSED", "basis": "probe: +0.2 no fall, +0.4 fell at 2.3 s (held 3 s); a 1 s hold needs the boundary checked again"}
+      },
+      {
+        "id": "W_real_waist_target",
+        "plan_name_ko": "실측 허리 목표 그대로 넣기",
+        "kind": "fixed condition (no magnitude axis)",
+        "injection": "policy output override: the waist-pitch target is replaced every frame by the real action.wbc waist-pitch value of the same frame",
+        "facts": "stage-0 sources, pick phase: real waist-pitch target median -0.54 rad (p5 -1.02, p95 -0.02), measured waist pitch median +0.23 rad (p5 0.15, p95 0.45); 53% of target frames are outside the joint range +-0.52 rad, so the simulated joint saturates at the limit",
+        "runs": "all 20 main sources, one run each, with their twins"
+      }
+    ],
+    "environment_controls": [
+      {
+        "id": "E1_push",
+        "plan_name_ko": "밀기 (환경 대조)",
+        "injection": "horizontal force on torso_link for 0.2 s, random direction, onset uniform in the pick phase",
+        "calibration_grid": {"value": [50, 100, 150, 200, 300], "unit": "N", "status": "PROPOSED", "basis": "v1 box squeeze: push 50-400 N failed 36/40 (standing with a box, different posture); the boundary for this posture is unknown"}
+      },
+      {
+        "id": "E2_low_foot_friction",
+        "plan_name_ko": "발 마찰 낮추기 (환경 대조)",
+        "injection": "friction of the foot sphere geoms for the whole replay",
+        "calibration_grid": {"value": [0.8, 0.5, 0.3, 0.2, 0.1], "unit": "sliding friction coefficient", "status": "PROPOSED", "basis": "no prior evidence; menagerie foot default 0.6; the pilot decides"}
+      }
+    ],
+    "dropped_modifications": [
+      {"id": "waist_output_offset_graded", "reason": "not overwritten by the policy, but the waist reaches its 0.52 rad joint limit already at +0.2 rad offset, so there is no magnitude axis to calibrate; kept only as the fixed W_real_waist_target condition"}
+    ],
+    "fall_rule": "stage-0b rule: floor contact by any body other than the feet and hands for >= 5 frames (0.1 s), or pelvis below 0.30 m",
+    "recorded_only": ["v1 fall rule (pelvis < 0.5 m or tilt > 40 deg)", "R5 pelvis tilt against the real POSE threshold 56.5 deg (description only)", "time to fall", "pelvis minimum", "torso tilt"]
+  },
+  "complete_failure_track": {
+    "base": "stage-0 state_replay: pelvis fixed, no floor, all joints PD-track observation.state at k+1",
+    "object": {
+      "value": {"shape": "capsule handle, radius 0.015 m, half-length 0.06 m, horizontal along the pelvis-frame y axis", "mass_kg": 0.5, "friction": 1.0, "support": "fixed pedestal geom touching the handle from below; the handle is free (free joint)"},
+      "status": "PROPOSED",
+      "basis": "plan section 8 item 2 (rigid handle replaces the bag); size near a bag knot; mass below the v1 box (1 kg) because the grasp is one-handed"
+    },
+    "placement": "handle centre at the palm point of the unmodified replay at its hand-close frame (A03 criterion-B style closure of teleop.left_hand_joints, longest debounced closure with its edge in the pick phase); the handle collides with the left palm and finger geoms and the pedestal only",
+    "modifications": [
+      {
+        "id": "C1_under_reach",
+        "plan_name_ko": "덜 뻗음",
+        "injection": "left-arm targets before the close frame: q = q_ref - alpha (q_ref - q_pick_start)",
+        "calibration_grid": {"value": [0.05, 0.1, 0.15, 0.2, 0.3], "unit": "alpha", "status": "PROPOSED", "basis": "no prior evidence; stage-0 palm error 0.9 cm is far below the expected effect"}
+      },
+      {
+        "id": "C2_early_close",
+        "plan_name_ko": "일찍 닫음",
+        "injection": "the left finger target trajectory is shifted earlier by dt (arm unchanged)",
+        "calibration_grid": {"value": [0.2, 0.4, 0.6, 0.8, 1.0], "unit": "s", "status": "PROPOSED", "basis": "no prior evidence"}
+      },
+      {
+        "id": "C3_endpoint_offset",
+        "plan_name_ko": "끝점 어긋남",
+        "injection": "from 1.0 s before the close frame, the left arm follows position-only IK to the real palm point plus an offset of size d in a seeded random horizontal direction (pelvis frame)",
+        "calibration_grid": {"value": [2, 4, 6, 8, 10], "unit": "cm", "status": "PROPOSED", "basis": "stage-0 end-point retarget error 1.0 cm; handle radius 1.5 cm"}
+      }
+    ],
+    "labels": {
+      "value": {
+        "GRASPED": "handle touching at least two of the left palm/finger links within 0.5 s after the close frame and lifted at least 3 cm above the pedestal by the end of the pick phase",
+        "EMPTY_CLOSE": "fingers close (finger target above half of its close range) with fewer than two touching links within 0.5 s after the close frame",
+        "NO_REACH": "palm-handle distance at the close frame above 5 cm and no touching link",
+        "OTHER": "anything else"
+      },
+      "status": "PROPOSED",
+      "basis": "contact-based labels from simulator state; kept apart from the finger-residual signals evaluated as detectors (v2 3-2 rule)"
+    },
+    "recorded": ["left finger command - measured residual (R4: mean over 0.5-1.0 s after the close frame on the R4 joints; R7: further closing while held)", "touching links per frame", "palm-handle distance (at close and minimum)", "handle height"],
+    "sim_thresholds": {
+      "value": "R4 and R7 thresholds re-fitted on the unmodified twin runs of the main sources (R4: 5th percentile of the twins' residual; R7: same rule as the real re-fit), not the real 0.194 / 0.0635 rad",
+      "status": "PROPOSED",
+      "basis": "stage 0: simulated finger gains (HAND_KP 3.0) are not known to match the real Dex3; free-space residual sim 0.07-0.11 vs real 0.19 when closed"
+    }
+  },
+  "analysis": {
+    "fall_track": {
+      "primary": "per modification: fall share of modified runs minus fall share of their twins, paired by source (sign-flip test over sources, 10000 permutations, seed 20261231)",
+      "size_criterion": {"value": 0.3, "unit": "fall-share difference", "status": "PROPOSED", "basis": "a boundary-sampled modification is expected near 0.5 against twins near 0 (stage 0b: 10/10 standing)"},
+      "holm_family": "F1, F2, F3, W_real, E1, E2 (6 comparisons)",
+      "verdict": "difference = Holm p < 0.05 and size >= criterion; otherwise no difference confirmed"
+    },
+    "complete_failure_track": {
+      "primary": "per modification and detector (sim-fitted R4, R7): detection share on EMPTY_CLOSE or NO_REACH runs minus false-alarm share on GRASPED twins, paired by source (sign-flip test, 10000 permutations, seed 20261231)",
+      "size_criterion": {"value": 0.3, "unit": "detection minus false alarm", "status": "PROPOSED", "basis": "same scale as the fall track"},
+      "holm_family": "C1, C2, C3 x R4, R7 (6 comparisons)",
+      "verdict": "difference = Holm p < 0.05 and size >= criterion; otherwise no difference confirmed"
+    },
+    "comparisons_total": 12
+  },
+  "estimated_time": {
+    "value": "fall track: pilot 5 graded x 5 grid x 10 = 250 runs, main 5 x 20 x 4 + 20 W_real + 20 twins = 440 runs, about 8 s per run on one core (policy inference at about 55 steps/s, about 420 steps), 690 runs about 1.5 h on one core or about 30 min with 3 workers; complete-failure track: pilot 150, main 240 + 20 twins, about 1 s per run, under 10 min",
+    "status": "PROPOSED",
+    "basis": "v1 throughput (55 steps/s per core) and the stage-0 run (30 fixed-pelvis replays in about 11 s without object); contacts with the handle will slow the fixed-pelvis replays (estimate)"
+  },
+  "limitations": [
+    "Fall track: method B stands without squatting; falls are falls of a standing robot with replayed arms, not of the real squatting pick.",
+    "The real waist-pitch target is outside the joint range in about half of the pick frames and has the opposite sign of the measured angle; W_real therefore saturates at the joint limit, and why the real robot does not follow this target is unconfirmed.",
+    "Simulation PD gains and the GR00T policy differ from the real GEAR-SONIC controller.",
+    "Rigid handle instead of a deformable bag; contact labels and finger residuals are simulator quantities.",
+    "Counts follow the boundary sampling and say nothing about how often real failures happen."
+  ]
+}
