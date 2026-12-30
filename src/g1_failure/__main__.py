@@ -160,6 +160,7 @@ def main(argv=None):
             "penalty-failure-check-config",
             "failure-penalty-types-config",
             "motion-coordination-config",
+            "urdf-coordination-config",
         ),
     )
     checker.add_argument("path", type=Path)
@@ -308,6 +309,16 @@ def main(argv=None):
     )
     motion.add_argument("--output-root", type=Path, default=Path("outputs"))
     motion.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    urdf_coord = commands.add_parser(
+        "urdf-coordination",
+        help="A07 stage 1b: URDF kinematic structure over the stage-1 coordination graphs",
+    )
+    urdf_coord.add_argument(
+        "--config", type=Path, default=Path("configs/a07_urdf_coordination_stage1b.json")
+    )
+    urdf_coord.add_argument("--stage1-run", type=Path, required=True)
+    urdf_coord.add_argument("--output-root", type=Path, default=Path("outputs"))
+    urdf_coord.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     success.add_argument(
         "--data-dir",
         type=Path,
@@ -498,6 +509,15 @@ def main(argv=None):
         print(
             graph_feature_analysis.run(
                 args.config, args.dataset, args.output_root, command, args.lockfile
+            )
+        )
+        return
+    if args.operation == "urdf-coordination":
+        from g1_failure.graph import urdf_coordination
+
+        print(
+            urdf_coordination.run(
+                args.config, args.stage1_run, args.output_root, command, args.lockfile
             )
         )
         return

@@ -1,0 +1,40 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A07",
+  "run_label": "a07-urdf-coordination-stage1b",
+  "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
+  "description": "Stage 1b of A07, fixed before the stage-1 results were read. It lays the G1 URDF kinematic structure over the stage-1 joint-VELOCITY coordination graphs of the normal 64 (not the tracking deviation) and drafts a 'related joints move as in the normal demonstrations' score for reward / penalty design. (A) URDF structure of the 29 body joints: parent-child tree through pelvis and torso, chain distance = number of joints on the tree path from one joint to the other (consecutive joints = 1), limb of each joint, axis type (pitch y, roll x, yaw z). Mirror sign: the left and right URDF axes are identical, so a mirror-symmetric motion gives the same sign on pitch joints and opposite signs on roll and yaw joints; the body-frame sign of a pair multiplies the correlation sign by -1 for every right-side roll or yaw joint in the pair (waist joints unchanged). (B) Per phase, does coordination follow the kinematic structure: Spearman rho between the group |Fisher z| of the 406 pairs and the chain distance, tested by joint-label permutation of the coordination matrix (QAP / Mantel, same labels permuted on rows and columns), Holm over the 5 phases; mean |r| by structure class (same limb neighbours, same limb farther, different limbs). Verdict 'follows the joint chain (tentative)' when Holm p < alpha, rho <= -rho_min (closer joints coordinate more) and the sign of rho is the same in both halves. (C) Left-right homologous pairs (6 leg, 7 arm): group r and body-frame direction per phase. (D) Draft fidelity score per episode and phase: related pairs = stage-1 stable pairs at tau_primary with chain distance <= related_max_distance (all stable pairs when none); score D = root mean square over the related pairs of (episode Fisher z - leave-one-out normal mean Fisher z) and the sign agreement A = fraction of related pairs whose episode sign equals the normal sign; the penalty threshold candidate is the q95 of D over the normal 64 (q05 for A). Cross-check against selection circularity: related pairs chosen from half 1 (half-1 group signs above tau) are scored on half 2 and vice versa, and the two half thresholds are reported; the Spearman of D with the window length is reported because short windows give noisier correlations. Failure detection power is not measured here (stage 2).",
+  "stage1_config": {
+    "path": "configs/a07_motion_coordination_stage1.json",
+    "sha256": "511bc6a46e95f113ac7d41e7f5ccbcec64c859219ca9b79f45e7567763012134"
+  },
+  "urdf": {
+    "path": "~/.local/share/humanoid-motion-lab/models/xr_teleoperate-f7bdf9c/g1/g1_body29_hand14.urdf",
+    "sha256": "8bbf006633fc50b616f665c7a970780cc296577a0adfd7d28b049e751c238735",
+    "version": "unitreerobotics/xr_teleoperate@f7bdf9ce4819a050010ac745c720062cde9a2f63 (Apache-2.0), same bytes as the URDF of configs/t1_0_frame_channels.json"
+  },
+  "structure": {
+    "related_max_distance": 3,
+    "classes": {
+      "neighbour": "same limb, chain distance 1-2",
+      "same_limb": "same limb, chain distance >= 3",
+      "cross_limb": "different limbs (path through pelvis or torso)"
+    }
+  },
+  "test": {
+    "permutations": 10000,
+    "seed": 20261233,
+    "alpha": 0.05,
+    "rho_min": 0.2
+  },
+  "fidelity": {
+    "threshold_quantile": 0.95,
+    "min_related_pairs": 3
+  },
+  "limitations": [
+    "1단계와 같은 탐색 결과다(공통 프로필 합의 전). 실제 관절 속도의 상관이며 추종 오차가 아니다.",
+    "URDF 사슬 거리는 기구 연결 구조일 뿐이며 근육·제어기 결합을 뜻하지 않는다. 파지 단계는 POSE 모드라 조작자 시연 패턴과 제어기가 함께 반영된다. 인과로 읽지 않는다.",
+    "몸 기준 부호 보정은 좌우 URDF 축이 같다는 사실에서 나온 규칙이다(오른쪽 옆·돌림 관절 부호 반전). 허리 관절은 보정하지 않는다.",
+    "충실도 점수의 관련 쌍은 같은 정상 64에서 고른 것이라 순환이 있다. 반쪽 교차 확인을 함께 보고, 실패 검출력은 2단계 전까지 모른다. 임계값은 정상 오경보 5%가 되도록 정의한 후보이며 확정 값이 아니다."
+  ]
+}
