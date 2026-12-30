@@ -1,13 +1,17 @@
 # ruff: noqa: E501  (Korean figure captions and HTML text are kept on one line each)
 """A04 results summary: five overview figures and one HTML page from existing run files.
 
-Usage: python -m g1_failure.graph.results_summary [--outputs <outputs root>]
+Usage: python -m g1_failure.graph.results_summary [--outputs <outputs root>] [--a07-outputs <root>]
 
 No new statistics: every number comes from an existing run file listed in SOURCES (plus the
 episode signals for the drawn tracking-error traces of figure 2, and episodes.jsonl phase
 boundaries for the time since pick start). No judging sheet is read; failure types come from
 the run results. Writes a new folder outputs/A04/<time>-a04-results-summary-<id>/ with
 PNG (300 dpi) and SVG per figure, A04_RESULTS_SUMMARY.html and manifest.json.
+
+A07 section (2026-12-30): joint-VELOCITY coordination (a different signal from the A04 tracking
+deviation). Its figures are the figures_v2 redraws of the A07 runs in A07_SOURCES (copied, SHA
+checked against their manifests); the stated numbers are checked against the run files.
 """
 
 import csv
@@ -41,6 +45,24 @@ SOURCES = {
     "sim_graph_features": "A04/20261228T115437Z-a04-graph-features-exploratory-v2-sim-9e7ffa14",
     "sim_window_similarity": "A04/20261229T002447Z-a04-window-similarity-exploratory-sim-0895ba89",
     "sim_failure_types": "A04/20261229T004337Z-a04-failure-type-graphs-exploratory-sim-f5557158",
+}
+A07_SOURCES = {
+    "a07_stage1": "A07/20261230T013036Z-a07-motion-coordination-stage1-a0ce796a",
+    "a07_stage1b": "A07/20261230T014614Z-a07-urdf-coordination-stage1b-4a31f2bc",
+}
+A07_FIGS = [
+    ("a07_stage1", "fig1_coordination_graphs", "A07-1. 단계별 관절 협응 그래프"),
+    ("a07_stage1", "fig2_stable_triangles", "A07-2. 단계별 안정 삼각형 (패턴 기술)"),
+    ("a07_stage1", "fig3_balance_vs_null", "A07-3. 균형 비율과 우연 기준"),
+    ("a07_stage1b", "fig4_urdf_structure", "A07-4. URDF 관절 구조와 협응"),
+    ("a07_stage1b", "fig5_fidelity_scores", "A07-5. 협응 이탈 점수 D와 패널티 기준 후보"),
+]
+A07_MEANING = {
+    "fig1_coordination_graphs": "단계마다 같이 움직이는 관절이 다르다. 다가가기에서는 양팔(어깨) 흔들기, 집기와 투입에서는 양 엉덩이가 같이 접히고 무릎이 반대로 움직이는 쪼그려 앉기 패턴, 돌기에서는 엉덩이 돌림, 운반에서는 좌우 엉덩이가 엇갈리는 걸음 패턴이 가장 강하다.",
+    "fig2_stable_triangles": "에피소드를 반으로 나눈 두 집단에서 같은 부호로 나온 관절 세 개 묶음이다. 대부분 '둘은 같이, 하나는 반대(+--)' 형태다. 이 그림은 단계별 협응 패턴을 보여 주는 기술이며, 통계적 구조가 있다는 주장이 아니다.",
+    "fig3_balance_vs_null": "관절 움직임의 관계 자체는 진짜다(위상 무작위 대리 신호에서는 삼각형이 0개). 하지만 균형 비율은 실제도 1.00, 같은 세기의 무작위 상관 행렬도 1.00이다. 상관 행렬의 수학적 성질 때문에 강한 선의 삼각형은 저절로 균형이 되므로, 균형 비율로는 협응 구조를 말할 수 없다.",
+    "fig4_urdf_structure": "URDF에서 가까운 관절일수록 더 같이 움직인다(운반 제외 4단계, 미리 정한 크기 기준 통과). 다만 가장 강한 관계는 오히려 왼쪽과 오른쪽의 같은 관절(양 엉덩이·양 어깨) 사이에 있다. 몸 기준으로 보면 집기·투입은 거울 대칭으로 같이, 다가가기·운반의 엉덩이는 엇갈린다.",
+    "fig5_fidelity_scores": "관련 관절 쌍이 정상처럼 함께 움직였는지를 재는 점수 D의 정상 분포와 패널티 기준 후보(정상 95%)다. 기준선은 정상 오경보 5%가 되도록 정한 값일 뿐이며, 실패를 잡아내는지는 아직 확인하지 않았다. 창이 짧을수록 D가 크므로 보상에 쓰려면 창 길이를 고정하거나 길이별 기준이 필요하다.",
 }
 SIM_TAG = "시뮬 합성 실패(SIM_FAILURE) - 실제 로봇 실패가 아님"
 SIM_LABEL_KO = {
@@ -1267,6 +1289,166 @@ GLOSSARY = [
 ]
 
 
+def _a07_rows(ctx, key, name):
+    return rows(use(ctx, ctx.a07[key] / name))
+
+
+def a07(ctx):
+    """A07 section: copies the figures_v2 redraws (SHA checked against their manifests) and
+    collects the numbers the page states from the run files."""
+    import shutil
+
+    for key in A07_SOURCES:
+        folder = ctx.a07[key] / "figures_v2"
+        man = json.loads(use(ctx, folder / "manifest.json").read_text(encoding="utf-8"))
+        bad = [o["path"] for o in man["outputs"] if rf.sha256(folder / o["path"]) != o["sha256"]]
+        check(ctx, f"A07 {key} figures_v2 match their manifest", not bad, f"mismatch {bad}")
+        stale = [
+            i["path"]
+            for i in man["inputs"]
+            if Path(i["path"]).is_file() and rf.sha256(i["path"]) != i["sha256"]
+        ]
+        check(
+            ctx,
+            f"A07 {key} figures_v2 inputs unchanged since the redraw",
+            not stale,
+            f"changed {stale}",
+        )
+    for key, stem, _ in A07_FIGS:
+        src = use(ctx, ctx.a07[key] / "figures_v2" / f"{stem}.png")
+        dst = ctx.out / f"a07_{stem}.png"
+        if dst.exists():
+            raise FileExistsError(dst)
+        shutil.copyfile(src, dst)
+        ctx.written.append(dst)
+    summary = json.loads(
+        use(ctx, ctx.a07["a07_stage1"] / "summary.json").read_text(encoding="utf-8")
+    )
+    rec = json.loads(use(ctx, ctx.a07["a07_stage1"] / "run.json").read_text(encoding="utf-8"))
+    cfg = json.loads(use(ctx, WT / rec["config"]["path"]).read_text(encoding="utf-8"))
+    tau = cfg["triangles"]["tau_primary"]
+    phases = [(r["phase"], r["phase_ko"]) for r in summary["phases"]]
+    tri = {
+        r["phase"]: r
+        for r in _a07_rows(ctx, "a07_stage1", "triangles.csv")
+        if r["scope"] == "full" and float(r["tau"]) == tau
+    }
+    surr0 = all(float(tri[p]["surrogate_total_q95"]) == 0 for p, _ in phases)
+    check(
+        ctx,
+        "A07 claim 1: phase surrogates give 0 triangles in every phase",
+        surr0,
+        {p: tri[p]["surrogate_total_q95"] for p, _ in phases},
+    )
+    same = all(tri[p]["balance"] == tri[p]["rotation_median"] for p, _ in phases)
+    verdicts = {p: summary["verdicts"][p]["verdict"] for p, _ in phases}
+    check(
+        ctx,
+        "A07 claim 2: balance equals the rotation-null median and no phase is 'structure'",
+        same and "COORDINATION_STRUCTURE_TENTATIVE" not in verdicts.values(),
+        {p: (tri[p]["balance"], tri[p]["rotation_median"], verdicts[p]) for p, _ in phases},
+    )
+    st = {r["phase"]: r for r in _a07_rows(ctx, "a07_stage1b", "structure_test.csv")}
+    follows = [p for p, _ in phases if st[p]["verdict"].startswith("관절 사슬을 따름")]
+    check(
+        ctx,
+        "A07 claim 3: chain structure in every phase but carry",
+        sorted(follows) == sorted(p for p, _ in phases if p != "carry"),
+        {p: (st[p]["rho"], st[p]["p_holm"]) for p, _ in phases},
+    )
+    top = _a07_rows(ctx, "a07_stage1", "top_pairs.csv")
+    lr = []
+    for p, _ in phases:
+        best = max((r for r in top if r["phase"] == p), key=lambda r: abs(float(r["r_group"])))
+        lr.append(best["joint_a"].replace("left_", "") == best["joint_b"].replace("right_", ""))
+    check(
+        ctx,
+        "A07 claim 3b: the strongest pair is a left-right homologous pair in most phases",
+        sum(lr) >= 3,
+        f"{sum(lr)} of {len(lr)} phases",
+    )
+    thr = {r["phase"]: r for r in _a07_rows(ctx, "a07_stage1b", "fidelity_thresholds.csv")}
+    check(
+        ctx,
+        "A07 claim 4: a D threshold candidate exists for every phase",
+        all(thr[p]["D_threshold_q95"] for p, _ in phases),
+        {p: thr[p]["D_threshold_q95"] for p, _ in phases},
+    )
+    ctx.facts["a07"] = {
+        "runs": A07_SOURCES,
+        "config_sha256": rec["config"]["sha256"],
+        "tau_primary": tau,
+        "phases": phases,
+        "triangles": {p: int(tri[p]["total"]) for p, _ in phases},
+        "verdicts": verdicts,
+        "rho": {p: float(st[p]["rho"]) for p, _ in phases},
+        "p_holm": {p: float(st[p]["p_holm"]) for p, _ in phases},
+        "strongest_pair_left_right": sum(lr),
+        "D_threshold_q95": {p: float(thr[p]["D_threshold_q95"]) for p, _ in phases},
+        "D_vs_window_length_spearman": {
+            p: float(thr[p]["D_vs_window_length_spearman"]) for p, _ in phases
+        },
+        "top_pairs": [
+            {k: r[k] for k in ("phase", "phase_ko", "kind", "rank", "name_a", "name_b", "r_group")}
+            for r in top
+            if int(r["rank"]) <= 3
+        ],
+    }
+
+
+def _a07_html(ctx, embed):
+    import base64
+
+    f = ctx.facts["a07"]
+    out = [
+        "<h1 style='margin-top:2.5em'>A07 관절 움직임 협응 (별도 절)</h1>",
+        "<div class='box'><b>다른 신호입니다:</b> A04는 추종 오차(목표 − 실제)의 관계, A07은 실제 관절 움직임(속도)의 관계. 서로 다른 신호다. "
+        "A07은 실측 Trash 정상 64개 에피소드만 썼고(유도 실패 없음), 데이터셋 단계(다가가기·집기·돌기·운반·투입)별로 따로 계산했다.</div>",
+        "<ol class='sum'>",
+        "<li>관절 움직임의 관계는 진짜다: 위상 무작위 대리 신호에서는 어느 단계에서도 삼각형이 0개였다.</li>",
+        "<li>삼각형 균형 비율은 상관 행렬의 수학적 성질로 설명되어 구조 판정을 할 수 없다(실제와 같은 세기의 무작위 행렬 모두 1.00). 안정 삼각형은 패턴 기술로만 쓴다.</li>",
+        "<li>URDF상 가까운 관절일수록 더 같이 움직인다(운반 제외 4단계). 가장 강한 관계는 좌우 대칭 쌍(양 엉덩이·양 어깨)이다.</li>",
+        "<li>협응 이탈 점수 D는 보상·패널티 후보지만, 실패를 잡아내는지는 아직 확인하지 않았다.</li>",
+        "</ol>",
+    ]
+    by = {}
+    for r in f["top_pairs"]:
+        by.setdefault((r["phase"], r["kind"]), []).append(r)
+    trs = "".join(
+        f"<tr><td>{html.escape(ko)}</td>"
+        + "".join(
+            "<td>"
+            + "<br>".join(
+                f"{html.escape(r['name_a'])} – {html.escape(r['name_b'])} ({float(r['r_group']):+.2f})"
+                for r in by.get((p, k), [])
+            )
+            + "</td>"
+            for k in ("same_direction", "opposite_direction")
+        )
+        + "</tr>"
+        for p, ko in f["phases"]
+    )
+    out.append(
+        "<h2>단계별로 같이·반대로 움직이는 관절 (상위 3쌍, 정상 64 평균 r)</h2>"
+        "<table><tr><th>단계</th><th>같이 움직임</th><th>반대로 움직임</th></tr>" + trs + "</table>"
+        "<p class='small'>'같은 방향'은 관절 각도 부호(URDF) 기준이다. 좌우 거울 관절의 옆·돌림 축은 부호가 같아도 몸 기준으로는 반대일 수 있다(그림 A07-4 오른쪽 참고). "
+        "모든 쌍이 두 반쪽에서 같은 부호이고 대리 신호 우연 수준을 넘었다. 406쌍 × 5단계에서 고른 post-hoc 탐색 결과다.</p>"
+    )
+    for key, stem, title in A07_FIGS:
+        png = ctx.out / f"a07_{stem}.png"
+        src = (
+            "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode("ascii")
+            if embed
+            else png.name
+        )
+        out.append(f"<h2>{html.escape(title)}</h2><img src='{src}' alt='{html.escape(title)}'>")
+        out.append(
+            f"<div class='mean'><b>이 그림이 뜻하는 것:</b> {html.escape(A07_MEANING[stem])}</div>"
+        )
+        out.append(f"<p class='src'>출처 run: {html.escape(A07_SOURCES[key])} (figures_v2)</p>")
+    return "\n".join(out)
+
+
 def _ankle_html(ak):
     seg_ko = {
         "pre_pick": "pick 전 (걷기)",
@@ -1324,10 +1506,12 @@ def _html(ctx, embed):
         f"{nat['main']['n_windows']}, 50프레임 기준 {nat['sensitivity']['closer_to_failure_first']}/"
         f"{nat['sensitivity']['n_windows']}).",
         "시점을 맞춘 성공 비교에서도 튼튼한 차이는 없었다(약한 후보 1칸).",
+        "A07(실제 관절 속도, 추종 오차와 다른 신호): 관절 움직임의 관계는 진짜이고 URDF상 가까운 관절일수록 더 같이 움직이지만, "
+        "삼각형 균형으로는 구조를 말할 수 없고 협응 이탈 점수의 실패 검출 여부는 아직 모른다.",
     ]
     parts = [
         "<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'>",
-        "<title>A04 실패 분석 결과 요약</title>",
+        "<title>A04·A07 분석 결과 요약</title>",
         "<style>body{font-family:'Noto Sans CJK KR','Malgun Gothic',sans-serif;max-width:1100px;"
         "margin:2em auto;color:#222;line-height:1.6;padding:0 1em}h1{font-size:1.6em}h2{margin-top:2em}"
         "img{width:100%;border:1px solid #eee}.src{font-size:.8em;color:#777}.small{font-size:.85em;color:#555}"
@@ -1336,7 +1520,7 @@ def _html(ctx, embed):
         ".box{background:#fff8ec;border-left:4px solid #e67e22;padding:.6em 1em;margin:1em 0}"
         "table{border-collapse:collapse;margin:.6em 0;font-size:.9em}td,th{border:1px solid #ddd;padding:.3em .6em;text-align:right}"
         "td:first-child,th:first-child{text-align:left}dt{font-weight:bold;margin-top:.5em}</style>",
-        "</head><body><h1>A04 실패 분석 결과 요약 (탐색 결과)</h1><ol class='sum'>",
+        "</head><body><h1>A04·A07 분석 결과 요약 (탐색 결과)</h1><ol class='sum'>",
     ]
     parts += [f"<li>{html.escape(x)}</li>" for x in lines]
     parts.append("</ol>")
@@ -1389,6 +1573,7 @@ def _html(ctx, embed):
         parts.append(
             "<p class='src'>출처 run: " + ", ".join(html.escape(SOURCES[x]) for x in srcs) + "</p>"
         )
+    parts.append(_a07_html(ctx, embed))
     parts.append(
         "<h2>용어</h2><dl>"
         + "".join(f"<dt>{html.escape(a)}</dt><dd>{html.escape(b)}</dd>" for a, b in GLOSSARY)
@@ -1400,7 +1585,8 @@ def _html(ctx, embed):
         "공변까지만 해석한다. 파지 구간은 POSE 모드라 제어기 입력(조작자 자세) 공변일 수 있다.</li>"
         "<li>유도 실패(81–117번)와 정상은 세션이 달라 세션 차이가 남는다. 실패는 늘 재파지보다 먼저 온다."
         "</li><li>토크·접촉력·무게중심 근거가 없어 원인은 미확정이다.</li>"
-        "<li>시뮬 절은 합성 실패이며 실제 실패 근거로 쓰지 않는다. 시뮬 라벨 일부는 비교에 쓴 신호와 같은 사건으로 정해졌다.</li></ul></div></body></html>"
+        "<li>시뮬 절은 합성 실패이며 실제 실패 근거로 쓰지 않는다. 시뮬 라벨 일부는 비교에 쓴 신호와 같은 사건으로 정해졌다.</li>"
+        "<li>A07: POSE 모드라 관절 움직임 관계는 조작자 시연 패턴과 제어기를 함께 반영한다. 인과로 읽지 않는다. 속도는 위치 미분값이다.</li></ul></div></body></html>"
     )
     return "\n".join(parts)
 
@@ -1413,8 +1599,13 @@ def page(ctx):
         path = ctx.out / name
         path.write_text(_html(ctx, embed), encoding="utf-8")
         ctx.written.append(path)
-    text = (ctx.out / "A04_RESULTS_SUMMARY_standalone.html").read_text(encoding="utf-8")
     import re
+
+    text = (ctx.out / "A04_RESULTS_SUMMARY_standalone.html").read_text(encoding="utf-8")
+    text = re.sub(r"data:image/png;base64,[A-Za-z0-9+/=]+", "data:", text)
+    text += (
+        (ctx.out / "A04_RESULTS_SUMMARY.html").read_text(encoding="utf-8").replace("src='", "x='")
+    )
 
     external = re.findall(r"(?:src|href)=['\"](?!data:)([^'\"]+)", text)
     leaks = [
@@ -1434,18 +1625,22 @@ def main(argv):
     root = Path("~/humanoid/outputs").expanduser()
     if "--outputs" in argv:
         root = Path(argv[argv.index("--outputs") + 1]).expanduser()
+    a07_root = root
+    if "--a07-outputs" in argv:
+        a07_root = Path(argv[argv.index("--a07-outputs") + 1]).expanduser()
     ctx = Ctx()
     ctx.src = {k: root / v for k, v in SOURCES.items()}
-    missing = [str(p) for p in ctx.src.values() if not p.is_dir()]
+    ctx.a07 = {k: a07_root / v for k, v in A07_SOURCES.items()}
+    missing = [str(p) for p in [*ctx.src.values(), *ctx.a07.values()] if not p.is_dir()]
     if missing:
         print("missing run folders:", *missing, sep="\n  ")
         return 2
     now = datetime.now(UTC)
-    ctx.out = root / "A04" / f"{now:%Y%m%dT%H%M%SZ}-a04-results-summary-{uuid4().hex[:8]}"
+    ctx.out = root / "A04" / f"{now:%Y%m%dT%H%M%SZ}-a04-a07-results-summary-{uuid4().hex[:8]}"
     ctx.out.mkdir(parents=True, exist_ok=False)
     ctx.written, ctx.inputs, ctx.checks, ctx.facts = [], {}, [], {}
     rf.base._font()
-    for f in (fig1, fig2, fig3, fig4, fig5, fig9, fig6, fig7, fig8):
+    for f in (fig1, fig2, fig3, fig4, fig5, fig9, fig6, fig7, fig8, a07):
         f(ctx)
     page(ctx)
     sha, dirty = rf.git_commit()
