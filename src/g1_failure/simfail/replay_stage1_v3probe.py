@@ -48,7 +48,7 @@ def palm_geometry(m):
 
     b = m.body(PALM_GEOM_BODY).id
     site = m.site_pos[m.site("palm_point").id]
-    cand = [g for g in range(m.ngeom) if m.geom_bodyid[g] == b and m.geom_contype[g] == 1]
+    cand = [g for g in range(m.ngeom) if m.geom_bodyid[g] == b and m.geom_contype[g] & 1]
     g = min(cand, key=lambda i: float(np.linalg.norm(m.geom_pos[i] - site)))
     half = np.asarray(m.geom_aabb[g][3:], float)
     ax = int(np.argmin(half))
