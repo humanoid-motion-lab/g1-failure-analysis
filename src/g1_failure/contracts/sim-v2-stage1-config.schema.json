@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Synthetic failure generation v2 stage 1 pre-registration config",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "data_category",
+    "provenance",
+    "status",
+    "description",
+    "plan_doc",
+    "base_generation_config",
+    "v1_evidence_run",
+    "causes",
+    "calibration",
+    "main_generation",
+    "order_control",
+    "labels",
+    "penalty",
+    "verdict",
+    "comparisons",
+    "compute",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "decision": {
+      "description": "A value the user must confirm before generation. PROPOSED values block a FROZEN config.",
+      "type": "object",
+      "required": ["value", "status", "basis"],
+      "additionalProperties": false,
+      "properties": {
+        "value": {},
+        "status": {"enum": ["PROPOSED", "CONFIRMED"]},
+        "basis": {"type": "string", "minLength": 1}
+      }
+    },
+    "number_decision": {
+      "allOf": [
+        {"$ref": "#/$defs/decision"},
+        {"properties": {"value": {"type": "number"}}}
+      ]
+    },
+    "seeded": {
+      "type": "object",
+      "required": ["seed_base", "seed_rule"],
+      "properties": {
+        "seed_base": {"type": "integer", "minimum": 0},
+        "seed_rule": {"type": "string", "minLength": 1}
+      }
+    },
+    "cause": {
+      "type": "object",
+      "required": ["cause_id", "plan_name_ko", "parameter", "unit", "nominal", "fails_when", "calibration_grid", "onset", "target_criteria"],
+      "additionalProperties": false,
+      "properties": {
+        "cause_id": {"enum": ["low_friction", "heavy", "early_release_partial", "push", "under_reach", "early_close"]},
+        "plan_name_ko": {"type": "string", "minLength": 1},
+        "parameter": {"type": "string", "minLength": 1},
+        "unit": {"type": "string", "minLength": 1},
+        "nominal": {"type": "number"},
+        "fails_when": {"enum": ["lower", "higher"]},
+        "calibration_grid": {
+          "allOf": [
+            {"$ref": "#/$defs/decision"},
+            {"properties": {"value": {"type": "array", "minItems": 3, "items": {"type": "number"}}}}
+          ]
+        },
+        "onset": {"type": "string", "minLength": 1},
+        "hand": {"type": "string", "minLength": 1},
+        "target_criteria": {"type": "array", "items": {"enum": ["R1", "R2", "R3", "R5", "R6", "R8"]}, "uniqueItems": true}
+      }
+    },
+    "criterion": {
+      "type": "object",
+      "required": ["criterion_id", "name_ko", "threshold", "unit", "threshold_alt", "privileged", "sim_status", "note"],
+      "additionalProperties": false,
+      "properties": {
+        "criterion_id": {"enum": ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"]},
+        "name_ko": {"type": "string", "minLength": 1},
+        "threshold": {"type": ["number", "null"]},
+        "unit": {"type": "string", "minLength": 1},
+        "threshold_alt": {"type": ["number", "null"]},
+        "privileged": {"type": "boolean"},
+        "sim_status": {"enum": ["STAGE1_TARGET", "STAGE1_DESCRIPTIVE", "REAL_ONLY_NOT_VALIDATED_IN_SIM"]},
+        "note": {"type": "string", "minLength": 1}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"criterion_id": {"enum": ["R4", "R7"]}}},
+          "then": {"properties": {"sim_status": {"const": "REAL_ONLY_NOT_VALIDATED_IN_SIM"}, "note": {"pattern": "실측 전용, 시뮬 검증 안 됨"}}}
+        }
+      ]
+    }
+  },
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A06"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "data_category": {"const": "SIM_FAILURE"},
+    "provenance": {"const": "simulated"},
+    "status": {"enum": ["DRAFT_PROPOSED_VALUES", "FROZEN"]},
+    "description": {"type": "string", "minLength": 1},
+    "plan_doc": {"type": "string", "minLength": 1},
+    "base_generation_config": {
+      "type": "object",
+      "required": ["path", "sha256", "use"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "use": {"type": "string", "minLength": 1}
+      }
+    },
+    "v1_evidence_run": {
+      "type": "object",
+      "required": ["path", "use"],
+      "additionalProperties": false,
+      "properties": {"path": {"type": "string", "minLength": 1}, "use": {"type": "string", "minLength": 1}}
+    },
+    "causes": {"type": "array", "minItems": 6, "maxItems": 6, "items": {"$ref": "#/$defs/cause"}},
+    "calibration": {
+      "allOf": [{"$ref": "#/$defs/seeded"}],
+      "type": "object",
+      "required": ["levels", "runs_per_level", "attempts", "fit", "accept_rule", "extension_rule"],
+      "properties": {
+        "levels": {"type": "integer", "minimum": 3},
+        "runs_per_level": {"$ref": "#/$defs/number_decision"},
+        "attempts": {"const": 1},
+        "fit": {"type": "string", "minLength": 1},
+        "accept_rule": {"$ref": "#/$defs/decision"},
+        "extension_rule": {"type": "string", "minLength": 1}
+      }
+    },
+    "main_generation": {
+      "allOf": [{"$ref": "#/$defs/seeded"}],
+      "type": "object",
+      "required": ["runs_per_cause", "magnitude_sampling", "boundary_check", "min_per_outcome", "retry", "twin"],
+      "properties": {
+        "runs_per_cause": {"$ref": "#/$defs/number_decision"},
+        "magnitude_sampling": {"type": "string", "minLength": 1},
+        "boundary_check": {"$ref": "#/$defs/decision"},
+        "min_per_outcome": {"$ref": "#/$defs/number_decision"},
+        "retry": {
+          "type": "object",
+          "required": ["trigger", "open_s", "back_off_m", "attempts_after_failure", "retry_perturbation", "use"],
+          "properties": {
+            "open_s": {"$ref": "#/$defs/number_decision"},
+            "back_off_m": {"$ref": "#/$defs/number_decision"},
+            "attempts_after_failure": {"const": 1}
+          }
+        },
+        "twin": {"type": "object", "required": ["rule", "attempts", "twin_failures"]}
+      }
+    },
+    "order_control": {
+      "allOf": [{"$ref": "#/$defs/seeded"}],
+      "type": "object",
+      "required": ["runs", "sequence", "use"],
+      "properties": {"runs": {"$ref": "#/$defs/number_decision"}}
+    },
+    "labels": {
+      "type": "object",
+      "required": ["rule_source", "end_state", "event_time", "no_contact_split", "label_is_not_cause"],
+      "properties": {
+        "no_contact_split": {
+          "type": "object",
+          "required": ["rule", "x_margin_m", "empty_close_force_N"],
+          "properties": {
+            "x_margin_m": {"$ref": "#/$defs/number_decision"},
+            "empty_close_force_N": {"$ref": "#/$defs/number_decision"}
+          }
+        }
+      }
+    },
+    "penalty": {
+      "type": "object",
+      "required": ["causal", "input_window", "smoothing", "thresholds_source", "criteria"],
+      "properties": {
+        "causal": {"const": true},
+        "criteria": {"type": "array", "minItems": 8, "maxItems": 8, "items": {"$ref": "#/$defs/criterion"}}
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "required": ["metric", "test", "alpha", "correction", "min_effect", "sensitivity_retention", "main_sensitivities", "labels_ko", "rules"],
+      "properties": {
+        "alpha": {"type": "number", "exclusiveMinimum": 0, "maximum": 0.1},
+        "min_effect": {"$ref": "#/$defs/number_decision"},
+        "sensitivity_retention": {"$ref": "#/$defs/number_decision"},
+        "main_sensitivities": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["id", "rule"]}}
+      }
+    },
+    "comparisons": {
+      "type": "object",
+      "required": ["holm_families", "n_tests", "descriptive_only"],
+      "properties": {
+        "holm_families": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "object", "required": ["family_id", "role"]}
+        },
+        "n_tests": {"type": "object", "required": ["total"], "additionalProperties": {"type": "integer", "minimum": 0}}
+      }
+    },
+    "compute": {
+      "type": "object",
+      "required": ["workers", "estimate"],
+      "properties": {"workers": {"$ref": "#/$defs/number_decision"}}
+    },
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  }
+}

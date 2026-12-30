@@ -1,0 +1,62 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A06",
+  "run_label": "real-action-replay-stage0",
+  "data_category": "UNKNOWN",
+  "provenance": "simulated",
+  "status": "FROZEN",
+  "description": "Stage 0 of the real action.wbc modify-and-replay plan: replay fidelity gate only, no modification and no object. Ten reference-split normal episodes are replayed over the publisher pick phase on the MuJoCo G1 (menagerie g1_with_hands) with the pelvis fixed, by three methods (target replay of action.wbc, state replay of observation.state, end-point retarget of the left palm). The gate uses the left palm position error only; left-arm joint RMSE, the palm error at the hand-close frame and the left finger command-minus-measured residual are recorded descriptively. Simulated replay of normal demonstrations; not robot measurements, not failures.",
+  "plan_doc": "docs/analysis/REAL_ACTION_REPLAY_PLAN_DRAFT.md",
+  "dataset": {
+    "id": "mncai/G1_Dex3_Trash_LocoManipulation",
+    "revision": "353a0bfd9c375685de3076f60012db5425779005",
+    "root": "~/.local/share/humanoid-motion-lab/raw/353a0bf"
+  },
+  "split": {
+    "path": "configs/reference_split.json",
+    "sha256": "28a3cd5c2cae27492e020582b2dca2e3af235042b2b18d30dc846ae68ab812be"
+  },
+  "model": {
+    "path": "~/.local/share/humanoid-motion-lab/models/menagerie-g1-0b8773a/unitree_g1/g1_with_hands.xml",
+    "source": "github.com/google-deepmind/mujoco_menagerie unitree_g1/g1_with_hands.xml",
+    "version": "0b8773ab17a2472e819ac366cd9f73d4df352435",
+    "sha256": "a6d88c9efde50e9715c71e590ce1a8d3515a0099df7f36e62add8204dae758ad"
+  },
+  "sources": {
+    "role": "reference",
+    "n": 10,
+    "seed": 20261230,
+    "exclude_flags": ["multi_close_edge", "grasp_contact_unverified", "short_pick_phase"]
+  },
+  "fps": 50,
+  "window": {"phase": "pick", "boundary_index": [0, 1]},
+  "pelvis": "fixed",
+  "floor": false,
+  "settle_s": 0.5,
+  "lag_frames": 1,
+  "palm_point": {"body": "left_wrist_yaw_link", "pos": [0.09, 0.0, 0.0]},
+  "methods": {
+    "target_replay": "all 43 joint targets = action.wbc at frame k; compared with observation.state at k+1",
+    "state_replay": "all 43 joint targets = observation.state at frame k+1",
+    "endpoint_retarget": "left arm 7 joints from position-only IK to the real left palm point at k+1 (forward kinematics of observation.state on the same model); other joints = observation.state at k+1 except left fingers = action.wbc at k"
+  },
+  "controller": {
+    "gains": "g1_failure.simfail.controller KP/KD (29 body joints) and HAND_KP/HAND_KD (14 finger joints), torque PD at 500 Hz, 50 Hz targets",
+    "gravity_compensation": ["waist", "arms"]
+  },
+  "ik": {"iters": 20, "damping": 0.003, "step_clip_rad": 0.2},
+  "gate": {
+    "metric": "median over source episodes of the per-episode median left palm position error (m) over the pick-phase frames",
+    "max_m": 0.03
+  },
+  "left_arm_joints": [15, 16, 17, 18, 19, 20, 21],
+  "left_finger_joints": [22, 23, 24, 25, 27, 28],
+  "debounce_frames": 5,
+  "limitations": [
+    "Simulated replay on a different controller (simulation PD with v1 gains) from the real GEAR-SONIC controller; the gate measures the gap, it does not remove it.",
+    "Pelvis fixed in the air and no floor: legs swing freely, falls and body tilt (R5) are outside this experiment.",
+    "No object: the finger residual is a free-space residual and is not comparable with the real R4/R7 thresholds.",
+    "The real pelvis pose is not recorded; palm positions are compared in the pelvis frame from joint angles only.",
+    "Ten source episodes from the reference split; the confirm split is not read and failure episodes are refused by the split guard."
+  ]
+}

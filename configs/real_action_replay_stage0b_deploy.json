@@ -1,0 +1,59 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A06",
+  "run_label": "real-action-replay-stage0b-deploy",
+  "data_category": "UNKNOWN",
+  "provenance": "simulated",
+  "status": "FROZEN",
+  "description": "Stage 0b re-check with the deploy controller profile (plan doc 14-5, user decision 2026-12-30): same methods, sources, rule and gate as configs/real_action_replay_stage0b.json (run 834944f7, v1_legacy profile), only the controller profile differs (angular-velocity scale 0.5, yaw command scale 0.5, knee kp 200, for both methods). Stage 0b of the real action replay plan (fall track): the pelvis is free and the robot stands on the floor. The same ten reference-split normal episodes as stage 0 are replayed over the publisher pick phase without modification by two lower-body methods: (A) leg_state_pd, every joint PD-tracks observation.state with no balance controller; (B) balance_policy, legs and waist from the GR00T decoupled-WBC Balance policy and arms and fingers PD-track observation.state. The gate asks whether the unmodified replay stays up; the left palm error in the pelvis frame, pelvis height and tilt and the v1 fall rule are recorded descriptively. Simulated replay of normal demonstrations; not robot measurements, not failures.",
+  "plan_doc": "docs/analysis/REAL_ACTION_REPLAY_PLAN_DRAFT.md",
+  "stage0_config": {
+    "path": "configs/real_action_replay_stage0.json",
+    "sha256": "0e0077e2efd1db213f49d44ed0e2d79d7858b4815e82f12076130fd040685c98"
+  },
+  "scene": {
+    "path": "~/.local/share/humanoid-motion-lab/models/menagerie-g1-0b8773a/unitree_g1/scene_with_hands.xml",
+    "source": "github.com/google-deepmind/mujoco_menagerie unitree_g1/scene_with_hands.xml",
+    "version": "0b8773ab17a2472e819ac366cd9f73d4df352435",
+    "sha256": "8c42984b0c53a71792758be8f4623c14283bb01473b48f2f5176b990617eee4c"
+  },
+  "balance_policy_dir": "~/.local/share/humanoid-motion-lab/models/gr00t-wbc-1e1ec4f/src/GR00T-WholeBodyControl-1e1ec4f5f27e6c3e03048f693bd7c60cce04afda/decoupled_wbc/sim2mujoco/resources/robots/g1/policy",
+  "balance_policy_sha256": {
+    "Balance": "f645da599d4ca3d29ed273c8f4712620bb680d34977469ca3aeabe5bb9631c18",
+    "Walk": "7c82255b6905ffcc4468fa7f8ddcf7b70db168cf1042107ccab887cb6a8e5407"
+  },
+  "methods": {
+    "leg_state_pd": "all 43 joint targets = observation.state at k+1; torque PD with the stage-0 gains and gravity compensation (waist, arms); initial pelvis orientation levels the feet, initial height puts the lowest foot point on the floor",
+    "balance_policy": "legs and waist from GR00T Balance (command zero), arms and fingers target observation.state at k+1; initial pose = the policy's default stance with arms and fingers at observation.state of the first frame"
+  },
+  "settle_s": 1.0,
+  "fall": {
+    "rule": "floor contact by any robot body other than the feet (ankle_roll links) and the hands (wrist_roll, wrist_pitch, wrist_yaw and finger links) for at least sustain_frames consecutive frames, or pelvis height below min_pelvis_z_m",
+    "min_pelvis_z_m": 0.3,
+    "sustain_frames": 5
+  },
+  "v1_fall_rule_recorded": {
+    "pelvis_z_m": 0.5,
+    "tilt_deg": 40.0
+  },
+  "gate": {
+    "metric": "number of source episodes whose unmodified replay does not fall during the pick phase",
+    "min_standing": 9
+  },
+  "palm_frame": "pelvis",
+  "limitations": [
+    "Controller profile deploy: upstream runtime values paired with the Balance ONNX; the policy's training configuration is not published, so the pairing is inferred from the deployment files.",
+    "Simulated replay on a different controller from the real GEAR-SONIC; the gate measures whether the unmodified replay stays up, it does not reproduce the real balance.",
+    "balance_policy cannot squat: the real pick is a squat with large trunk tilt, the policy keeps a stance and its own waist, so the palm error in the pelvis frame is expected to be large.",
+    "leg_state_pd has no balance feedback; the real pelvis pose is not recorded, so the initial orientation is set from the feet, not from the real pelvis.",
+    "No object; no modification; falls here are falls of the unmodified replay (the baseline), not induced falls.",
+    "Same ten sources as stage 0; the confirm split is not read and failure episodes are refused by the split guard."
+  ],
+  "controller_profile": {
+    "name": "deploy",
+    "source_yaml": {
+      "path": "~/.local/share/humanoid-motion-lab/models/gr00t-wbc-1e1ec4f/src/GR00T-WholeBodyControl-1e1ec4f5f27e6c3e03048f693bd7c60cce04afda/decoupled_wbc/sim2mujoco/resources/robots/g1/g1_gear_wbc.yaml",
+      "sha256": "31226a224ca8450e89d9ce17d5cb31c052192a9cbfedc8d145f1cb95627ac7a2"
+    }
+  }
+}
