@@ -320,7 +320,35 @@ upstream GR00T-WholeBodyControl `1e1ec4f`의 `decoupled_wbc`에는 같은 이름
   - 비교 묶음: 주 묶음은 S1–S4를 F1–F3에 걸쳐 합친 4개다. 환경 대조는 S1–S4 × E1·E2의 8개다. 아예 안 됨 트랙 6개와 합쳐 비교 수는 모두 18개다.
   - 신호 정의, 기준점 규칙, 경보 규칙, 최소 선행, 평가 창은 PROPOSED다.
 - **확정 전 남은 일(`pending_before_freeze`).**
-  - 14-5의 각속도 스케일을 어떻게 할지 정한다. 바꾸면 0b 관문을 다시 확인한다.
+  - 14-5의 각속도 스케일을 어떻게 할지 정한다. 바꾸면 0b 관문을 다시 확인한다. (15절에서 deploy로 결정, 0b 재확인 통과)
   - 신호 분석의 PROPOSED 값을 정한다.
 - config SHA-256 앞 16자: d873a3df1036a3d1. 상태는 DRAFT_PROPOSED_VALUES이고 실행하지 않았다.
+
+## 15. 제어기 프로필과 0b 재확인 (2026-12-30 사용자 결정)
+
+- **프로필 옵션.** `simfail/controller.py`에 설정 프로필 두 개를 뒀다.
+  - `v1_legacy`: 각속도 0.25, yaw 명령 0.25, 무릎 kp 300. 기본값이고 바꾸지 않았다.
+  - `deploy`: 0.5, 0.5, 200. 근거는 upstream `sim2mujoco/resources/robots/g1/g1_gear_wbc.yaml`이고, 실행 때 이 파일의 SHA-256과 값을 대조한다.
+  - `tests/test_controller_profiles.py`는 v1 run e7ed1520의 `box_pos_error-001`(TOPPLE)을 기본 프로필로 다시 시뮬레이션한다. 저장된 궤적과 1e-9 안에서 같았다. v1 run이 없는 환경에서는 이 테스트를 건너뛴다.
+- **새 run은 deploy를 쓴다.**
+  - 0b의 기록: summary.json에 프로필 이름과 값이 남고, run.json `inputs`에 프로필 항목(값, 근거 파일 SHA-256)이 남는다.
+  - 1단계 config: `controller_profile` = deploy(CONFIRMED). 0b deploy config를 고정 목록에 넣었다. 상태는 DRAFT 그대로다.
+- **0b 재확인.** `configs/real_action_replay_stage0b_deploy.json`(실행 전 커밋 28d3418)은 기존 0b config와 프로필만 다르다.
+
+| 항목 | 이전 0b (834944f7, v1_legacy) | 재확인 (632f14ee, deploy) |
+|---|---|---|
+| A 관절 상태 PD: 선 원본 | 0/10 (관문 실패) | 0/10 (관문 실패) |
+| A 넘어진 시각 | 0.04–0.76 s | 0.02–0.82 s |
+| A v1 규칙 발동 | 10/10 | 10/10 |
+| B Balance + 팔 재생: 선 원본 | **10/10 (관문 통과)** | **10/10 (관문 통과)** |
+| B 손바닥 오차 중앙값(골반 좌표) | 10.7 cm | 10.6 cm |
+| B 골반 높이 중앙값 | 0.754 m | 0.749 m |
+| B 최대 기울기 중앙값 | 3.5° | 2.6° |
+| B v1 규칙 발동 | 0/10 | 0/10 |
+
+- 판정: deploy에서도 B 방식이 관문(9/10 이상)을 통과한다. 1단계 넘어짐 트랙의 기반은 deploy B로 둔다.
+- 정지 자세에서는 두 프로필 차이가 작다. 차이가 클 수 있는 경우(밀기, 큰 팔 동작)는 1단계 예비 보정에서 드러난다.
+- **아예 안 됨 트랙(골반 고정).** deploy에서 달라지는 것은 무릎 kp뿐이다. 골반이 고정이면 왼손 관문은 다리와 무관하다고 보고(추정) 0단계는 다시 돌리지 않았다.
+- **v1 결과의 한계 문장.** 14-5절 제안 문장을 `docs/analysis/SIM_PENALTY_20261228.md` 5절에 넣었다. v1 run 폴더는 건드리지 않았다.
+- 1단계 config SHA-256 앞 16자: 32883a9b129b347f(DRAFT_PROPOSED_VALUES, 실행 안 함).
 

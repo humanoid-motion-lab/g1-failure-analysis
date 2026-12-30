@@ -48,6 +48,8 @@ def test_confirmed_values_carry_the_decision_and_waist_condition_is_held():
     active = {m["id"] for m in CFG["fall_track"]["modifications"]}
     assert held == {"W_real_waist_target"} and not held & active
     assert CFG["pending_before_freeze"]
+    assert CFG["controller_profile"]["value"] == "deploy"
+    assert "stage0b_deploy" in CFG["pinned_configs"]
 
 
 def test_fall_track_primary_is_signal_detection():

@@ -15,12 +15,17 @@
     "stage0b": {
       "path": "configs/real_action_replay_stage0b.json",
       "sha256": "62532ea75bf9a0a81c5ac2fa5af88e2c014ce112b97180f19769966affcf682f"
+    },
+    "stage0b_deploy": {
+      "path": "configs/real_action_replay_stage0b_deploy.json",
+      "sha256": "67dd82b3be3ad4ba3977857df918d59b11581423b7c54990ebe9065faf14b937"
     }
   },
   "evidence_runs": {
     "stage0": "outputs/A06/20261230T053545Z-real-action-replay-stage0-c5a7bc80",
     "stage0b": "outputs/A06/20261230T055752Z-real-action-replay-stage0b-834944f7",
-    "policy_probe": "g1_failure.simfail.policy_injection_probe (synthetic stance, no dataset), results in the plan doc section 14-1"
+    "policy_probe": "g1_failure.simfail.policy_injection_probe (synthetic stance, no dataset), results in the plan doc section 14-1",
+    "stage0b_deploy": "outputs/A06/20261230T063705Z-real-action-replay-stage0b-deploy-632f14ee"
   },
   "sources": {
     "pilot": {
@@ -53,7 +58,7 @@
     }
   },
   "fall_track": {
-    "base": "stage-0b balance_policy: legs and waist from GR00T Balance (command zero, height command 0.74), arms and fingers PD-track observation.state at k+1, pick phase, free pelvis on the floor",
+    "base": "stage-0b balance_policy with the deploy controller profile (re-check run 632f14ee): legs and waist from GR00T Balance (command zero, height command 0.74), arms and fingers PD-track observation.state at k+1, pick phase, free pelvis on the floor",
     "injection_points_checked": {
       "torso_pitch_command": "policy observation input obs[4:7] (upstream decoupled_wbc g1_gear_wbc_policy.py torso_orientation_rpy); the policy follows it partly: pitch command 0.2/0.4/0.8 rad gave torso tilt 11/22/49 deg and waist pitch 0.16/0.32/0.52 rad, no fall",
       "base_height_command": "policy observation input obs[3]; height command 0.65/0.55/0.45 m gave pelvis 0.67/0.57/0.48 m, no fall",
@@ -190,7 +195,7 @@
     ]
   },
   "complete_failure_track": {
-    "base": "stage-0 state_replay: pelvis fixed, no floor, all joints PD-track observation.state at k+1",
+    "base": "stage-0 state_replay: pelvis fixed, no floor, all joints PD-track observation.state at k+1; controller profile deploy: only the knee kp differs from stage 0 here (the fixed-pelvis replay does not use the policy observation scales); stage 0 was not re-run because the left-palm gate does not involve the legs when the pelvis is fixed (estimate)",
     "object": {
       "value": {
         "shape": "capsule handle, radius 0.015 m, half-length 0.06 m, horizontal along the pelvis-frame y axis",
@@ -355,16 +360,21 @@
     "Simulation PD gains and the GR00T policy differ from the real GEAR-SONIC controller.",
     "Rigid handle instead of a deformable bag; contact labels and finger residuals are simulator quantities.",
     "Counts follow the boundary sampling and say nothing about how often real failures happen.",
-    "The simulated GR00T observation uses an angular-velocity scale of 0.25 while the upstream runtime file paired with the Balance ONNX uses 0.5 (plan doc 14-5); until the user decides, fall-track results depend on this setting.",
-    "S1-S4 thresholds are fitted on simulated twins; their values do not transfer to the real robot, and S4 (D) and S3 may partly see the modification itself rather than an approaching fall (F1 changes arm velocities that enter D)."
+    "S1-S4 thresholds are fitted on simulated twins; their values do not transfer to the real robot, and S4 (D) and S3 may partly see the modification itself rather than an approaching fall (F1 changes arm velocities that enter D).",
+    "Controller profile deploy follows the upstream deployment files paired with the Balance ONNX; the policy's training configuration is not published."
   ],
   "decision_log": [
     "2026-12-30: the user confirmed sources, pilot rule, F1 (1.0-3.0 rad, 1.5 Hz, 2 s, clipped at the joint limits), F2 (upper bound from the Balance policy's training command range if found in a config file, else 0.8-1.2 rad), F3, E1, E2, handle, C1-C3, labels, sim R4/R7 thresholds, size criterion 0.3; the height-command squat is left out of the main condition; the fall-track primary analysis changes to pre-fall signal detection",
     "2026-12-30: W_real_waist_target held: waist channel check (plan doc 14-4) found the channel order and sign consistent; the waist-pitch target minus measured angle follows the trunk lean (about -1.0 x sin(trunk pitch) - 0.14 rad, per-episode r -0.85 to -0.93), consistent with a set-point offset of the real controller's PD under gravity load (estimate), so the real target depends on the real gains and has no meaning in the simulated PD",
-    "2026-12-30: F2 upper bound: no torso-command range found in the published GR00T files (decoupled_wbc control/main/teleop/configs/g1_gear_wbc.yaml pitch_cmd 0.0, sim2mujoco/resources/robots/g1/g1_gear_wbc.yaml rpy_cmd [0, 0, 0], keyboard steps of 10 deg in g1_gear_wbc_policy.py, no training config for the Balance ONNX), so the fallback 0.8-1.2 rad is used"
+    "2026-12-30: F2 upper bound: no torso-command range found in the published GR00T files (decoupled_wbc control/main/teleop/configs/g1_gear_wbc.yaml pitch_cmd 0.0, sim2mujoco/resources/robots/g1/g1_gear_wbc.yaml rpy_cmd [0, 0, 0], keyboard steps of 10 deg in g1_gear_wbc_policy.py, no training config for the Balance ONNX), so the fallback 0.8-1.2 rad is used",
+    "2026-12-30: controller profile deploy for stage 1; stage-0b gate re-checked with deploy before stage 1 (configs/real_action_replay_stage0b_deploy.json, run 632f14ee): A 0/10, B 10/10, same outcome as v1_legacy run 834944f7"
   ],
   "pending_before_freeze": [
-    "angular-velocity observation scale of simfail/controller.py (0.25, from the unused teleop/configs/g1_gear_wbc.yaml) versus 0.5 in the file the upstream runtime pairs with the Balance ONNX (plan doc 14-5); the user decides whether stage 1 runs with the current controller or a corrected one, and stage 0b is re-checked if it changes",
     "PROPOSED values of the pre-fall signal analysis (analysis.fall_track)"
-  ]
+  ],
+  "controller_profile": {
+    "value": "deploy",
+    "status": "CONFIRMED",
+    "basis": "user decision 2026-12-30: new runs use the deploy profile (angular-velocity scale 0.5, yaw command scale 0.5, knee kp 200; g1_failure.simfail.controller PROFILES, upstream sim2mujoco/resources/robots/g1/g1_gear_wbc.yaml); stage-0b re-check with this profile: B 10/10 standing, A 0/10 (run 632f14ee, plan doc 15)"
+  }
 }
