@@ -14,7 +14,7 @@ def test_cited_decisions_are_letters_a_to_o():
         i for _, ids, _, _ in rps.PRINCIPLES for i in ids
     }
     assert ids <= set("ABCDEFGHIJKLMNO")
-    assert len(rps.PRINCIPLES) == 5 and len(rps.FOLLOW_UPS) == 4
+    assert len(rps.PRINCIPLES) == 7 and len(rps.FOLLOW_UPS) == 4
 
 
 def test_page_text_uses_team_numbers_only():

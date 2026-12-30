@@ -106,6 +106,18 @@ PRINCIPLES = [
         "PPO 제안 4절, 37번 행",
         "각본 nominal run 상태에서 시작해 처음 자세로 옮겨 감(N, 보류).",
     ),
+    (
+        "6. 패널티 합 ≤ 과제 리워드 합 1.3",
+        ["I", "M", "O"],
+        "PPO 제안 0·7절",
+        "성공 +1 + 유도 보상 최대 0.3 = 1.3. 추종 보상은 빼고 결정 O 상한으로 따로 묶음. 지금 값: 사건 벌점만이면 지킴(최대 1.1), 정규화 w = 1e-4로 19 s 넘어짐이면 1.385로 넘음. 값 미정.",
+    ),
+    (
+        "7. 가만히 있기가 가장 나쁨 (성공 > 시도 후 실패 > 넘어짐 > 가만히)",
+        ["I"],
+        "PPO 제안 0·7절",
+        "지금 값은 위반: no_attempt −0.2가 19 s에 한 번이라 할인 값이 −0.00001 ~ −0.03으로 넘어짐보다 덜 나쁨. 'T_np초 진척 없음 → 종료, −c_idle' 안과 예시 조합은 7-2절. 값 미정.",
+    ),
 ]
 
 FOLLOW_UPS = [
@@ -134,6 +146,7 @@ AGENDA = [
     "no_attempt(−0.2)를 진척 없음 벌점에 통합할지.",
     "쓰레기 과제 넘어짐 기준: 골반 높이 값과 무릎 접촉 처리.",
     "S3 하체 추종 이탈을 감지기·조기 종료 후보로 패널티 규정에 올릴지(시뮬 E1: 선행 중앙값 0.63 s, 쌍둥이 오경보 0.017, 실측 근거 없음).",
+    "넘어짐 벌점·가만히 있기 종료 벌점 값 재조정(원칙 7: 지금 값으로는 가만히 있기가 넘어짐보다 덜 나쁨, PPO 제안 7절 예시 A·B).",
     "손잡이 트랙 config v3(손잡이를 받침대에 고정했다가 손 닫힘 순간 풀기, 바닥 추가)를 언제 진행할지.",
 ]
 
@@ -288,6 +301,20 @@ def build(args):
     )
 
     sec = rb.md_sections(ppo)
+    from g1_failure.graph import reward_outcomes as ro
+
+    p7 = [ro.principle7(g) for g in ro.GAMMAS]
+    w_cap = ro.reg_weight_cap()["fall at 19 s (both events)"]
+    checks.append(
+        (
+            "principles 6-7 page text matches reward_outcomes (idle not worst; w 1e-4 breaks 1.3 at a 19 s fall)",
+            any(k.startswith("7. 원칙 6·7") for k in sec)
+            and all(not q["idle_below_every_fall"] for q in p7)
+            and w_cap < 1e-4
+            and abs(1.1 + 3e-4 * 950 - 1.385) < 1e-9,
+            f"w cap {w_cap:.2e}; idle max {[round(q['idle_max'], 5) for q in p7]}",
+        )
+    )
     size_rows = rb.md_tables(sec["1. 크기 비교 (G8)"])
     cum, disc = size_rows[0], size_rows[1]
     reg = next(r for r in cum if r["항"].startswith("정규화 벌점"))
@@ -423,7 +450,7 @@ def build(args):
         _src(
             f"사건 값: reward_criteria.draft.json tasks.box_squeeze_lift.events @ {(merge or '')[:7]}; 유도 보상: 결정 M; 정규화 누적: PPO 제안 1-2절 @ {PPO_COMMIT}"
         ),
-        "<h2>③ 원칙 5개와 반영 위치</h2>",
+        "<h2>③ 원칙 7개와 반영 위치</h2>",
         _table(
             [
                 {
