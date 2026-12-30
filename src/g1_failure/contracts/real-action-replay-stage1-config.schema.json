@@ -4,46 +4,188 @@
   "title": "Real action replay, stage 1 pre-registration (fall and complete-failure tracks)",
   "type": "object",
   "required": [
-    "schema_version", "analysis_id", "run_label", "data_category", "provenance", "status",
-    "description", "plan_doc", "pinned_configs", "sources", "twins", "pilot_calibration",
-    "fall_track", "complete_failure_track", "analysis", "estimated_time", "limitations"
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "data_category",
+    "provenance",
+    "status",
+    "description",
+    "plan_doc",
+    "pinned_configs",
+    "sources",
+    "twins",
+    "pilot_calibration",
+    "fall_track",
+    "complete_failure_track",
+    "analysis",
+    "estimated_time",
+    "limitations"
   ],
   "properties": {
-    "schema_version": {"const": "0.1.0"},
-    "analysis_id": {"const": "A06"},
-    "data_category": {"const": "SIM_FAILURE"},
-    "provenance": {"const": "simulated"},
-    "status": {"enum": ["DRAFT_PROPOSED_VALUES", "FROZEN"]},
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "analysis_id": {
+      "const": "A06"
+    },
+    "data_category": {
+      "const": "SIM_FAILURE"
+    },
+    "provenance": {
+      "const": "simulated"
+    },
+    "status": {
+      "enum": [
+        "DRAFT_PROPOSED_VALUES",
+        "FROZEN"
+      ]
+    },
     "pinned_configs": {
       "type": "object",
-      "required": ["stage0", "stage0b"],
+      "required": [
+        "stage0",
+        "stage0b"
+      ],
       "additionalProperties": {
         "type": "object",
-        "required": ["path", "sha256"],
-        "properties": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+        "required": [
+          "path",
+          "sha256"
+        ],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
       }
     },
     "fall_track": {
       "type": "object",
-      "required": ["base", "injection_points_checked", "modifications", "environment_controls", "dropped_modifications", "fall_rule", "recorded_only"],
+      "required": [
+        "base",
+        "injection_points_checked",
+        "modifications",
+        "environment_controls",
+        "dropped_modifications",
+        "fall_rule",
+        "recorded_only"
+      ],
       "properties": {
-        "modifications": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["id", "plan_name_ko", "kind", "injection"]}},
-        "environment_controls": {"type": "array", "items": {"type": "object", "required": ["id", "plan_name_ko", "injection", "calibration_grid"]}},
-        "dropped_modifications": {"type": "array", "items": {"type": "object", "required": ["id", "reason"]}}
+        "modifications": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "plan_name_ko",
+              "kind",
+              "injection"
+            ]
+          }
+        },
+        "environment_controls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "plan_name_ko",
+              "injection",
+              "calibration_grid"
+            ]
+          }
+        },
+        "dropped_modifications": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "reason"
+            ]
+          }
+        },
+        "held_modifications": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "plan_name_ko",
+              "status",
+              "held_reason"
+            ],
+            "properties": {
+              "status": {
+                "const": "HELD"
+              }
+            }
+          }
+        }
       }
     },
     "complete_failure_track": {
       "type": "object",
-      "required": ["base", "object", "placement", "modifications", "labels", "recorded", "sim_thresholds"],
+      "required": [
+        "base",
+        "object",
+        "placement",
+        "modifications",
+        "labels",
+        "recorded",
+        "sim_thresholds"
+      ],
       "properties": {
-        "modifications": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["id", "plan_name_ko", "injection", "calibration_grid"]}}
+        "modifications": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "plan_name_ko",
+              "injection",
+              "calibration_grid"
+            ]
+          }
+        }
       }
     },
     "analysis": {
       "type": "object",
-      "required": ["fall_track", "complete_failure_track", "comparisons_total"],
-      "properties": {"comparisons_total": {"type": "integer", "minimum": 1}}
+      "required": [
+        "fall_track",
+        "complete_failure_track",
+        "comparisons_total"
+      ],
+      "properties": {
+        "comparisons_total": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
     },
-    "limitations": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "decision_log": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "pending_before_freeze": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
   }
 }

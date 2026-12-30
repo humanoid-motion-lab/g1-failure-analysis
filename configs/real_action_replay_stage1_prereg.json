@@ -5,11 +5,17 @@
   "data_category": "SIM_FAILURE",
   "provenance": "simulated",
   "status": "DRAFT_PROPOSED_VALUES",
-  "description": "Pre-registration draft for stage 1 of the real action replay plan (docs/analysis/REAL_ACTION_REPLAY_PLAN_DRAFT.md sections 12-14). Two tracks on replayed reference-split normal episodes: a fall track (stage-0b method B: GR00T Balance legs and waist, arms and fingers replay observation.state) with operator-error modifications and two environment controls, and a complete-failure track (stage-0 fixed-pelvis state replay plus a rigid handle) with reach and closing modifications. Every modified run has an unmodified twin. Values marked PROPOSED wait for the user's decision; nothing runs while status is DRAFT_PROPOSED_VALUES. Simulated data only, never reported as real robot failures.",
+  "description": "Pre-registration draft for stage 1 of the real action replay plan (docs/analysis/REAL_ACTION_REPLAY_PLAN_DRAFT.md sections 12-14). Two tracks on replayed reference-split normal episodes: a fall track (stage-0b method B: GR00T Balance legs and waist, arms and fingers replay observation.state) with operator-error modifications and two environment controls, and a complete-failure track (stage-0 fixed-pelvis state replay plus a rigid handle) with reach and closing modifications. Every modified run has an unmodified twin. Values marked CONFIRMED were decided by the user on 2026-12-30; values marked PROPOSED still wait for a decision; the fall-track primary analysis is the detection performance of pre-fall signals, and the fall-share difference is only a check of the boundary sampling; nothing runs while status is DRAFT_PROPOSED_VALUES. Simulated data only, never reported as real robot failures.",
   "plan_doc": "docs/analysis/REAL_ACTION_REPLAY_PLAN_DRAFT.md",
   "pinned_configs": {
-    "stage0": {"path": "configs/real_action_replay_stage0.json", "sha256": "0e0077e2efd1db213f49d44ed0e2d79d7858b4815e82f12076130fd040685c98"},
-    "stage0b": {"path": "configs/real_action_replay_stage0b.json", "sha256": "62532ea75bf9a0a81c5ac2fa5af88e2c014ce112b97180f19769966affcf682f"}
+    "stage0": {
+      "path": "configs/real_action_replay_stage0.json",
+      "sha256": "0e0077e2efd1db213f49d44ed0e2d79d7858b4815e82f12076130fd040685c98"
+    },
+    "stage0b": {
+      "path": "configs/real_action_replay_stage0b.json",
+      "sha256": "62532ea75bf9a0a81c5ac2fa5af88e2c014ce112b97180f19769966affcf682f"
+    }
   },
   "evidence_runs": {
     "stage0": "outputs/A06/20261230T053545Z-real-action-replay-stage0-c5a7bc80",
@@ -17,18 +23,34 @@
     "policy_probe": "g1_failure.simfail.policy_injection_probe (synthetic stance, no dataset), results in the plan doc section 14-1"
   },
   "sources": {
-    "pilot": {"value": "the ten stage-0 sources", "status": "PROPOSED", "basis": "already replayed in stages 0 and 0b; using them only for the pilot keeps the main sources untouched by calibration"},
-    "main": {"value": {"n": 20, "seed": 20261231, "exclude": "stage-0 sources and the flags of the stage-0 config"}, "status": "PROPOSED", "basis": "plan section 8 item 4 (20 sources); 54 eligible reference episodes remain after the exclusions (64 unflagged minus the 10 stage-0 sources)"},
+    "pilot": {
+      "value": "the ten stage-0 sources",
+      "status": "CONFIRMED",
+      "basis": "already replayed in stages 0 and 0b; using them only for the pilot keeps the main sources untouched by calibration; user decision 2026-12-30"
+    },
+    "main": {
+      "value": {
+        "n": 20,
+        "seed": 20261231,
+        "exclude": "stage-0 sources and the flags of the stage-0 config"
+      },
+      "status": "CONFIRMED",
+      "basis": "plan section 8 item 4 (20 sources); 54 eligible reference episodes remain after the exclusions (64 unflagged minus the 10 stage-0 sources); user decision 2026-12-30"
+    },
     "unit_of_analysis": "source episode"
   },
   "twins": "for every source and seed, the same replay with the modification removed; simulation is deterministic, so one twin per source and track",
   "pilot_calibration": {
     "rule": {
       "value": "each graded modification runs its 5-point grid on the 10 pilot sources (onset seed 20261231); the main range is the interval between the two adjacent grid points whose failure share brackets 0.5, widened to the nearest grid points if the share there is outside 0.3-0.7; a modification with no bracketing pair is dropped and the reason is written to the run record",
-      "status": "PROPOSED",
-      "basis": "same boundary-sampling rule as the sim v2 stage-1 draft (SIM_GENERATION_V2_PLAN_DRAFT.md 3-1)"
+      "status": "CONFIRMED",
+      "basis": "same boundary-sampling rule as the sim v2 stage-1 draft (SIM_GENERATION_V2_PLAN_DRAFT.md 3-1); user decision 2026-12-30"
     },
-    "main_draws_per_source": {"value": 4, "status": "PROPOSED", "basis": "20 sources x 4 draws = 80 modified runs per modification, the same count as the v2 stage-1 draft per cause"}
+    "main_draws_per_source": {
+      "value": 4,
+      "status": "CONFIRMED",
+      "basis": "20 sources x 4 draws = 80 modified runs per modification, the same count as the v2 stage-1 draft per cause; user decision 2026-12-30"
+    }
   },
   "fall_track": {
     "base": "stage-0b balance_policy: legs and waist from GR00T Balance (command zero, height command 0.74), arms and fingers PD-track observation.state at k+1, pick phase, free pelvis on the floor",
@@ -44,31 +66,60 @@
         "id": "F1_arm_swing",
         "plan_name_ko": "팔 크게 휘두르기",
         "kind": "operator error (primary)",
-        "injection": "added to both shoulder-pitch targets (arm targets are external to the policy)",
-        "shape": {"value": "sinusoid, 1.5 Hz, 2.0 s, onset uniform in the pick phase", "status": "PROPOSED", "basis": "probe at 1 Hz up to 1.5 rad did not fall, so a faster and larger swing is needed for a boundary"},
-        "calibration_grid": {"value": [1.0, 1.5, 2.0, 2.5, 3.0], "unit": "rad amplitude", "status": "PROPOSED", "basis": "probe: 1.5 rad at 1 Hz no fall; joint ranges clip the target physically"}
+        "injection": "added to both shoulder-pitch targets (arm targets are external to the policy); the modified target is clipped at the shoulder-pitch joint range before the PD",
+        "shape": {
+          "value": "sinusoid, 1.5 Hz, 2.0 s, onset uniform in the pick phase",
+          "status": "CONFIRMED",
+          "basis": "probe at 1 Hz up to 1.5 rad did not fall, so a faster and larger swing is needed for a boundary; user decision 2026-12-30"
+        },
+        "calibration_grid": {
+          "value": [
+            1.0,
+            1.5,
+            2.0,
+            2.5,
+            3.0
+          ],
+          "unit": "rad amplitude",
+          "status": "CONFIRMED",
+          "basis": "probe: 1.5 rad at 1 Hz no fall; joint ranges clip the target physically; user decision 2026-12-30"
+        }
       },
       {
         "id": "F2_waist_pitch_command",
         "plan_name_ko": "허리 명령 과하게 숙이기",
         "kind": "operator error (primary)",
         "injection": "policy command input: torso pitch command (obs[4:7]) held for 2.0 s from an onset uniform in the pick phase",
-        "calibration_grid": {"value": [0.8, 1.2, 1.6, 2.0, 2.5], "unit": "rad command", "status": "PROPOSED", "basis": "probe: 0.8 rad gave 49 deg torso tilt and waist at its 0.52 rad limit without a fall; larger commands are untested and may be outside the policy's training range"}
+        "calibration_grid": {
+          "value": [
+            0.8,
+            0.9,
+            1.0,
+            1.1,
+            1.2
+          ],
+          "unit": "rad command",
+          "status": "CONFIRMED",
+          "basis": "user decision 2026-12-30: upper bound = the Balance policy's training command range if a config file gives it, else 0.8-1.2 rad; no range is published (decision_log), so 0.8-1.2 rad; probe: 0.8 rad gave 49 deg torso tilt without a fall"
+        }
       },
       {
         "id": "F3_leg_target_offset",
         "plan_name_ko": "다리 목표 어긋남",
         "kind": "operator error (primary)",
         "injection": "policy output override: offset added to both knee targets after inference for 1.0 s from an onset uniform in the pick phase",
-        "calibration_grid": {"value": [0.1, 0.2, 0.3, 0.4, 0.6], "unit": "rad", "status": "PROPOSED", "basis": "probe: +0.2 no fall, +0.4 fell at 2.3 s (held 3 s); a 1 s hold needs the boundary checked again"}
-      },
-      {
-        "id": "W_real_waist_target",
-        "plan_name_ko": "실측 허리 목표 그대로 넣기",
-        "kind": "fixed condition (no magnitude axis)",
-        "injection": "policy output override: the waist-pitch target is replaced every frame by the real action.wbc waist-pitch value of the same frame",
-        "facts": "stage-0 sources, pick phase: real waist-pitch target median -0.54 rad (p5 -1.02, p95 -0.02), measured waist pitch median +0.23 rad (p5 0.15, p95 0.45); 53% of target frames are outside the joint range +-0.52 rad, so the simulated joint saturates at the limit",
-        "runs": "all 20 main sources, one run each, with their twins"
+        "calibration_grid": {
+          "value": [
+            0.1,
+            0.2,
+            0.3,
+            0.4,
+            0.6
+          ],
+          "unit": "rad",
+          "status": "CONFIRMED",
+          "basis": "probe: +0.2 no fall, +0.4 fell at 2.3 s (held 3 s); a 1 s hold needs the boundary checked again; user decision 2026-12-30"
+        }
       }
     ],
     "environment_controls": [
@@ -76,27 +127,79 @@
         "id": "E1_push",
         "plan_name_ko": "밀기 (환경 대조)",
         "injection": "horizontal force on torso_link for 0.2 s, random direction, onset uniform in the pick phase",
-        "calibration_grid": {"value": [50, 100, 150, 200, 300], "unit": "N", "status": "PROPOSED", "basis": "v1 box squeeze: push 50-400 N failed 36/40 (standing with a box, different posture); the boundary for this posture is unknown"}
+        "calibration_grid": {
+          "value": [
+            50,
+            100,
+            150,
+            200,
+            300
+          ],
+          "unit": "N",
+          "status": "CONFIRMED",
+          "basis": "v1 box squeeze: push 50-400 N failed 36/40 (standing with a box, different posture); the boundary for this posture is unknown; user decision 2026-12-30"
+        }
       },
       {
         "id": "E2_low_foot_friction",
         "plan_name_ko": "발 마찰 낮추기 (환경 대조)",
         "injection": "friction of the foot sphere geoms for the whole replay",
-        "calibration_grid": {"value": [0.8, 0.5, 0.3, 0.2, 0.1], "unit": "sliding friction coefficient", "status": "PROPOSED", "basis": "no prior evidence; menagerie foot default 0.6; the pilot decides"}
+        "calibration_grid": {
+          "value": [
+            0.8,
+            0.5,
+            0.3,
+            0.2,
+            0.1
+          ],
+          "unit": "sliding friction coefficient",
+          "status": "CONFIRMED",
+          "basis": "no prior evidence; menagerie foot default 0.6; the pilot decides; user decision 2026-12-30"
+        }
       }
     ],
     "dropped_modifications": [
-      {"id": "waist_output_offset_graded", "reason": "not overwritten by the policy, but the waist reaches its 0.52 rad joint limit already at +0.2 rad offset, so there is no magnitude axis to calibrate; kept only as the fixed W_real_waist_target condition"}
+      {
+        "id": "waist_output_offset_graded",
+        "reason": "not overwritten by the policy, but the waist reaches its 0.52 rad joint limit already at +0.2 rad offset, so there is no magnitude axis to calibrate; kept only as the fixed W_real_waist_target condition"
+      },
+      {
+        "id": "height_command_squat",
+        "reason": "user decision 2026-12-30: not in the main condition; the stage-0b gate passed with the default height command 0.74 m only, so a lowered height command would need the gate checked again"
+      }
     ],
     "fall_rule": "stage-0b rule: floor contact by any body other than the feet and hands for >= 5 frames (0.1 s), or pelvis below 0.30 m",
-    "recorded_only": ["v1 fall rule (pelvis < 0.5 m or tilt > 40 deg)", "R5 pelvis tilt against the real POSE threshold 56.5 deg (description only)", "time to fall", "pelvis minimum", "torso tilt"]
+    "recorded_only": [
+      "v1 fall rule (pelvis < 0.5 m or tilt > 40 deg)",
+      "time to fall",
+      "pelvis minimum",
+      "torso tilt",
+      "the four pre-fall signals of analysis.fall_track on every run and twin"
+    ],
+    "held_modifications": [
+      {
+        "id": "W_real_waist_target",
+        "plan_name_ko": "실측 허리 목표 그대로 넣기",
+        "kind": "fixed condition (no magnitude axis)",
+        "injection": "policy output override: the waist-pitch target is replaced every frame by the real action.wbc waist-pitch value of the same frame",
+        "facts": "stage-0 sources, pick phase: real waist-pitch target median -0.54 rad (p5 -1.02, p95 -0.02), measured waist pitch median +0.23 rad (p5 0.15, p95 0.45); 53% of target frames are outside the joint range +-0.52 rad, so the simulated joint saturates at the limit",
+        "runs": "all 20 main sources, one run each, with their twins",
+        "status": "HELD",
+        "held_reason": "W_real_waist_target held: waist channel check (plan doc 14-4) found the channel order and sign consistent; the waist-pitch target minus measured angle follows the trunk lean (about -1.0 x sin(trunk pitch) - 0.14 rad, per-episode r -0.85 to -0.93), consistent with a set-point offset of the real controller's PD under gravity load (estimate), so the real target depends on the real gains and has no meaning in the simulated PD"
+      }
+    ]
   },
   "complete_failure_track": {
     "base": "stage-0 state_replay: pelvis fixed, no floor, all joints PD-track observation.state at k+1",
     "object": {
-      "value": {"shape": "capsule handle, radius 0.015 m, half-length 0.06 m, horizontal along the pelvis-frame y axis", "mass_kg": 0.5, "friction": 1.0, "support": "fixed pedestal geom touching the handle from below; the handle is free (free joint)"},
-      "status": "PROPOSED",
-      "basis": "plan section 8 item 2 (rigid handle replaces the bag); size near a bag knot; mass below the v1 box (1 kg) because the grasp is one-handed"
+      "value": {
+        "shape": "capsule handle, radius 0.015 m, half-length 0.06 m, horizontal along the pelvis-frame y axis",
+        "mass_kg": 0.5,
+        "friction": 1.0,
+        "support": "fixed pedestal geom touching the handle from below; the handle is free (free joint)"
+      },
+      "status": "CONFIRMED",
+      "basis": "plan section 8 item 2 (rigid handle replaces the bag); size near a bag knot; mass below the v1 box (1 kg) because the grasp is one-handed; user decision 2026-12-30"
     },
     "placement": "handle centre at the palm point of the unmodified replay at its hand-close frame (A03 criterion-B style closure of teleop.left_hand_joints, longest debounced closure with its edge in the pick phase); the handle collides with the left palm and finger geoms and the pedestal only",
     "modifications": [
@@ -104,19 +207,52 @@
         "id": "C1_under_reach",
         "plan_name_ko": "덜 뻗음",
         "injection": "left-arm targets before the close frame: q = q_ref - alpha (q_ref - q_pick_start)",
-        "calibration_grid": {"value": [0.05, 0.1, 0.15, 0.2, 0.3], "unit": "alpha", "status": "PROPOSED", "basis": "no prior evidence; stage-0 palm error 0.9 cm is far below the expected effect"}
+        "calibration_grid": {
+          "value": [
+            0.05,
+            0.1,
+            0.15,
+            0.2,
+            0.3
+          ],
+          "unit": "alpha",
+          "status": "CONFIRMED",
+          "basis": "no prior evidence; stage-0 palm error 0.9 cm is far below the expected effect; user decision 2026-12-30"
+        }
       },
       {
         "id": "C2_early_close",
         "plan_name_ko": "일찍 닫음",
         "injection": "the left finger target trajectory is shifted earlier by dt (arm unchanged)",
-        "calibration_grid": {"value": [0.2, 0.4, 0.6, 0.8, 1.0], "unit": "s", "status": "PROPOSED", "basis": "no prior evidence"}
+        "calibration_grid": {
+          "value": [
+            0.2,
+            0.4,
+            0.6,
+            0.8,
+            1.0
+          ],
+          "unit": "s",
+          "status": "CONFIRMED",
+          "basis": "no prior evidence; user decision 2026-12-30"
+        }
       },
       {
         "id": "C3_endpoint_offset",
         "plan_name_ko": "끝점 어긋남",
         "injection": "from 1.0 s before the close frame, the left arm follows position-only IK to the real palm point plus an offset of size d in a seeded random horizontal direction (pelvis frame)",
-        "calibration_grid": {"value": [2, 4, 6, 8, 10], "unit": "cm", "status": "PROPOSED", "basis": "stage-0 end-point retarget error 1.0 cm; handle radius 1.5 cm"}
+        "calibration_grid": {
+          "value": [
+            2,
+            4,
+            6,
+            8,
+            10
+          ],
+          "unit": "cm",
+          "status": "CONFIRMED",
+          "basis": "stage-0 end-point retarget error 1.0 cm; handle radius 1.5 cm; user decision 2026-12-30"
+        }
       }
     ],
     "labels": {
@@ -126,41 +262,109 @@
         "NO_REACH": "palm-handle distance at the close frame above 5 cm and no touching link",
         "OTHER": "anything else"
       },
-      "status": "PROPOSED",
-      "basis": "contact-based labels from simulator state; kept apart from the finger-residual signals evaluated as detectors (v2 3-2 rule)"
+      "status": "CONFIRMED",
+      "basis": "contact-based labels from simulator state; kept apart from the finger-residual signals evaluated as detectors (v2 3-2 rule); user decision 2026-12-30"
     },
-    "recorded": ["left finger command - measured residual (R4: mean over 0.5-1.0 s after the close frame on the R4 joints; R7: further closing while held)", "touching links per frame", "palm-handle distance (at close and minimum)", "handle height"],
+    "recorded": [
+      "left finger command - measured residual (R4: mean over 0.5-1.0 s after the close frame on the R4 joints; R7: further closing while held)",
+      "touching links per frame",
+      "palm-handle distance (at close and minimum)",
+      "handle height"
+    ],
     "sim_thresholds": {
       "value": "R4 and R7 thresholds re-fitted on the unmodified twin runs of the main sources (R4: 5th percentile of the twins' residual; R7: same rule as the real re-fit), not the real 0.194 / 0.0635 rad",
-      "status": "PROPOSED",
-      "basis": "stage 0: simulated finger gains (HAND_KP 3.0) are not known to match the real Dex3; free-space residual sim 0.07-0.11 vs real 0.19 when closed"
+      "status": "CONFIRMED",
+      "basis": "stage 0: simulated finger gains (HAND_KP 3.0) are not known to match the real Dex3; free-space residual sim 0.07-0.11 vs real 0.19 when closed; user decision 2026-12-30"
     }
   },
   "analysis": {
     "fall_track": {
-      "primary": "per modification: fall share of modified runs minus fall share of their twins, paired by source (sign-flip test over sources, 10000 permutations, seed 20261231)",
-      "size_criterion": {"value": 0.3, "unit": "fall-share difference", "status": "PROPOSED", "basis": "a boundary-sampled modification is expected near 0.5 against twins near 0 (stage 0b: 10/10 standing)"},
-      "holm_family": "F1, F2, F3, W_real, E1, E2 (6 comparisons)",
-      "verdict": "difference = Holm p < 0.05 and size >= criterion; otherwise no difference confirmed"
+      "reason_for_change": "with boundary sampling the modification is set so that about half of the modified runs fall, so a fall-share difference against the twins is guaranteed by design and says nothing new; the question is whether a signal warns before the fall",
+      "signals": {
+        "value": {
+          "S1_R5_tilt": "pelvis tilt from vertical (R5 quantity)",
+          "S2_pelvis_drop": "pelvis height below the standing reference: pilot-twin mean pelvis height minus current pelvis height",
+          "S3_tracking_departure": "lower-body tracking departure: for each of the 15 policy joints (legs and waist), |policy target - measured| as a z score against the pilot twins of the same joint (mean and SD over twin frames); signal = maximum over the 15 joints. Arms are left out because F1 changes the arm targets directly, so arm tracking error would detect the modification itself",
+          "S4_D": "A07 D on the measured velocity of the 29 body joints: sliding 2.0 s window (100 frames, A07 stage-2 window length) ending at the current frame, RMS over the A07 stage-1b related PICK pairs of (window Fisher z - pilot-twin mean Fisher z); sim reference because simulated velocities differ from the real ones"
+        },
+        "status": "PROPOSED",
+        "basis": "user request 2026-12-30 (R5, pelvis height drop, tracking departure, D); tracking departure is relative to a normal reference of the same joint as CLAUDE.md requires; D follows configs/a07_motion_coordination_stage2.json except for the sim reference"
+      },
+      "thresholds": {
+        "value": "per signal, the 95th percentile of the per-window maxima on the pilot twins (window as in alarm_window)",
+        "status": "PROPOSED",
+        "basis": "a 5% false-alarm target on normal runs; fitted on the twins of the 10 pilot sources only and evaluated on the 20 main sources, so the false alarm is not measured on the runs that set the threshold"
+      },
+      "alarm_rule": {
+        "value": "first frame from the modification onset at which the signal stays above its threshold for 3 consecutive frames (0.06 s)",
+        "status": "PROPOSED",
+        "basis": "removes single-frame spikes at 50 Hz"
+      },
+      "alarm_window": {
+        "value": "from the modification onset to the fall frame (fallen runs) or to onset + modification duration + 2.0 s (runs that did not fall and twins, same onset as the paired modified run)",
+        "status": "PROPOSED",
+        "basis": "twins are evaluated over the same frames as their modified runs, so the false alarm is matched in time"
+      },
+      "min_lead": {
+        "value": 0.2,
+        "unit": "s",
+        "status": "PROPOSED",
+        "basis": "an alarm later than 0.2 s before the fall leaves no time to react (estimate); the full lead-time distribution is reported anyway"
+      },
+      "metrics": "per signal: lead time (fall frame minus alarm frame) distribution on fallen modified runs (median, quartiles, share without alarm); detection share = fallen modified runs with an alarm at lead >= min_lead; false-alarm share = twin windows with an alarm; per-modification breakdown descriptive",
+      "primary": "per signal, pooled over F1-F3: per source, detection share over its fallen F1-F3 runs minus false-alarm share over the matched twin windows; sign-flip test over the main sources with at least one fallen run (10000 permutations, seed 20261231)",
+      "controls": "per signal and environment control (E1, E2): the same difference, its own Holm family; tells whether a signal warns for operator errors only or for any fall",
+      "size_criterion": {
+        "value": 0.3,
+        "unit": "detection minus false alarm",
+        "status": "CONFIRMED",
+        "basis": "user decision 2026-12-30 (size 0.3 for both tracks), now on the detection scale of the complete-failure track"
+      },
+      "holm_families": {
+        "primary": "S1-S4 pooled over F1-F3 (4 comparisons)",
+        "controls": "S1-S4 x E1, E2 (8 comparisons)"
+      },
+      "verdict": "signal warns before the fall = Holm p < 0.05 and size >= criterion; otherwise no warning confirmed",
+      "boundary_sampling_check": {
+        "value": "per graded modification: fall share of the main modified runs within 0.3-0.7 and twins at most 0.1; outside that, the modification is reported as off-boundary and its detection results are descriptive only",
+        "status": "PROPOSED",
+        "basis": "user decision 2026-12-30: the fall-share difference is only a check of the boundary sampling; the bounds reuse the pilot rule's 0.3-0.7"
+      }
     },
     "complete_failure_track": {
       "primary": "per modification and detector (sim-fitted R4, R7): detection share on EMPTY_CLOSE or NO_REACH runs minus false-alarm share on GRASPED twins, paired by source (sign-flip test, 10000 permutations, seed 20261231)",
-      "size_criterion": {"value": 0.3, "unit": "detection minus false alarm", "status": "PROPOSED", "basis": "same scale as the fall track"},
+      "size_criterion": {
+        "value": 0.3,
+        "unit": "detection minus false alarm",
+        "status": "CONFIRMED",
+        "basis": "same scale as the fall track; user decision 2026-12-30"
+      },
       "holm_family": "C1, C2, C3 x R4, R7 (6 comparisons)",
       "verdict": "difference = Holm p < 0.05 and size >= criterion; otherwise no difference confirmed"
     },
-    "comparisons_total": 12
+    "comparisons_total": 18
   },
   "estimated_time": {
-    "value": "fall track: pilot 5 graded x 5 grid x 10 = 250 runs, main 5 x 20 x 4 + 20 W_real + 20 twins = 440 runs, about 8 s per run on one core (policy inference at about 55 steps/s, about 420 steps), 690 runs about 1.5 h on one core or about 30 min with 3 workers; complete-failure track: pilot 150, main 240 + 20 twins, about 1 s per run, under 10 min",
+    "value": "fall track: pilot 5 graded x 5 grid x 10 = 250 runs, main 5 x 20 x 4 = 400 runs + 20 twins = 420 runs, about 8 s per run on one core (policy inference at about 55 steps/s, about 420 steps), 670 runs about 1.5 h on one core or about 30 min with 3 workers, plus the signal computation (D windows) from saved trajectories; complete-failure track: pilot 150, main 240 + 20 twins, about 1 s per run, under 10 min",
     "status": "PROPOSED",
     "basis": "v1 throughput (55 steps/s per core) and the stage-0 run (30 fixed-pelvis replays in about 11 s without object); contacts with the handle will slow the fixed-pelvis replays (estimate)"
   },
   "limitations": [
     "Fall track: method B stands without squatting; falls are falls of a standing robot with replayed arms, not of the real squatting pick.",
-    "The real waist-pitch target is outside the joint range in about half of the pick frames and has the opposite sign of the measured angle; W_real therefore saturates at the joint limit, and why the real robot does not follow this target is unconfirmed.",
+    "W_real is held: the real waist-pitch target differs from the measured angle by an amount that follows the trunk lean (plan doc 14-4), so it reflects the real controller's PD set point under its own gains (estimate) and is not a target the simulated PD can reproduce.",
     "Simulation PD gains and the GR00T policy differ from the real GEAR-SONIC controller.",
     "Rigid handle instead of a deformable bag; contact labels and finger residuals are simulator quantities.",
-    "Counts follow the boundary sampling and say nothing about how often real failures happen."
+    "Counts follow the boundary sampling and say nothing about how often real failures happen.",
+    "The simulated GR00T observation uses an angular-velocity scale of 0.25 while the upstream runtime file paired with the Balance ONNX uses 0.5 (plan doc 14-5); until the user decides, fall-track results depend on this setting.",
+    "S1-S4 thresholds are fitted on simulated twins; their values do not transfer to the real robot, and S4 (D) and S3 may partly see the modification itself rather than an approaching fall (F1 changes arm velocities that enter D)."
+  ],
+  "decision_log": [
+    "2026-12-30: the user confirmed sources, pilot rule, F1 (1.0-3.0 rad, 1.5 Hz, 2 s, clipped at the joint limits), F2 (upper bound from the Balance policy's training command range if found in a config file, else 0.8-1.2 rad), F3, E1, E2, handle, C1-C3, labels, sim R4/R7 thresholds, size criterion 0.3; the height-command squat is left out of the main condition; the fall-track primary analysis changes to pre-fall signal detection",
+    "2026-12-30: W_real_waist_target held: waist channel check (plan doc 14-4) found the channel order and sign consistent; the waist-pitch target minus measured angle follows the trunk lean (about -1.0 x sin(trunk pitch) - 0.14 rad, per-episode r -0.85 to -0.93), consistent with a set-point offset of the real controller's PD under gravity load (estimate), so the real target depends on the real gains and has no meaning in the simulated PD",
+    "2026-12-30: F2 upper bound: no torso-command range found in the published GR00T files (decoupled_wbc control/main/teleop/configs/g1_gear_wbc.yaml pitch_cmd 0.0, sim2mujoco/resources/robots/g1/g1_gear_wbc.yaml rpy_cmd [0, 0, 0], keyboard steps of 10 deg in g1_gear_wbc_policy.py, no training config for the Balance ONNX), so the fallback 0.8-1.2 rad is used"
+  ],
+  "pending_before_freeze": [
+    "angular-velocity observation scale of simfail/controller.py (0.25, from the unused teleop/configs/g1_gear_wbc.yaml) versus 0.5 in the file the upstream runtime pairs with the Balance ONNX (plan doc 14-5); the user decides whether stage 1 runs with the current controller or a corrected one, and stage 0b is re-checked if it changes",
+    "PROPOSED values of the pre-fall signal analysis (analysis.fall_track)"
   ]
 }

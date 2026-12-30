@@ -12,15 +12,15 @@ CFG = json.loads(
 )
 
 
-def _proposed(node, path=""):
+def _status(node, status, path=""):
     if isinstance(node, dict):
-        if node.get("status") == "PROPOSED":
+        if node.get("status") == status:
             yield path, node
         for k, v in node.items():
-            yield from _proposed(v, f"{path}.{k}")
+            yield from _status(v, status, f"{path}.{k}")
     elif isinstance(node, list):
         for i, v in enumerate(node):
-            yield from _proposed(v, f"{path}[{i}]")
+            yield from _status(v, status, f"{path}[{i}]")
 
 
 def test_draft_validates_and_is_not_frozen():
@@ -28,8 +28,8 @@ def test_draft_validates_and_is_not_frozen():
     assert CFG["status"] == "DRAFT_PROPOSED_VALUES"
 
 
-def test_every_proposed_value_has_a_basis():
-    found = list(_proposed(CFG))
+def test_every_proposed_or_confirmed_value_has_a_basis():
+    found = list(_status(CFG, "PROPOSED")) + list(_status(CFG, "CONFIRMED"))
     assert found
     for path, node in found:
         assert node.get("basis"), path
@@ -41,7 +41,28 @@ def test_pinned_configs_match_files():
         assert hashlib.sha256((ROOT / pin["path"]).read_bytes()).hexdigest() == pin["sha256"]
 
 
+def test_confirmed_values_carry_the_decision_and_waist_condition_is_held():
+    for path, node in _status(CFG, "CONFIRMED"):
+        assert "2026-12-30" in node["basis"], path
+    held = {m["id"] for m in CFG["fall_track"]["held_modifications"]}
+    active = {m["id"] for m in CFG["fall_track"]["modifications"]}
+    assert held == {"W_real_waist_target"} and not held & active
+    assert CFG["pending_before_freeze"]
+
+
+def test_fall_track_primary_is_signal_detection():
+    fall = CFG["analysis"]["fall_track"]
+    assert set(fall["signals"]["value"]) == {
+        "S1_R5_tilt", "S2_pelvis_drop", "S3_tracking_departure", "S4_D"
+    }
+    assert "boundary_sampling_check" in fall
+    grid = CFG["fall_track"]["modifications"][1]["calibration_grid"]["value"]
+    assert min(grid) == 0.8 and max(grid) == 1.2
+
+
 def test_comparison_count_matches_holm_families():
-    fall = len(CFG["fall_track"]["modifications"]) + len(CFG["fall_track"]["environment_controls"])
+    signals = len(CFG["analysis"]["fall_track"]["signals"]["value"])
+    primary = signals
+    controls = signals * len(CFG["fall_track"]["environment_controls"])
     reach = len(CFG["complete_failure_track"]["modifications"]) * 2
-    assert CFG["analysis"]["comparisons_total"] == fall + reach == 12
+    assert CFG["analysis"]["comparisons_total"] == primary + controls + reach == 18
