@@ -38,7 +38,7 @@ class ProbeG1(ctl.BalancedG1):
         target = np.concatenate([lower, self.arm_target])
         d = self.d
         for _ in range(ctl.DECIMATION):
-            d.ctrl[self.ba] = ctl.KP * (target - d.qpos[self.bq]) - ctl.KD * d.qvel[self.bv]
+            d.ctrl[self.ba] = self.kp * (target - d.qpos[self.bq]) - ctl.KD * d.qvel[self.bv]
             if self.arm_gravity_comp:
                 d.ctrl[self.ba[15:]] += d.qfrc_bias[self.bv[15:]]
             d.ctrl[self.ha] = (

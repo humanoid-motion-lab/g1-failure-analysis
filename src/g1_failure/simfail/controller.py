@@ -42,6 +42,67 @@ DEFAULT_LOWER = np.array([-0.1, 0, 0, 0.3, -0.2, 0] * 2 + [0, 0, 0], float)
 REST_ARMS = np.array([0.3, 0.25, 0, 0.9, 0, 0, 0, 0.3, -0.25, 0, 0.9, 0, 0, 0], float)
 ANG_VEL_SCALE, DOF_VEL_SCALE, ACTION_SCALE = 0.25, 0.05, 0.25
 CMD_SCALE = np.array([2.0, 2.0, 0.25])
+KNEE = [BODY.index(f"{s}_knee_joint") for s in ("left", "right")]
+
+# Controller settings profiles. KP, ANG_VEL_SCALE and CMD_SCALE above stay the v1_legacy values so
+# that every v1 run reproduces; new runs pass profile="deploy".
+PROFILES = {
+    "v1_legacy": {
+        "ang_vel_scale": 0.25,
+        "cmd_scale": [2.0, 2.0, 0.25],
+        "knee_kp": 300.0,
+        "source": "upstream GR00T-WholeBodyControl 1e1ec4f decoupled_wbc/"
+        "control/main/teleop/configs/g1_gear_wbc.yaml (not read by the upstream runtime; "
+        "num_obs 570 fails its 516 assert); "
+        "used by every simfail run before 2026-12-30",
+    },
+    "deploy": {
+        "ang_vel_scale": 0.5,
+        "cmd_scale": [2.0, 2.0, 0.5],
+        "knee_kp": 200.0,
+        "source": "upstream GR00T-WholeBodyControl 1e1ec4f decoupled_wbc/"
+        "sim2mujoco/resources/robots/g1/g1_gear_wbc.yaml, the file the upstream runtime "
+        "pairs with the Balance/Walk ONNX "
+        "(configs.py wbc_model_path, g1_29dof_gear_wbc.yaml GEAR_WBC_CONFIG); knee 200 also in "
+        "g1_29dof_gear_wbc.yaml MOTOR_KP",
+    },
+}
+DEFAULT_PROFILE = "v1_legacy"
+
+
+def profile_gains(name=DEFAULT_PROFILE):
+    """(kp over the 29 body joints, angular-velocity scale, command scale) of a profile."""
+    p = PROFILES[name]
+    kp = KP.copy()
+    kp[KNEE] = p["knee_kp"]
+    return kp, float(p["ang_vel_scale"]), np.array(p["cmd_scale"], float)
+
+
+def yaml_profile_values(text):
+    """ang_vel_scale, cmd_scale and left-knee kp of an upstream g1_gear_wbc.yaml (no yaml lib)."""
+    import re
+
+    ang = float(re.search(r"^ang_vel_scale:\s*([-\d.]+)", text, re.M).group(1))
+    cmd = re.search(r"^cmd_scale:\s*\[([^\]]*)\]", text, re.M).group(1)
+    cmd = [float(x) for x in cmd.split(",")]
+    kps = re.search(r"^kps:\s*\[([^\]]*)\]", text, re.M | re.S).group(1)
+    kps = [float(x) for x in re.findall(r"[-\d.]+", re.sub(r"#[^\n]*", "", kps))]
+    return {"ang_vel_scale": ang, "cmd_scale": cmd, "knee_kp": kps[3]}
+
+
+def check_profile_yaml(name, text):
+    """Raise if the upstream yaml text does not give the values of profile `name`."""
+    got, want = yaml_profile_values(text), PROFILES[name]
+    for k in ("ang_vel_scale", "cmd_scale", "knee_kp"):
+        if not np.allclose(got[k], want[k]):
+            raise ValueError(f"profile {name}: {k} {got[k]} in the yaml, {want[k]} in PROFILES")
+
+
+def profile_record(name=DEFAULT_PROFILE):
+    """What run.json stores about the controller profile."""
+    return {"name": name, **PROFILES[name]}
+
+
 PHYS_DT, DECIMATION = 0.002, 10  # 50 Hz policy
 HAND_KP, HAND_KD = 3.0, 0.05
 OBS_DIM, HISTORY = 86, 6
@@ -78,7 +139,7 @@ def build_model(scene, edit=None):
 
 
 class BalancedG1:
-    def __init__(self, model, policy_dir, arm_gravity_comp=True):
+    def __init__(self, model, policy_dir, arm_gravity_comp=True, profile=DEFAULT_PROFILE):
         import mujoco
         import onnxruntime as ort
 
@@ -104,6 +165,8 @@ class BalancedG1:
             for k in ("Balance", "Walk")
         }
         self.arm_gravity_comp = arm_gravity_comp
+        self.profile = profile
+        self.kp, self.ang_vel_scale, self.cmd_scale = profile_gains(profile)
         self.reset()
 
     def reset(self, pelvis_z=0.793):
@@ -128,10 +191,10 @@ class BalancedG1:
         pad = np.zeros(29)
         pad[:15] = DEFAULT_LOWER
         o = np.zeros(OBS_DIM)
-        o[0:3] = self.cmd * CMD_SCALE
+        o[0:3] = self.cmd * self.cmd_scale
         o[3] = self.height
         o[4:7] = self.rpy
-        o[7:10] = d.qvel[3:6] * ANG_VEL_SCALE
+        o[7:10] = d.qvel[3:6] * self.ang_vel_scale
         o[10:13] = gravity_in_body(d.qpos[3:7])
         o[13:42] = d.qpos[self.bq] - pad
         o[42:71] = d.qvel[self.bv] * DOF_VEL_SCALE
@@ -147,7 +210,7 @@ class BalancedG1:
         target = np.concatenate([self.action * ACTION_SCALE + DEFAULT_LOWER, self.arm_target])
         d = self.d
         for _ in range(DECIMATION):
-            d.ctrl[self.ba] = KP * (target - d.qpos[self.bq]) - KD * d.qvel[self.bv]
+            d.ctrl[self.ba] = self.kp * (target - d.qpos[self.bq]) - KD * d.qvel[self.bv]
             if self.arm_gravity_comp:
                 d.ctrl[self.ba[15:]] += d.qfrc_bias[self.bv[15:]]
             d.ctrl[self.ha] = (

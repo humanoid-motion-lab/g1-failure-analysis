@@ -83,14 +83,14 @@ def _edit(palm):
 class FreeG1:
     """Free-floating G1 on the floor; either own torque PD on all joints or the GR00T policy."""
 
-    def __init__(self, scene, palm, gravity_comp, policy_dir=None):
+    def __init__(self, scene, palm, gravity_comp, policy_dir=None, profile=ctl.DEFAULT_PROFILE):
         import mujoco
 
         self.mj = mujoco
         self.m = m = ctl.build_model(scene, _edit(palm))
         self.policy = None
         if policy_dir is not None:
-            self.policy = ctl.BalancedG1(m, policy_dir)
+            self.policy = ctl.BalancedG1(m, policy_dir, profile=profile)
             self.d = self.policy.d
         else:
             self.d = mujoco.MjData(m)
@@ -101,7 +101,8 @@ class FreeG1:
         self.vadr = np.array([m.jnt_dofadr[j] for j in jid])
         by_joint = {int(m.actuator_trnid[i, 0]): i for i in range(m.nu)}
         self.act = np.array([by_joint[j] for j in jid])
-        self.kp = np.concatenate([ctl.KP, np.full(14, ctl.HAND_KP)])
+        self.profile = profile
+        self.kp = np.concatenate([ctl.profile_gains(profile)[0], np.full(14, ctl.HAND_KP)])
         self.kd = np.concatenate([ctl.KD, np.full(14, ctl.HAND_KD)])
         groups = {"waist": ctl.WAIST, "arms": ctl.arm("left") + ctl.arm("right"), "legs": ctl.LEGS}
         comp = {n for g in gravity_comp for n in groups[g]}
@@ -241,10 +242,20 @@ def run(config_path, output_root, command, lockfile):
         m["episode_index"]: m
         for m in map(json.loads, (root / "meta" / "episodes.jsonl").read_text().splitlines())
     }
+    prof = c.get("controller_profile", {}).get("name", ctl.DEFAULT_PROFILE)
+    prof_src = c.get("controller_profile", {}).get("source_yaml")
+    if prof_src is not None:
+        if sha256(prof_src["path"]) != prof_src["sha256"]:
+            raise ValueError("controller profile yaml SHA-256 differs")
+        ctl.check_profile_yaml(
+            prof, Path(prof_src["path"]).expanduser().read_text(encoding="utf-8")
+        )
     gc = c0["controller"]["gravity_compensation"]
     sims = {
-        "leg_state_pd": FreeG1(c["scene"]["path"], c0["palm_point"], gc),
-        "balance_policy": FreeG1(c["scene"]["path"], c0["palm_point"], gc, policy_dir=pdir),
+        "leg_state_pd": FreeG1(c["scene"]["path"], c0["palm_point"], gc, profile=prof),
+        "balance_policy": FreeG1(
+            c["scene"]["path"], c0["palm_point"], gc, policy_dir=pdir, profile=prof
+        ),
     }
     idx = s0.name_index(names, sims["leg_state_pd"].names)
     import pyarrow.parquet as pq
@@ -294,6 +305,7 @@ def run(config_path, output_root, command, lockfile):
                 }
             )
     summary = {
+        "controller_profile": ctl.profile_record(prof),
         "sources_n": len(sources),
         "gate_min_standing": c["gate"]["min_standing"],
         "methods": {},
@@ -382,6 +394,12 @@ def run(config_path, output_root, command, lockfile):
                 "version": "stage-0 config",
                 "sha256": c["stage0_config"]["sha256"],
             },
+            {
+                "source": "controller profile {name}: ang_vel_scale {ang_vel_scale}, cmd_scale "
+                "{cmd_scale}, knee_kp {knee_kp}; {source}".format(**ctl.profile_record(prof)),
+                "version": prof,
+                "sha256": prof_src["sha256"] if prof_src else sha256(Path(ctl.__file__)),
+            },
         ],
         "config": {"path": str(config_path), "sha256": sha256(config_path)},
         "command": [sys.executable, "-m", "g1_failure.simfail.replay_stage0b", *command],
@@ -392,7 +410,7 @@ def run(config_path, output_root, command, lockfile):
         },
         "results": {
             "status": "PASS" if all(ok for _, ok, _ in tests) else "FAIL",
-            "summary": "stage-0b fall gate (unmodified replay stays up): "
+            "summary": f"controller profile {prof}; stage-0b fall gate (unmodified replay stays up): "
             + ", ".join(
                 f"{k} {v['standing']}/{v['n']} standing ({'pass' if v['pass'] else 'fail'})"
                 for k, v in summary["methods"].items()

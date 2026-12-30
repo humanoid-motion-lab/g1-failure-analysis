@@ -4,59 +4,185 @@
   "title": "Real action replay, stage 0b (free pelvis, fall gate) config",
   "type": "object",
   "required": [
-    "schema_version", "analysis_id", "run_label", "data_category", "provenance", "status",
-    "description", "plan_doc", "stage0_config", "scene", "balance_policy_dir",
-    "balance_policy_sha256", "methods", "settle_s", "fall", "v1_fall_rule_recorded", "gate",
-    "palm_frame", "limitations"
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "data_category",
+    "provenance",
+    "status",
+    "description",
+    "plan_doc",
+    "stage0_config",
+    "scene",
+    "balance_policy_dir",
+    "balance_policy_sha256",
+    "methods",
+    "settle_s",
+    "fall",
+    "v1_fall_rule_recorded",
+    "gate",
+    "palm_frame",
+    "limitations"
   ],
   "properties": {
-    "schema_version": {"const": "0.1.0"},
-    "analysis_id": {"const": "A06"},
-    "run_label": {"type": "string", "minLength": 1},
-    "data_category": {"enum": ["UNKNOWN"]},
-    "provenance": {"const": "simulated"},
-    "status": {"const": "FROZEN"},
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "analysis_id": {
+      "const": "A06"
+    },
+    "run_label": {
+      "type": "string",
+      "minLength": 1
+    },
+    "data_category": {
+      "enum": [
+        "UNKNOWN"
+      ]
+    },
+    "provenance": {
+      "const": "simulated"
+    },
+    "status": {
+      "const": "FROZEN"
+    },
     "stage0_config": {
       "type": "object",
-      "required": ["path", "sha256"],
-      "properties": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
     },
     "scene": {
       "type": "object",
-      "required": ["path", "source", "version", "sha256"],
-      "properties": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+      "required": [
+        "path",
+        "source",
+        "version",
+        "sha256"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
     },
-    "balance_policy_dir": {"type": "string"},
+    "balance_policy_dir": {
+      "type": "string"
+    },
     "balance_policy_sha256": {
       "type": "object",
-      "required": ["Balance", "Walk"],
-      "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      "required": [
+        "Balance",
+        "Walk"
+      ],
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
     },
     "methods": {
       "type": "object",
-      "required": ["leg_state_pd", "balance_policy"],
-      "properties": {"leg_state_pd": {"type": "string"}, "balance_policy": {"type": "string"}},
+      "required": [
+        "leg_state_pd",
+        "balance_policy"
+      ],
+      "properties": {
+        "leg_state_pd": {
+          "type": "string"
+        },
+        "balance_policy": {
+          "type": "string"
+        }
+      },
       "additionalProperties": false
     },
-    "settle_s": {"type": "number", "minimum": 0},
+    "settle_s": {
+      "type": "number",
+      "minimum": 0
+    },
     "fall": {
       "type": "object",
-      "required": ["rule", "min_pelvis_z_m", "sustain_frames"],
+      "required": [
+        "rule",
+        "min_pelvis_z_m",
+        "sustain_frames"
+      ],
       "properties": {
-        "min_pelvis_z_m": {"type": "number", "exclusiveMinimum": 0},
-        "sustain_frames": {"type": "integer", "minimum": 1}
+        "min_pelvis_z_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sustain_frames": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "v1_fall_rule_recorded": {
       "type": "object",
-      "required": ["pelvis_z_m", "tilt_deg"]
+      "required": [
+        "pelvis_z_m",
+        "tilt_deg"
+      ]
     },
     "gate": {
       "type": "object",
-      "required": ["metric", "min_standing"],
-      "properties": {"min_standing": {"type": "integer", "minimum": 1}}
+      "required": [
+        "metric",
+        "min_standing"
+      ],
+      "properties": {
+        "min_standing": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
     },
-    "palm_frame": {"const": "pelvis"},
-    "limitations": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+    "palm_frame": {
+      "const": "pelvis"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "controller_profile": {
+      "type": "object",
+      "required": [
+        "name",
+        "source_yaml"
+      ],
+      "properties": {
+        "name": {
+          "enum": [
+            "v1_legacy",
+            "deploy"
+          ]
+        },
+        "source_yaml": {
+          "type": "object",
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    }
   }
 }
