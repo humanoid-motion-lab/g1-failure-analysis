@@ -26,7 +26,7 @@
       "config_version": 3,
       "status": "DRAFT_PROPOSED_VALUES",
       "date": "2026-12-30",
-      "reason": "complete-failure track only: the v2 pilot twins were GRASPED 0/40 because the palm body (left_wrist_yaw_link) struck the free handle 0.6-1.6 s before the close frame and knocked it off the pedestal (exploratory diagnosis, 5 pilot sources, no run.json); v3 holds the handle on the pedestal until the hand-close command and adds a floor under the pedestal. The fall track, its runs and its results are unchanged and not re-run."
+      "reason": "complete-failure track only: the v2 pilot twins were GRASPED 0/40 because the palm body (left_wrist_yaw_link) struck the free handle 0.6-1.6 s before the close frame and knocked it off the pedestal (exploratory diagnosis, 5 pilot sources, no run.json); v3 holds the handle on the pedestal until the hand-close command and adds a floor under the pedestal. The fall track, its runs and its results are unchanged and not re-run. Revision 2 (2026-12-30): placement offset along the palm normal, 0.10 m floor, handle velocities recorded, pass criteria fixed before the probe."
     }
   ],
   "analysis_id": "A06",
@@ -300,7 +300,7 @@
       "status": "DRAFT_PROPOSED",
       "basis": "plan section 8 item 2 (rigid handle replaces the bag); size near a bag knot; mass below the v1 box (1 kg) because the grasp is one-handed; user decision 2026-12-30; v3 draft 2026-12-30 (user): hold on the pedestal (weld or kinematic) and release at the hand-close command; kinematic chosen because it is exact (a weld constraint is soft)"
     },
-    "placement": "handle centre at the palm point of the unmodified replay at its hand-close frame (A03 criterion-B style closure of teleop.left_hand_joints, longest debounced closure with its edge in the pick phase); the handle collides with the left palm and finger geoms and the pedestal only (unchanged in v3; the placement replay holds the handle too)",
+    "placement": "v3 draft revision 2 (2026-12-30, user): handle centre = palm point of the noiseless unmodified replay at the close frame + n x (palm body half thickness + handle radius + 0.01 m); n = the palm normal on the finger-wrapping side: the thinnest axis of the palm collision geom's geom-frame bounding box (left_wrist_yaw_link, contype 1, nearest the palm point), signed so that closing the fingers (open = the pick-start finger angles, closed = the v2 closed-finger median) moves the thumb/index/middle tips toward it; half thickness and radius are read from the MuJoCo model and written to run.json. Revision 1 (palm point itself) gave GRASPED 0/3 in probe 380f6927.",
     "modifications": [
       {
         "id": "C1_under_reach",
@@ -381,9 +381,14 @@
       "basis": "user v3 instruction 2026-12-30: release at the hand-close command frame"
     },
     "floor": {
-      "value": "thin static box (half-size 1.0 x 1.0 x 0.01 m, mocap) whose top is at the pedestal bottom (handle centre z - 0.015 - 0.02 m); collides with the handle only (contype 4, conaffinity 0), never with the robot",
+      "value": "static box (half-size 1.0 x 1.0 x 0.05 m, i.e. 0.10 m thick, mocap) whose top is at the pedestal bottom (handle centre z - 0.015 - 0.02 m); collides with the handle only (contype 4, conaffinity 0), never with the robot",
       "status": "DRAFT_PROPOSED",
-      "basis": "user v3 instruction 2026-12-30: a dropped handle must not keep falling (the fixed-pelvis replay has no floor)"
+      "basis": "user v3 instruction 2026-12-30: a dropped handle must not keep falling (the fixed-pelvis replay has no floor); revision 2: 0.10 m thick (user), the 0.01 m floor was crossed in probe 380f6927"
+    },
+    "recorded_v3": {
+      "value": "handle linear (world) and angular (local) velocity every frame (free-joint qvel), and the minimum handle centre height minus the floor top; floor penetration = handle centre below the floor top at any frame",
+      "status": "DRAFT_PROPOSED",
+      "basis": "user 2026-12-30"
     }
   },
   "analysis": {
@@ -500,7 +505,15 @@
       "twins_per_source": 1,
       "twin": "k = 0 of the v2 twin rule (rng [20261231, episode, 0])",
       "question": "does the unmodified twin end GRASPED under the v3 handle rule?",
-      "writes": "outputs/A06/<time>-real-action-replay-stage1-v3-probe-<id>/ with run.json; exploratory, not a pilot, no thresholds"
+      "writes": "outputs/A06/<time>-real-action-replay-stage1-v3-probe-<id>/ with run.json; exploratory, not a pilot, no thresholds",
+      "pass_criteria": {
+        "min_grasped": 2,
+        "max_floor_penetrations": 0,
+        "note": "fixed before the probe run (user 2026-12-30); passing does not freeze v3"
+      },
+      "history": [
+        "revision 1 probe 380f6927: GRASPED 0/3 (palm body occupied the handle spot)"
+      ]
     },
     "status": "DRAFT_PROPOSED",
     "basis": "user v3 instruction 2026-12-30: check GRASPED on 3 sources x 1 twin first, report, then ask whether to freeze v3"

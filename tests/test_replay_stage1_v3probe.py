@@ -18,6 +18,7 @@ def test_floor_top_is_the_pedestal_bottom():
     hz = 0.4
     top = p3.floor_centre_z(hz) + p3.FLOOR_HALF[2]
     assert abs(top - (hz - 0.015 - 0.02)) < 1e-12
+    assert abs(2 * p3.FLOOR_HALF[2] - 0.10) < 1e-12
 
 
 def test_v3_draft_config_is_valid_and_not_frozen():
@@ -26,3 +27,5 @@ def test_v3_draft_config_is_valid_and_not_frozen():
     assert c["config_version"] == 3 and c["status"] != "FROZEN"
     assert c["v3_probe"]["value"]["sources"] == c["sources"]["pilot"]["value"]["episodes"][:3]
     assert c["revision_history"][-2]["sha256"].startswith("e337e264")
+    crit = c["v3_probe"]["value"]["pass_criteria"]
+    assert crit["min_grasped"] == 2 and crit["max_floor_penetrations"] == 0

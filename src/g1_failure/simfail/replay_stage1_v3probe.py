@@ -34,7 +34,71 @@ from g1_failure.simfail.generate import git, sha256
 from g1_failure.validation import validate
 
 DEFAULT_CONFIG = Path("configs/real_action_replay_stage1_v3_draft.json")
-FLOOR_HALF = (1.0, 1.0, 0.01)
+FLOOR_HALF = (1.0, 1.0, 0.05)  # 0.10 m thick (v3 draft revision 2)
+PALM_GEOM_BODY = "left_wrist_yaw_link"
+CLEARANCE_M = 0.01
+FINGERTIPS = ("left_hand_thumb_2_link", "left_hand_index_1_link", "left_hand_middle_1_link")
+
+
+def palm_geometry(m):
+    """Thickness axis and half thickness of the palm collision geom read from the model: the
+    collision geom (contype 1) of the palm body nearest the palm point; its geom-frame bounding
+    box (geom_aabb) half extents; the thinnest local axis expressed in the body frame."""
+    import mujoco
+
+    b = m.body(PALM_GEOM_BODY).id
+    site = m.site_pos[m.site("palm_point").id]
+    cand = [g for g in range(m.ngeom) if m.geom_bodyid[g] == b and m.geom_contype[g] == 1]
+    g = min(cand, key=lambda i: float(np.linalg.norm(m.geom_pos[i] - site)))
+    half = np.asarray(m.geom_aabb[g][3:], float)
+    ax = int(np.argmin(half))
+    rot = np.zeros(9)
+    mujoco.mju_quat2Mat(rot, m.geom_quat[g])
+    axis_body = rot.reshape(3, 3)[:, ax]
+    return {
+        "geom_id": int(g),
+        "geom_name": m.geom(g).name or f"geom {g}",
+        "aabb_half_extents_m": [round(float(x), 6) for x in half],
+        "thickness_axis_local": ax,
+        "half_thickness_m": float(half[ax]),
+        "axis_body": [float(x) for x in axis_body],
+    }
+
+
+def wrap_sign(sim, q, open_f, closed_f, r4_joints, axis_body):
+    """+1 if closing the fingers moves the fingertips along +axis (palm body frame), else -1:
+    the 'finger-wrapping side' of the palm normal, from the model kinematics."""
+    import mujoco
+
+    m, k = sim.m, sim.kin
+    b = m.body(PALM_GEOM_BODY).id
+    tips = [m.body(n).id for n in FINGERTIPS]
+
+    def tip_mean(f):
+        qq = q.copy()
+        qq[r4_joints] = f
+        k.qpos[sim.qadr] = qq
+        mujoco.mj_kinematics(m, k)
+        rot = k.xmat[b].reshape(3, 3)
+        return np.mean([rot.T @ (k.xpos[i] - k.xpos[b]) for i in tips], axis=0)
+
+    d = float((tip_mean(closed_f) - tip_mean(open_f)) @ np.asarray(axis_body))
+    return (1 if d > 0 else -1), d
+
+
+def placement(sim, q_close, palm_close, normal_sign, geom, handle_r):
+    """Handle centre = palm point + n (half thickness + handle radius + clearance), n = the palm
+    normal on the finger-wrapping side in world coordinates at the close frame."""
+    import mujoco
+
+    k, m = sim.kin, sim.m
+    k.qpos[sim.qadr] = q_close
+    mujoco.mj_kinematics(m, k)
+    rot = k.xmat[m.body(PALM_GEOM_BODY).id].reshape(3, 3)
+    n = normal_sign * (rot @ np.asarray(geom["axis_body"]))
+    n /= np.linalg.norm(n)
+    off = geom["half_thickness_m"] + handle_r + CLEARANCE_M
+    return np.asarray(palm_close) + n * off, n, off
 
 
 def release_step(n_settle, cf, b0, lag, shift=0):
@@ -88,12 +152,13 @@ class GraspSimV3(s1.GraspSim):
         self.hold = None
         self.pre_touch = 0
         self.pre_bodies = set()
+        self.vel = []
 
     def place(self, pos):
         super().place(pos)
         self.hold = self.d.qpos[self.hq : self.hq + 7].copy()
         self.d.mocap_pos[self.floor] = [pos[0], pos[1], floor_centre_z(pos[2])]
-        self.steps, self.pre_touch, self.pre_bodies = 0, 0, set()
+        self.steps, self.pre_touch, self.pre_bodies, self.vel = 0, 0, set(), []
         self.mj.mj_forward(self.m, self.d)
 
     def held(self):
@@ -116,6 +181,7 @@ class GraspSimV3(s1.GraspSim):
             self.pre_touch = max(self.pre_touch, n)
             if n:
                 self.pre_bodies |= self._touch_names()
+        self.vel.append(d.qvel[self.hv : self.hv + 6].copy())  # linear (world), angular (local)
         self.steps += 1
 
     def _touch_names(self):
@@ -155,6 +221,11 @@ def probe_source(sim, src, init, offset, fps, lag, settle_s, ik, r4_joints):
     dist = float(np.linalg.norm(r["palm"][ci] - src["handle"]))
     lift = float(r["handle"][-1][2] - src["handle"][2])
     moved_before = float(np.max(np.linalg.norm(r["handle"][:ci] - src["handle"], axis=1)))
+    vel = np.array(sim.vel[-len(r["handle"]) :])
+    floor_top = src["handle"][2] - s1.GraspSim.HANDLE_R - 2 * s1.GraspSim.PED_HALF_Z
+    below = float(np.min(r["handle"][:, 2]) - floor_top)
+    lin = np.linalg.norm(vel[:, :3], axis=1)
+    ang = np.linalg.norm(vel[:, 3:], axis=1)
     return {
         "label": s1.grasp_label(r["touch"], frac, dist, lift, ci, fps),
         "palm_handle_dist_close_m": round(dist, 4),
@@ -166,6 +237,12 @@ def probe_source(sim, src, init, offset, fps, lag, settle_s, ik, r4_joints):
         "handle_end_z_minus_start_m": round(lift, 4),
         "R4": s1.r4_value(res_f, ci, fps),
         "R7": s1.r7_value(res_f, ci),
+        "handle_min_z_minus_floor_top_m": round(below, 4),
+        "floor_penetration": below < 0,
+        "max_lin_speed_after_release_mps": round(float(lin[ci:].max()), 3),
+        "max_ang_speed_after_release_radps": round(float(ang[ci:].max()), 2),
+        "_vel": vel,
+        "_handle": r["handle"],
     }
 
 
@@ -205,6 +282,9 @@ def run(config_path, output_root, command, lockfile):
     r4_joints = np.array([sim.names.index(names[i]) for i in c0["left_finger_joints"]])
     fps, lag = c0["fps"], c0["lag_frames"]
 
+    geom = palm_geometry(sim.m)
+    handle_r = float(sim.m.geom_size[sim.hg][0])
+    place_rec, arrays = {}, {}
     rows, t0 = [], time.perf_counter()
     for e in sources:
         src = s1._source_data(root, sums, meta, idx, c0, e)
@@ -217,25 +297,54 @@ def run(config_path, output_root, command, lockfile):
             zero, zero, c0["ik"],
         )  # fmt: skip
         ci = src["cf"] - (src["b0"] + lag)
-        src["handle"] = r["palm"][ci].copy()
         st = src["state"]
         src["open_f"] = st[src["b0"]][r4_joints]
         a, b = (int(round(s * fps)) for s in s1.R4_WINDOW_S)
         src["closed_f"] = np.median(st[src["cf"] + a : src["cf"] + b][:, r4_joints], axis=0)
+        sign, sdot = wrap_sign(
+            sim, r["q"][ci], src["open_f"], src["closed_f"], r4_joints, geom["axis_body"]
+        )
+        pos, n, off = placement(sim, r["q"][ci], r["palm"][ci], sign, geom, handle_r)
+        src["handle"] = pos
+        place_rec[e] = {
+            "palm_point_close": [round(float(x), 5) for x in r["palm"][ci]],
+            "normal_world": [round(float(x), 5) for x in n],
+            "wrap_sign": sign,
+            "wrap_tip_displacement_m": round(sdot, 5),
+            "offset_m": round(off, 5),
+            "handle_centre": [round(float(x), 5) for x in pos],
+        }
         init, offset = s1.twin_noise(e, 0)
         res = probe_source(sim, src, init, offset, fps, lag, c0["settle_s"], c0["ik"], r4_joints)
+        arrays[f"vel_{e}"] = res.pop("_vel")
+        arrays[f"handle_{e}"] = res.pop("_handle")
         rows.append({"source": e, "twin_k": 0, **res})
     wall = time.perf_counter() - t0
 
     labels = {}
     for r in rows:
         labels[r["label"]] = labels.get(r["label"], 0) + 1
+    crit = c["v3_probe"]["value"]["pass_criteria"]
+    n_pen = sum(r["floor_penetration"] for r in rows)
+    passed = (
+        labels.get("GRASPED", 0) >= crit["min_grasped"] and n_pen <= crit["max_floor_penetrations"]
+    )
     summary = {
         "question": probe["question"],
+        "pass_criteria": crit,
+        "floor_penetrations": n_pen,
+        "probe_passed": passed,
+        "placement_rule": {
+            "palm_geom": geom,
+            "handle_radius_m": handle_r,
+            "clearance_m": CLEARANCE_M,
+            "floor_half_size_m": list(FLOOR_HALF),
+            "per_source": place_rec,
+        },
         "labels": labels,
         "grasped": labels.get("GRASPED", 0),
         "n": len(rows),
-        "headline": f"v3 probe: GRASPED {labels.get('GRASPED', 0)}/{len(rows)} twins ({labels})",
+        "headline": f"v3 probe: GRASPED {labels.get('GRASPED', 0)}/{len(rows)} twins ({labels}), floor penetrations {n_pen}, pass criteria {'met' if passed else 'not met'}",  # noqa: E501
         "wall_seconds": round(wall, 1),
         "controller_profile": ctl.profile_record(prof),
     }
@@ -247,6 +356,7 @@ def run(config_path, output_root, command, lockfile):
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
+    np.savez_compressed(out / "handle_velocity.npz", **arrays)
     (out / "summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
@@ -260,6 +370,20 @@ def run(config_path, output_root, command, lockfile):
             "probe sources = first 3 pilot sources, reference split only",
             len(rows) == 3,
             str(sources),
+        ),
+        (
+            "placement geometry read from the MuJoCo model",
+            geom["half_thickness_m"] > 0 and handle_r > 0,
+            f"palm geom {geom['geom_name']} half extents {geom['aabb_half_extents_m']} m, half thickness "  # noqa: E501
+            f"{geom['half_thickness_m']:.5f} m along body axis {[round(x, 4) for x in geom['axis_body']]}; "  # noqa: E501
+            f"handle radius {handle_r:.4f} m; clearance {CLEARANCE_M} m; offset "
+            f"{geom['half_thickness_m'] + handle_r + CLEARANCE_M:.5f} m; wrap sign per source "
+            f"{ {e: v['wrap_sign'] for e, v in place_rec.items()} }; floor half size {list(FLOOR_HALF)} m",  # noqa: E501
+        ),
+        (
+            f"pass criterion fixed in the config before the run: GRASPED >= {crit['min_grasped']} of 3 and floor penetrations <= {crit['max_floor_penetrations']}",  # noqa: E501
+            passed,
+            f"GRASPED {labels.get('GRASPED', 0)}, penetrations {n_pen}",
         ),
         (
             "handle did not move before release (kinematic hold)",
