@@ -2,6 +2,7 @@
 """A04 results summary: five overview figures and one HTML page from existing run files.
 
 Usage: python -m g1_failure.graph.results_summary [--outputs <outputs root>] [--a07-outputs <root>]
+       [--stage1-outputs <root of the real-action replay runs, A06>]
 
 No new statistics: every number comes from an existing run file listed in SOURCES (plus the
 episode signals for the drawn tracking-error traces of figure 2, and episodes.jsonl phase
@@ -27,6 +28,7 @@ import numpy as np
 from g1_failure.graph import failure_relations as fr
 from g1_failure.graph import p1_order_checks as po
 from g1_failure.graph import readable_figures as rf
+from g1_failure.graph import stage1_replay_summary as s1s
 from g1_failure.reference import data
 
 plt = rf.plt
@@ -1650,6 +1652,8 @@ def _html(ctx, embed):
         "시점을 맞춘 성공 비교에서도 튼튼한 차이는 없었다(약한 후보 1칸).",
         "A07(실제 관절 속도, 추종 오차와 다른 신호): 관절 움직임의 관계는 진짜이고 URDF상 가까운 관절일수록 더 같이 움직이지만, "
         "삼각형 균형으로는 구조를 말할 수 없고 협응 이탈 점수의 실패 검출 여부는 아직 모른다.",
+        "실측 재생 1단계(시뮬): 실측 동작을 밀어서 넘어뜨린 경우 몸통 기울기·골반 높이·하체 추종 이탈·협응 이탈 D 모두 넘어지기 전에 경보했다. "
+        "조작자 실수형 수정은 넘어지지 않거나 경계 밖이었고, 손잡이 쥐기 트랙은 배치 문제로 멈췄다.",
     ]
     parts = [
         "<!DOCTYPE html><html lang='ko'><head><meta charset='utf-8'>",
@@ -1718,6 +1722,7 @@ def _html(ctx, embed):
             "<p class='src'>출처 run: " + ", ".join(html.escape(SOURCES[x]) for x in srcs) + "</p>"
         )
     parts.append(_a07_html(ctx, embed))
+    parts.append(s1s.stage1_html(ctx, embed))
     parts.append(
         "<h2>용어</h2><dl>"
         + "".join(f"<dt>{html.escape(a)}</dt><dd>{html.escape(b)}</dd>" for a, b in GLOSSARY)
@@ -1730,7 +1735,8 @@ def _html(ctx, embed):
         "<li>유도 실패(81–117번)와 정상은 세션이 달라 세션 차이가 남는다. 실패는 늘 재파지보다 먼저 온다."
         "</li><li>토크·접촉력·무게중심 근거가 없어 원인은 미확정이다.</li>"
         "<li>시뮬 절은 합성 실패이며 실제 실패 근거로 쓰지 않는다. 시뮬 라벨 일부는 비교에 쓴 신호와 같은 사건으로 정해졌다.</li>"
-        "<li>A07: POSE 모드라 관절 움직임 관계는 조작자 시연 패턴과 제어기를 함께 반영한다. 인과로 읽지 않는다. 속도는 위치 미분값이다.</li></ul></div></body></html>"
+        "<li>A07: POSE 모드라 관절 움직임 관계는 조작자 시연 패턴과 제어기를 함께 반영한다. 인과로 읽지 않는다. 속도는 위치 미분값이다.</li>"
+        "<li>실측 재생 1단계: 시뮬 결과이며 실로봇 근거가 아니다(절 안 ⑤ 참고).</li></ul></div></body></html>"
     )
     return "\n".join(parts)
 
@@ -1772,10 +1778,18 @@ def main(argv):
     a07_root = root
     if "--a07-outputs" in argv:
         a07_root = Path(argv[argv.index("--a07-outputs") + 1]).expanduser()
+    s1_root = root
+    if "--stage1-outputs" in argv:
+        s1_root = Path(argv[argv.index("--stage1-outputs") + 1]).expanduser()
     ctx = Ctx()
     ctx.src = {k: root / v for k, v in SOURCES.items()}
     ctx.a07 = {k: a07_root / v for k, v in A07_SOURCES.items()}
-    missing = [str(p) for p in [*ctx.src.values(), *ctx.a07.values()] if not p.is_dir()]
+    ctx.stage1 = {k: s1_root / v for k, v in s1s.STAGE1_SOURCES.items()}
+    missing = [
+        str(p)
+        for p in [*ctx.src.values(), *ctx.a07.values(), *ctx.stage1.values()]
+        if not p.is_dir()
+    ]
     if missing:
         print("missing run folders:", *missing, sep="\n  ")
         return 2
@@ -1784,7 +1798,7 @@ def main(argv):
     ctx.out.mkdir(parents=True, exist_ok=False)
     ctx.written, ctx.inputs, ctx.checks, ctx.facts = [], {}, [], {}
     rf.base._font()
-    for f in (fig1, fig2, fig3, fig4, fig5, fig9, fig6, fig7, fig8, a07):
+    for f in (fig1, fig2, fig3, fig4, fig5, fig9, fig6, fig7, fig8, a07, s1s.stage1):
         f(ctx)
     page(ctx)
     sha, dirty = rf.git_commit()
