@@ -22,9 +22,9 @@ def test_frozen_config_sha_is_checked(tmp_path):
         s1.check_config_sha(changed)
 
 
-def test_main_phase_is_refused():
-    with pytest.raises(ValueError, match="only the pilot phase"):
-        s1.run(CONFIG, "unused", [], "uv.lock", phase="main")
+def test_unknown_phase_is_refused():
+    with pytest.raises(ValueError, match="unknown phase"):
+        s1.run(CONFIG, "unused", [], "uv.lock", phase="other")
 
 
 def test_provenance_records_config_commit_and_deploy_profile():

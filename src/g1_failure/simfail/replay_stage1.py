@@ -5,8 +5,8 @@ Usage: python -m g1_failure.simfail.replay_stage1 --phase pilot
        [--config configs/real_action_replay_stage1_prereg.json] [--output-root outputs]
        [--lockfile uv.lock] [--workers 1]
 
-Only the pilot phase is implemented. The main phase (30 main sources) waits for the user's
-approval of the pilot results and is refused here.
+The main phase (30 main sources, fall track) is in replay_stage1_main; its rules were fixed and
+committed before it ran.
 
 Before anything runs, the config SHA-256 must equal EXPECTED_CONFIG_SHA256 (the frozen v2
 config); every pinned config, model, policy, profile yaml and episode file is checked too.
@@ -706,10 +706,12 @@ def _source_data(root, sums, meta, idx, c0, e):
 
 
 def run(config_path, output_root, command, lockfile, workers=1, phase="pilot"):
+    if phase == "main":  # rules fixed in replay_stage1_main before the main run
+        from g1_failure.simfail import replay_stage1_main
+
+        return replay_stage1_main.run_main(config_path, output_root, command, lockfile, workers)
     if phase != "pilot":
-        raise ValueError(
-            "only the pilot phase is implemented; the main phase waits for the user's approval of the pilot results"
-        )
+        raise ValueError(f"unknown phase {phase}")
     cfg_sha = check_config_sha(config_path)
     c = json.loads(Path(config_path).read_text(encoding="utf-8"))
     validate("real-action-replay-stage1-config", c)
