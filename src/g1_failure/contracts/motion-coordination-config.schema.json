@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://g1-failure-analysis.local/contracts/motion-coordination-config.schema.json",
+  "title": "A07 stage 1: joint-velocity coordination graphs and signed triangles per phase",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "status",
+    "description",
+    "base_configs",
+    "base_inputs_used",
+    "inputs",
+    "cohort",
+    "signal",
+    "phases",
+    "group",
+    "pairs",
+    "triangles",
+    "nulls",
+    "halves",
+    "sensitivities",
+    "verdict",
+    "figures",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A07"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "status": {"const": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT"},
+    "description": {"type": "string", "minLength": 1},
+    "base_configs": {
+      "type": "object",
+      "required": ["real"],
+      "additionalProperties": false,
+      "properties": {"real": {"$ref": "#/$defs/pin"}}
+    },
+    "base_inputs_used": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["frozen_config", "reference_split"]}
+    },
+    "inputs": {
+      "type": "object",
+      "required": ["a02_parquet", "frame_channels", "episodes_jsonl"],
+      "additionalProperties": false,
+      "properties": {
+        "a02_parquet": {"$ref": "#/$defs/pin"},
+        "frame_channels": {"$ref": "#/$defs/pin"},
+        "episodes_jsonl": {"$ref": "#/$defs/pin"}
+      }
+    },
+    "cohort": {
+      "type": "object",
+      "required": ["name", "exclude_episodes", "exclude_reason"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string"},
+        "exclude_episodes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "integer", "minimum": 0}
+        },
+        "exclude_reason": {"type": "string", "minLength": 1}
+      }
+    },
+    "signal": {
+      "type": "object",
+      "required": ["kind", "derivative", "joints", "static_std_floor_rad_s", "static_rule"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "joint_velocity"},
+        "derivative": {"type": "string"},
+        "joints": {"type": "string"},
+        "static_std_floor_rad_s": {"type": "number", "minimum": 0},
+        "static_rule": {"type": "string"}
+      }
+    },
+    "phases": {
+      "type": "object",
+      "required": ["source", "keys", "labels_ko", "expected_tasks"],
+      "additionalProperties": false,
+      "properties": {
+        "source": {"type": "string"},
+        "keys": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"type": "string"}},
+        "labels_ko": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"type": "string"}},
+        "expected_tasks": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {"type": "string"}
+        }
+      }
+    },
+    "group": {
+      "type": "object",
+      "required": ["weighting", "edge_min_fraction", "min_windows"],
+      "additionalProperties": false,
+      "properties": {
+        "weighting": {"const": "equal"},
+        "edge_min_fraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "min_windows": {"type": "integer", "minimum": 2}
+      }
+    },
+    "pairs": {
+      "type": "object",
+      "required": ["top_n"],
+      "additionalProperties": false,
+      "properties": {"top_n": {"type": "integer", "minimum": 1}}
+    },
+    "triangles": {
+      "type": "object",
+      "required": ["tau_primary", "tau_sensitivity", "min_triangles"],
+      "additionalProperties": false,
+      "properties": {
+        "tau_primary": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "tau_sensitivity": {
+          "type": "array",
+          "minItems": 2,
+          "items": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}
+        },
+        "min_triangles": {"type": "integer", "minimum": 1}
+      }
+    },
+    "nulls": {
+      "type": "object",
+      "required": ["phase_surrogate", "spectrum_rotation", "sign_shuffle"],
+      "additionalProperties": false,
+      "properties": {
+        "phase_surrogate": {
+          "type": "object",
+          "required": ["n", "seed", "chunk"],
+          "additionalProperties": false,
+          "properties": {
+            "n": {"type": "integer", "minimum": 20},
+            "seed": {"type": "integer"},
+            "chunk": {"type": "integer", "minimum": 1}
+          }
+        },
+        "spectrum_rotation": {
+          "type": "object",
+          "required": ["n", "n_sensitivity", "seed"],
+          "additionalProperties": false,
+          "properties": {
+            "n": {"type": "integer", "minimum": 20},
+            "n_sensitivity": {"type": "integer", "minimum": 20},
+            "seed": {"type": "integer"}
+          }
+        },
+        "sign_shuffle": {
+          "type": "object",
+          "required": ["n", "seed"],
+          "additionalProperties": false,
+          "properties": {"n": {"type": "integer", "minimum": 20}, "seed": {"type": "integer"}}
+        }
+      }
+    },
+    "halves": {
+      "type": "object",
+      "required": ["seed_from_base", "stable_rule"],
+      "additionalProperties": false,
+      "properties": {
+        "seed_from_base": {"const": "normal.half_split_seed"},
+        "stable_rule": {"type": "string"}
+      }
+    },
+    "sensitivities": {
+      "type": "object",
+      "required": ["detrend_degree", "equal_length_s", "trim_s", "leave_one_out"],
+      "additionalProperties": false,
+      "properties": {
+        "detrend_degree": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "equal_length_s": {"type": "number", "exclusiveMinimum": 0},
+        "trim_s": {"type": "number", "minimum": 0},
+        "leave_one_out": {"type": "boolean"}
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "required": ["quantile", "effect_min", "half_effect_min", "rule"],
+      "additionalProperties": false,
+      "properties": {
+        "quantile": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "effect_min": {"type": "number", "exclusiveMinimum": 0},
+        "half_effect_min": {"type": "number", "exclusiveMinimum": 0},
+        "rule": {"type": "string", "minLength": 1}
+      }
+    },
+    "figures": {
+      "type": "object",
+      "required": ["top_edges"],
+      "additionalProperties": false,
+      "properties": {"top_edges": {"type": "integer", "minimum": 1}}
+    },
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+  },
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    }
+  }
+}

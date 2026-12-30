@@ -1,0 +1,97 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A07",
+  "run_label": "a07-motion-coordination-stage1",
+  "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
+  "description": "Stage 1 of A07 (motion coordination), fixed before the run. Signal: measured joint VELOCITY of the 29 body joints (time derivative of observation.state, numpy gradient over the frame times of the whole episode, then cut into windows). This is NOT the tracking deviation (action.wbc - observation.state) used by A04; finger joints are not included. Cohort: the agreed normal 64 (reference split minus the 8 natural failure candidates), real Trash data only; induced failures are not part of stage 1. Windows: the five publisher phases of episodes.jsonl phase_boundaries_s (walk to the bag, pick up, turn around, carry, put in the bin), computed separately per phase; every window length is recorded. Per window detrend degree, Pearson correlation and minimum window length come unchanged from the pinned A04 real base config. Graphs: per episode and phase the 406-pair correlation (Fisher z); group graph per phase = equal-weight mean Fisher z over episodes (tanh back to r), an edge is kept when at least edge_min_fraction of the phase windows have it finite. Analyses: (a) per phase the strongest positive pairs (move together) and strongest negative pairs (move in opposite directions, in the URDF joint-angle sign convention) with plain Korean joint names; (b) signed triangles (structural balance): with weak edges removed at |r| < tau, counts of +++, +--, ++-, --- triangles and the balance ratio (+++ and +--)/all; tau primary and sensitivities fixed below; (c) chance references: (c1) per-joint phase-randomised surrogates exactly as A04 graph-null-checks (each joint's detrended window keeps its amplitude spectrum, DC and Nyquist; random Fourier phases; group graph rebuilt from the surrogate windows) for triangle counts, the edge-magnitude chance level and, where defined, the balance ratio; (c2) spectrum-preserving random rotation of the group correlation matrix (same eigenvalues, random orthogonal eigenvectors, rescaled to unit diagonal), which keeps the positive-semidefinite constraint of correlation matrices and the overall correlation strength; it is added because a correlation matrix already forces most strong triangles to be balanced and because the averaged phase surrogates leave almost no edges above tau, so (c1) alone cannot judge the balance ratio; (c3) sign shuffle among the kept edges (topology kept), descriptive only; (d) split half: the cohort is split once with the pinned seed into two halves of 32; a stable triangle (or pair) keeps all its edges above max(tau, surrogate edge level of that half) with identical signs in both halves and in the full group. Verdict per phase is fixed in the verdict block and includes an effect-size floor. Interpretation: grasp-side phases are stream_mode 1 (POSE), where the operator's whole-body pose drives the controller, so velocity relations mix the operator's demonstration pattern and the controller; walk and carry also contain planner modes. Relations are observed features, not causes.",
+  "base_configs": {
+    "real": {
+      "path": "configs/a04_failure_relations_exploratory.json",
+      "sha256": "9468f51de69d2ab38fd286b59a4dafda89c0fffa4165bb944f8a9cf3cae66587"
+    }
+  },
+  "base_inputs_used": ["frozen_config", "reference_split"],
+  "inputs": {
+    "a02_parquet": {
+      "path": "~/humanoid-motion-lab/g1-failure-analysis/outputs/A02/20261218T000332Z-e1ffa8b5-full/standardized_joint_series.parquet",
+      "sha256": "351859eb33d9abc71209619f5209626001c0d559c0103d3c5d3fbe94a1bdae86"
+    },
+    "frame_channels": {
+      "path": "~/.local/share/humanoid-motion-lab/derived/A02/20261218T043558Z-t1-0-frame-channels-8c832c42/frame_channels.parquet",
+      "sha256": "9ce2a625db64cf7a0c54a98b6ea0ca86725eec7f903b0ec2775ab6844240b510"
+    },
+    "episodes_jsonl": {
+      "path": "~/.local/share/humanoid-motion-lab/raw/353a0bf/meta/episodes.jsonl",
+      "sha256": "681ffce093efb10c0d7d3edd751b8cb92a2040c457fae59d33b075bef63580c6"
+    }
+  },
+  "cohort": {
+    "name": "normal-64",
+    "exclude_episodes": [6, 7, 24, 36, 53, 56, 73, 76],
+    "exclude_reason": "natural failure candidates, agreed 2026-12-29 by team members 2 and 4; must equal the base config normal.exclude_episodes"
+  },
+  "signal": {
+    "kind": "joint_velocity",
+    "derivative": "numpy.gradient of observation.state over frame_index / fps (central differences inside, one-sided at the episode ends), computed on the whole episode before the window cut",
+    "joints": "the 29 body joints of the frozen envelope config parts (legs, waist, arms); finger joints excluded",
+    "static_std_floor_rad_s": 0.001,
+    "static_rule": "a joint whose velocity standard deviation in a window is below the floor is treated as not moving and left out of that window (NaN), as are columns the graph core marks invalid"
+  },
+  "phases": {
+    "source": "episodes.jsonl phase_boundaries_s (4 boundaries, 5 phases); phase k = frames in [b_k, b_k+1) with b_0 = first frame and b_5 = last frame + 1, boundaries rounded to frames",
+    "keys": ["walk", "pick", "turn", "carry", "put"],
+    "labels_ko": ["다가가기", "집기", "돌기", "운반", "투입"],
+    "expected_tasks": [
+      "walk to the trash bag",
+      "pick up the trash bag",
+      "turn around",
+      "carry it to the bin",
+      "put it in the bin"
+    ]
+  },
+  "group": {
+    "weighting": "equal",
+    "edge_min_fraction": 0.8,
+    "min_windows": 20
+  },
+  "pairs": {
+    "top_n": 10
+  },
+  "triangles": {
+    "tau_primary": 0.3,
+    "tau_sensitivity": [0.2, 0.4],
+    "min_triangles": 10
+  },
+  "nulls": {
+    "phase_surrogate": {"n": 1000, "seed": 20261230, "chunk": 200},
+    "spectrum_rotation": {"n": 1000, "n_sensitivity": 200, "seed": 20261231},
+    "sign_shuffle": {"n": 1000, "seed": 20261232}
+  },
+  "halves": {
+    "seed_from_base": "normal.half_split_seed",
+    "stable_rule": "edge kept in a half when |r_half| >= max(tau, q95 over phase-surrogate sets of the largest |r| over all 406 edges of that half's surrogate group graph); a stable triangle has all three edges kept in both halves, |r_full| >= tau on all three, and the same sign on each edge in half 1, half 2 and the full group; stable pairs use the same rule for one edge"
+  },
+  "sensitivities": {
+    "detrend_degree": [0, 2],
+    "equal_length_s": 2.0,
+    "trim_s": 0.5,
+    "leave_one_out": true
+  },
+  "verdict": {
+    "quantile": 0.95,
+    "effect_min": 0.10,
+    "half_effect_min": 0.05,
+    "rule": "Per phase at tau_primary. 'UNDETERMINED' (판단 불가) when fewer than min_windows phase windows or fewer than min_triangles triangles in the full group graph. 'COORDINATION_STRUCTURE_TENTATIVE' (협응 구조 있음, 잠정) when all hold: (1) the full-group triangle count exceeds the q95 of the phase-surrogate triangle counts; (2) the balance ratio is above the upper bound of the central 95% of the spectrum-rotation null; (3) balance ratio minus the rotation-null median >= effect_min; (4) in each half, at least min_triangles triangles and balance ratio minus that half's rotation-null median >= half_effect_min; (5) at least one stable triangle; (6) at every tau_sensitivity value with at least min_triangles triangles, balance ratio minus rotation-null median > 0. 'IMBALANCE_TENTATIVE' (불균형 쪽, 잠정) is the mirror rule (below the lower bound, differences <= -effect_min / -half_effect_min / < 0, with (1) and (5) unchanged). Otherwise 'NOT_DISTINGUISHED' (우연 기준과 구분 안 됨). The phase-surrogate balance ratio and the sign-shuffle null are reported but not used in the verdict."
+  },
+  "figures": {"top_edges": 25},
+  "limitations": [
+    "그래프 공통 프로필(팀원 2와 합의)이 아직 DRAFT일 때의 탐색 결과다. 확인 결과로 쓰지 않는다.",
+    "신호는 실제 관절 속도(측정 위치의 시간 미분)이며 추종 오차가 아니다. 속도는 위치 미분값이라 측정 잡음이 커진다(평활화 없음).",
+    "'같은 방향'은 URDF 관절 각도 부호 기준이다. 좌우가 거울 대칭인 관절(옆·돌림 축)은 부호가 같아도 몸 기준으로는 반대 방향일 수 있다.",
+    "집기·돌기 등 파지 쪽 단계는 stream_mode 1(POSE)이라 조작자 전신 자세가 제어기 입력이다. 관절 움직임 관계는 조작자 시연 패턴과 제어기를 함께 반영하며 인과로 읽지 않는다. 다가가기·운반·투입 단계에는 플래너 모드(2, 3)가 섞이고 모드 3에서는 상체가 고정된다.",
+    "상관 행렬은 양의 준정부호라 강한 삼각형 대부분이 수학적으로 균형이 된다. 그래서 균형 비율은 같은 고유값 스펙트럼의 무작위 회전 대조와 비교한다. 이 대조도 전체 상관 세기만 맞춘 기준이며, 관절 배치·부위 구조는 맞추지 않는다.",
+    "단계마다 창 길이가 다르다. 길이 통제(가운데 2초)와 끝 자르기(양 끝 0.5초)는 민감도로 본다.",
+    "관절 쌍 406개, 삼각형 3654개, 단계 5개를 함께 본 결과다. 상위 목록과 안정 삼각형은 탐색 결과이며 post-hoc 선택이다.",
+    "정상 에피소드의 에피소드 단위 결과는 근거가 없어 UNKNOWN이다. 원인은 미확정이다(토크·접촉력 없음)."
+  ]
+}

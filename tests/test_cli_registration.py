@@ -38,6 +38,7 @@ EXPECTED = sorted(
         "window-similarity",
         "failure-type-graphs",
         "success-graphs",
+        "motion-coordination",
         "graph-null-checks",
         "p1-order-checks",
         "interaction-checks",

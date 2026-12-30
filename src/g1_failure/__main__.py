@@ -159,6 +159,7 @@ def main(argv=None):
             "penalty-normal-recalibration-config",
             "penalty-failure-check-config",
             "failure-penalty-types-config",
+            "motion-coordination-config",
         ),
     )
     checker.add_argument("path", type=Path)
@@ -298,6 +299,15 @@ def main(argv=None):
     success.add_argument("--config", type=Path, default=Path("configs/success_graphs.json"))
     success.add_argument("--output-root", type=Path, default=Path("outputs"))
     success.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    motion = commands.add_parser(
+        "motion-coordination",
+        help="A07 stage 1: joint-velocity coordination graphs and signed triangles (normal 64)",
+    )
+    motion.add_argument(
+        "--config", type=Path, default=Path("configs/a07_motion_coordination_stage1.json")
+    )
+    motion.add_argument("--output-root", type=Path, default=Path("outputs"))
+    motion.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     success.add_argument(
         "--data-dir",
         type=Path,
@@ -490,6 +500,11 @@ def main(argv=None):
                 args.config, args.dataset, args.output_root, command, args.lockfile
             )
         )
+        return
+    if args.operation == "motion-coordination":
+        from g1_failure.graph import motion_coordination
+
+        print(motion_coordination.run(args.config, args.output_root, command, args.lockfile))
         return
     if args.operation == "success-graphs":
         from g1_failure.graph import success_graphs
