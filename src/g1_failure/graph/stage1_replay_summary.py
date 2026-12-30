@@ -22,7 +22,16 @@ STAGE1_SOURCES = {
     "stage0b_deploy": "A06/20261230T063705Z-real-action-replay-stage0b-deploy-632f14ee",
     "pilot": "A06/20261230T072747Z-real-action-replay-stage1-pilot-e8d7cb9f",
     "main": "A06/20261230T073425Z-real-action-replay-stage1-main-6f7e3e8b",
+    "probe_r1": "A06/20261230T081535Z-real-action-replay-stage1-v3-probe-380f6927",
+    "probe_r2": "A06/20261230T083616Z-real-action-replay-stage1-v3-probe-2bb94036",
+    "probe_r3": "A06/20261230T084958Z-real-action-replay-stage1-v3-probe-77280e6d",
 }
+PROBES = {  # handle track, config v3 DRAFT revisions (exploratory, 3 sources x twin 0)
+    "probe_r1": "1차: 손잡이를 받침대에 고정했다가 손 닫힘 명령에 풀기, 바닥 추가(두께 0.02 m)",
+    "probe_r2": "2차: 배치를 손바닥 법선(감싸는 쪽)으로 4.63 cm 띄움, 바닥 두께 0.10 m, 속도 기록",
+    "probe_r3": "3차(마지막): 손–바닥 충돌 켬(충돌 비트만), 배치 검사, 관통 시 접촉 기록",
+}
+STOP_RULE_COMMIT = "8f4885b"
 CONFIG_SHA = "e337e264faddcc9a05a172fc826ef7e580aef765212346da4075f2d8ef7f6756"
 BLUE, ORANGE, GRAY, INK = "#257de0", "#f47230", "#8a8a8a", "#333333"
 SIGNAL_KO = {
@@ -144,6 +153,43 @@ def stage1(ctx):
                 "evidence": f"mismatch {bad}",
             }
         )
+    probes = []
+    for key, what in PROBES.items():
+        rec = _json(ctx, s[key] / "run.json")
+        sm = _json(ctx, s[key] / "summary.json")
+        bad = [
+            g["path"]
+            for g in rec["generated_files"]
+            if rf.sha256(s[key] / g["path"]) != g["sha256"]
+        ]
+        ctx.checks.append(
+            {
+                "check": f"stage-1 handle {key} files match its run.json and it read a v3 DRAFT config",
+                "ok": not bad
+                and rec["config"]["path"].endswith("real_action_replay_stage1_v3_draft.json"),
+                "evidence": f"mismatch {bad}; {rec['results']['summary'][:80]}",
+            }
+        )
+        probes.append(
+            {
+                "key": key,
+                "what": what,
+                "run": Path(STAGE1_SOURCES[key]).name,
+                "commit": rec["git_commit_sha"][:7],
+                "config": rec["config"]["sha256"][:8],
+                "labels": sm["labels"],
+                "grasped": sm["grasped"],
+                "n": sm["n"],
+                "penetrations": sm.get("floor_penetrations"),
+            }
+        )
+    ctx.checks.append(
+        {
+            "check": "stage-1 handle track: no probe reached GRASPED (page says the track is on hold)",
+            "ok": all(q["grasped"] == 0 for q in probes) and len(probes) == 3,
+            "evidence": str([(q["key"], q["labels"]) for q in probes]),
+        }
+    )
     st0 = _json(ctx, s["stage0"] / "summary.json")
     st0b = _json(ctx, s["stage0b_deploy"] / "summary.json")
     psum = _json(ctx, s["pilot"] / "summary.json")
@@ -176,6 +222,7 @@ def stage1(ctx):
         "metrics": metrics,
         "tests": tests,
         "grid": grid,
+        "probes": probes,
     }
     tested = [r for r in tests if _f(r["p"]) is not None]
     rerun = holm([_f(r["p"]) for r in tested])
@@ -431,7 +478,8 @@ def stage1_html(ctx, embed):
     f3 = m["boundary"]["F3_leg_target_offset"]
     src_line = (
         f"<p class='src'>출처: config SHA-256 {f['config_sha'][:12]}…(v2, FROZEN), 예비 코드 커밋 {f['pilot_commit'][:7]}, 본 코드 커밋 {f['main_commit'][:7]}; run "
-        + ", ".join(html.escape(Path(v).name) for v in STAGE1_SOURCES.values())
+        + ", ".join(html.escape(Path(v).name) for k, v in STAGE1_SOURCES.items() if k not in PROBES)
+        + f"; 손잡이 탐색 run 3개는 config v3 초안(DRAFT), 멈춤 규칙 커밋 {STOP_RULE_COMMIT}"
         + "</p>"
     )
     out = [
@@ -502,6 +550,21 @@ def stage1_html(ctx, embed):
     )
     out.append(img("s1_fig2_detection", "그림 S1-2. 신호별 검출률·오경보율과 선행 시간"))
     out.append(src_line)
+    pr_rows = "".join(
+        f"<tr><td>{html.escape(q['what'])}</td><td>{html.escape(q['run'])}</td><td>{q['config']}…, {q['commit']}</td>"
+        f"<td>{q['grasped']}/{q['n']}</td><td>{html.escape(', '.join(f'{k} {v}' for k, v in q['labels'].items()))}</td>"
+        f"<td>{'기록 안 함' if q['penetrations'] is None else q['penetrations']}</td></tr>"
+        for q in f["probes"]
+    )
+    out.append(
+        "<h3>아예 안 됨 트랙(손잡이 쥐기): 보류</h3>"
+        "<p>예비 단계에서 멈춘 뒤, 손잡이 규칙만 고친 config v3 초안(DRAFT)으로 탐색을 세 번 했다. 예비 원본 앞 3개(12, 19, 22)의 쌍둥이 하나씩이다. "
+        f"통과 기준(GRASPED 2/3 이상, 바닥 관통 0건)과 멈춤 규칙(마지막에도 통과 못 하면 트랙 보류)은 실행 전에 커밋했다(멈춤 규칙 커밋 {STOP_RULE_COMMIT}).</p>"
+        "<table><tr><th>시도</th><th>run</th><th>config·코드</th><th>GRASPED</th><th>라벨</th><th>바닥 관통</th></tr>"
+        + pr_rows
+        + "</table>"
+        "<p>세 번 모두 GRASPED 0/3이라 멈춤 규칙에 따라 손잡이 트랙을 보류했다. 그래서 R4·R7의 시뮬 검출률·오경보율은 없다. 이 절의 본 결과는 E1(밀기)에서 S1–S4 네 신호뿐이다.</p>"
+    )
     s4e1 = met[("S4_D", "E1_push")]
     out += [
         "<h2>④ 패널티 규정에 주는 뜻 (감지기 후보로서만, 보상 항 아님)</h2><ul>"
@@ -509,8 +572,12 @@ def stage1_html(ctx, embed):
         f"<li>다만 S1 기울기와 S2 골반 높이는 넘어짐 정의(골반 0.30 m 아래, 발·손이 아닌 몸의 바닥 접촉)와 같은 사건의 앞부분을 보는 신호다. 경보가 이르다는 것(선행 중앙값 S1 {_f(met[('S1_R5_tilt', 'E1_push')]['lead_median_s']):.2f} s, S2 {_f(met[('S2_pelvis_drop', 'E1_push')]['lead_median_s']):.2f} s)이 핵심이고, 검출률 1.00 자체는 놀랍지 않다.</li>"
         f"<li>S4 협응 이탈 D는 E1에서 검출률이 {_f(s4e1['detection_share']):.2f}로 낮다. F3에서는 0이었다(2 s 창이 차기 전에 넘어지는 경우가 많다).</li>"
         "<li>조작자 실수형 수정(F1, F2)은 시뮬 균형 정책이 모두 버텨 넘어지지 않았다. F3는 경계 밖이었다. 그래서 '조작자 실수로 넘어지기 전 경보'에 대한 검정 결과는 없다.</li>"
-        "<li>R4·R7의 시뮬 검증은 손잡이 배치 문제로 하지 못했다. 다시 하려면 config 개정(배치·충돌 규칙)이 필요하다.</li></ul>",
+        "<li>R4·R7의 시뮬 검증은 하지 못했다. 손잡이 트랙은 탐색 세 번 뒤 멈춤 규칙에 따라 보류했다(③ 아예 안 됨 트랙).</li></ul>",
         "<h2>⑤ 한계</h2><ul>"
+        "<li><b>손잡이 트랙 보류의 원인 후보(추정, 확인 안 함):</b> 바닥 높이를 실제 바닥이 아니라 '받침대 바로 아래' 규칙으로 정했다. 그래서 실측 손 궤적이 닫힘 전 89–100% 프레임에서 바닥 윗면보다 아래에 있었다(탐색 점검). "
+        "손–바닥 충돌을 껐을 때는 손잡이가 바닥을 관통했고(1·2차), 켰을 때는 손이 손잡이에 닿지 못했다(3차, NO_REACH 3/3).</li>"
+        "<li>배치 검사(손잡이 최저점 > 바닥 윗면)는 이 규칙에서는 구조상 항상 통과해서 정보를 주지 못했다.</li>"
+        "<li>다음 시도 조건: 바닥 높이를 실측 발 위치와 손 최저점으로 정하고, 그 규칙을 실행 전에 커밋한다. 지금은 진행하지 않는다.</li>"
         "<li>시뮬 결과다. MuJoCo 모델, GR00T 균형 정책, 배포용 제어기 설정(deploy: 각속도 배율 0.5, 무릎 kp 200)에 따라 달라질 수 있다.</li>"
         "<li>실측 허리 목표를 그대로 넣는 조건(W_real)은 보류했다. 허리 목표와 실측 각도의 차이가 제어기 쪽 차이로 보여서다.</li>"
         "<li>쌍둥이 다양성은 작은 시뮬 노이즈(σ 0.01 rad)로 만든 것이다. 조작자마다 다른 동작을 대신하지 않는다.</li>"
