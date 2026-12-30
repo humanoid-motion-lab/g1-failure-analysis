@@ -161,6 +161,7 @@ def main(argv=None):
             "failure-penalty-types-config",
             "motion-coordination-config",
             "urdf-coordination-config",
+            "motion-coordination-stage2-config",
         ),
     )
     checker.add_argument("path", type=Path)
@@ -319,6 +320,17 @@ def main(argv=None):
     urdf_coord.add_argument("--stage1-run", type=Path, required=True)
     urdf_coord.add_argument("--output-root", type=Path, default=Path("outputs"))
     urdf_coord.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
+    coord2 = commands.add_parser(
+        "motion-coordination-stage2",
+        help="A07 stage 2: coordination score D of induced failure, regrasp and normal windows",
+    )
+    coord2.add_argument(
+        "--config", type=Path, default=Path("configs/a07_motion_coordination_stage2.json")
+    )
+    coord2.add_argument("--stage1-run", type=Path, required=True)
+    coord2.add_argument("--stage1b-run", type=Path, required=True)
+    coord2.add_argument("--output-root", type=Path, default=Path("outputs"))
+    coord2.add_argument("--lockfile", type=Path, default=Path("uv.lock"))
     success.add_argument(
         "--data-dir",
         type=Path,
@@ -509,6 +521,20 @@ def main(argv=None):
         print(
             graph_feature_analysis.run(
                 args.config, args.dataset, args.output_root, command, args.lockfile
+            )
+        )
+        return
+    if args.operation == "motion-coordination-stage2":
+        from g1_failure.graph import motion_coordination_stage2
+
+        print(
+            motion_coordination_stage2.run(
+                args.config,
+                args.stage1_run,
+                args.stage1b_run,
+                args.output_root,
+                command,
+                args.lockfile,
             )
         )
         return

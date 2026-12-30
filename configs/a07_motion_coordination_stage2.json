@@ -1,0 +1,69 @@
+{
+  "schema_version": "0.1.0",
+  "analysis_id": "A07",
+  "run_label": "a07-motion-coordination-stage2",
+  "status": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT",
+  "description": "Stage 2 of A07, fixed before the run (docs/analysis/A07_MOTION_COORDINATION_PLAN.md, stage 2 as revised 2026-12-30). Signal: measured joint VELOCITY of the 29 body joints as in stage 1 (NOT the tracking deviation). Windows follow the A04 interaction analysis (configs/a04_interaction_exploratory_v2.json): induced first failed attempt (manner INDUCED_RELEASE left out as in the A07 plan, read from the manner column of the pinned segments table) = criterion-B closure window [-1, +3) s around the first failed attempt's closure anchor of the pinned failure-application segments (a run output; no judging sheet is read), first regrasp = the same rule at the first regrasp anchor, normal = the criterion-B closure window of each normal-64 episode. Every window is cut to its first window_frames frames (100 = 2 s, the base minimum; the shortest failure window has 102 frames) because D depends on window length; windows shorter than that are left out. Metrics on the PICK-phase related pairs of stage 1b (stage-1 stable pairs at tau_primary within one limb, URDF chain distance <= 3): D = RMS over the related pairs of (window Fisher z - normal reference mean Fisher z), A = share of related pairs with the normal sign, and the Fisher z of each related pair. Normal reference = mean Fisher z of all normal-64 windows (leave-one-out for a normal window's own D). Comparisons: PRIMARY induced failure first attempt vs time-matched normal (normal window start 1.46-4.82 s after pick start, the A04 M1 range); SESSION CONTRAST first regrasp vs all normal 64 (regrasp windows do not overlap the normal times, as in A04 M1c); AUXILIARY failure vs regrasp of the same episode, descriptive only (order and time confound of A04 9-4). Tests: difference of group means, episode-level label permutation (primary, session) and paired sign flip (auxiliary, p reported only); Holm within each family (family 1: D and A; family 2: the related-pair z values) and within each comparison. Effect-size floors and verdict, joint reading and the D decision rule are fixed below. Descriptive: share of failure / regrasp windows above the normal q95 of D (the stage-1b style penalty threshold recomputed on these windows), normal false-alarm share by leave-one-out.",
+  "stage1_config": {
+    "path": "configs/a07_motion_coordination_stage1.json",
+    "sha256": "511bc6a46e95f113ac7d41e7f5ccbcec64c859219ca9b79f45e7567763012134"
+  },
+  "stage1b_config": {
+    "path": "configs/a07_urdf_coordination_stage1b.json",
+    "sha256": "ff83f914b6569e1a3fee9ee1198504f359d80ce37407c37213a38dc1a482fb35"
+  },
+  "interaction_config": {
+    "path": "configs/a04_interaction_exploratory_v2.json",
+    "sha256": "87137712ee039dfc66560b4911c115e072df944769514a123d788948c8c92b77"
+  },
+  "phase_for_pairs": "pick",
+  "failure_exclude_manner": [
+    "INDUCED_RELEASE"
+  ],
+  "window_frames": 100,
+  "match": {
+    "seconds_range": [
+      1.46,
+      4.82
+    ],
+    "relative_range": [
+      0.072,
+      0.219
+    ],
+    "min_matched_normal": 30
+  },
+  "statistics": {
+    "permutations": 10000,
+    "seed": 20261234,
+    "alpha": 0.05,
+    "threshold_quantile": 0.95
+  },
+  "effect_min": {
+    "D": 0.1,
+    "A": 0.15,
+    "pair_z": 0.3
+  },
+  "sensitivities": {
+    "full_length_windows": true,
+    "window_frames_alt": 150,
+    "detrend": [
+      0,
+      2
+    ],
+    "relative_match": true,
+    "leave_one_failure_episode_out": true,
+    "include_excluded_manner": true
+  },
+  "verdict": {
+    "per_metric": "For the primary and the session comparison separately, per metric: 'difference (tentative)' when Holm p < alpha, |mean difference| >= effect_min of that metric, and the sign of the difference is kept in every sensitivity (full-length windows, 150-frame windows, detrend 0 and 2, relative-position match for the primary, INDUCED_RELEASE put back for the primary) and in every leave-one-failure-episode-out (leave-one-regrasp-episode-out for the session contrast); 'difference unstable' when Holm p < alpha but the size floor or a sign check fails; otherwise 'no difference confirmed'. Fewer than min_matched_normal matched normal windows: 'primary not run (descriptive only)'.",
+    "joint_reading": "Primary 'difference (tentative)' and session 'no difference confirmed' or opposite sign: 'failure-related difference candidate'. Primary 'difference (tentative)' and session 'difference (tentative)' or 'difference unstable' with the same sign: 'not separable from the session / posture difference'. Otherwise the primary verdict as it is.",
+    "D_rule": "D becomes a SUCCESS-REWARD (task auxiliary) CANDIDATE only when D's joint reading is 'failure-related difference candidate' with failure D above normal D. Otherwise D stays a STYLE reward only (imitation of the demonstrated movement, not a failure-prevention term), as stated in the A07 plan stage 3."
+  },
+  "limitations": [
+    "공통 프로필 합의 전 탐색 결과다. 실제 관절 속도의 상관이며 추종 오차가 아니다.",
+    "관련 쌍은 1단계 집기 단계 전체 창(중앙값 7초)에서 고른 것이고, 여기서는 손 닫힘 기준 2초 창에 적용한다. 창의 종류가 다르다.",
+    "유도 실패(81-117번)와 정상은 세션이 달라 주 비교에 세션 차이가 섞인다. 재파지 대 정상 세션 대조로 가르지만, 재파지는 시점 맞춤이 안 된다.",
+    "실패 첫 시도는 늘 재파지보다 먼저 온다(A04 9-4). 실패 대 재파지는 기술 결과로만 본다.",
+    "표본이 작다(실패 첫 시도 창 18개 이하). POSE 모드라 관절 움직임 관계는 조작자 시연 패턴과 제어기를 함께 반영한다. 원인은 미확정이다."
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://g1-failure-analysis.local/contracts/motion-coordination-stage2-config.schema.json",
+  "title": "A07 stage 2: joint-velocity coordination of induced failure, regrasp and normal windows",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "status",
+    "description",
+    "stage1_config",
+    "stage1b_config",
+    "interaction_config",
+    "phase_for_pairs",
+    "failure_exclude_manner",
+    "window_frames",
+    "match",
+    "statistics",
+    "effect_min",
+    "sensitivities",
+    "verdict",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "analysis_id": {"const": "A07"},
+    "run_label": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+    "status": {"const": "EXPLORATORY_BEFORE_PROFILE_AGREEMENT"},
+    "description": {"type": "string", "minLength": 1},
+    "stage1_config": {"$ref": "#/$defs/pin"},
+    "stage1b_config": {"$ref": "#/$defs/pin"},
+    "interaction_config": {"$ref": "#/$defs/pin"},
+    "phase_for_pairs": {"enum": ["walk", "pick", "turn", "carry", "put"]},
+    "failure_exclude_manner": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "window_frames": {"type": "integer", "minimum": 20},
+    "match": {
+      "type": "object",
+      "required": ["seconds_range", "relative_range", "min_matched_normal"],
+      "additionalProperties": false,
+      "properties": {
+        "seconds_range": {"$ref": "#/$defs/range"},
+        "relative_range": {"$ref": "#/$defs/range"},
+        "min_matched_normal": {"type": "integer", "minimum": 1}
+      }
+    },
+    "statistics": {
+      "type": "object",
+      "required": ["permutations", "seed", "alpha", "threshold_quantile"],
+      "additionalProperties": false,
+      "properties": {
+        "permutations": {"type": "integer", "minimum": 100},
+        "seed": {"type": "integer"},
+        "alpha": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "threshold_quantile": {"type": "number", "exclusiveMinimum": 0.5, "exclusiveMaximum": 1}
+      }
+    },
+    "effect_min": {
+      "type": "object",
+      "required": ["D", "A", "pair_z"],
+      "additionalProperties": false,
+      "properties": {
+        "D": {"type": "number", "exclusiveMinimum": 0},
+        "A": {"type": "number", "exclusiveMinimum": 0},
+        "pair_z": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "sensitivities": {
+      "type": "object",
+      "required": [
+        "full_length_windows",
+        "window_frames_alt",
+        "detrend",
+        "relative_match",
+        "leave_one_failure_episode_out",
+        "include_excluded_manner"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "full_length_windows": {"type": "boolean"},
+        "window_frames_alt": {"type": "integer", "minimum": 20},
+        "detrend": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 3}},
+        "relative_match": {"type": "boolean"},
+        "leave_one_failure_episode_out": {"type": "boolean"},
+        "include_excluded_manner": {"type": "boolean"}
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "required": ["per_metric", "joint_reading", "D_rule"],
+      "additionalProperties": false,
+      "properties": {
+        "per_metric": {"type": "string", "minLength": 1},
+        "joint_reading": {"type": "string", "minLength": 1},
+        "D_rule": {"type": "string", "minLength": 1}
+      }
+    },
+    "limitations": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}
+  },
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "range": {
+      "type": "array",
+      "items": {"type": "number"},
+      "minItems": 2,
+      "maxItems": 2
+    }
+  }
+}

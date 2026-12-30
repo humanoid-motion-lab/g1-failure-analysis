@@ -40,6 +40,7 @@ EXPECTED = sorted(
         "success-graphs",
         "motion-coordination",
         "urdf-coordination",
+        "motion-coordination-stage2",
         "graph-null-checks",
         "p1-order-checks",
         "interaction-checks",
