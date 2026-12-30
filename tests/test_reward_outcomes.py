@@ -27,3 +27,9 @@ def test_examples_satisfy_every_condition():
 def test_long_t_np_with_short_gamma_is_infeasible():
     assert not ro.idle_design(0.99, 5, 1e-4)["feasible"]
     assert ro.idle_design(0.995, 2, 1e-4)["feasible"]
+
+
+def test_late_success_gap_and_gamma_threshold():
+    assert ro.late_success_gap(0.99, 19) < 1e-4  # 19 s success ~ attempt failure at 0.99
+    g = ro.gamma_for_gap(0.05)
+    assert abs(ro.late_success_gap(g, 19) - 0.05) < 1e-12 and 0.996 < g < 0.998

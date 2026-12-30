@@ -215,6 +215,16 @@ def tables():
         u = min(reg_weight_cap(cf, ip, st).values())
         ds = [min(reg_weight_cap_discounted(g, cf, ip, st).values()) for g in GAMMAS]
         out.append(f"| {name} | {u:.2e} | " + " | ".join(f"{x:.2e}" for x in ds) + " |")
+    out += ["", "#### (e) 늦은 성공 − 시도 후 실패 (사건 벌점이 같을 때, 원칙 1)", ""]
+    out.append("| 성공 시각 | " + " | ".join(f"γ = {g}" for g in GAMMAS) + " |")
+    out.append("|---|" + "---|" * len(GAMMAS))
+    for t_s in (10, 15, 19):
+        out.append(
+            f"| {t_s} s | " + " | ".join(f"{late_success_gap(g, t_s):.4f}" for g in GAMMAS) + " |"
+        )
+    out += ["", "| 기준 (19 s 성공이 시도 후 실패보다 이만큼 이상 나음) | 필요한 γ |", "|---|---|"]
+    for gap, label in ((0.05, "사건 벌점 하나 0.05"), (0.1, "사건 벌점 둘 0.1")):
+        out.append(f"| {label} | γ ≥ {gamma_for_gap(gap):.4f} |")
     return "\n".join(out)
 
 
@@ -222,6 +232,18 @@ EXAMPLES = {
     "예시 A": (0.995, 2, 0.5, 1.0),
     "예시 B": (0.998, 3, 0.8, 1.2),
 }
+
+
+def late_success_gap(g, t_s):
+    """Late success at t_s seconds minus an attempt failure with the same event penalties."""
+    return g ** min(FPS * t_s, T_STEPS - 1)
+
+
+def gamma_for_gap(gap, t_s=19):
+    """Smallest gamma at which a success at t_s still beats an attempt failure by `gap`."""
+    import math
+
+    return math.exp(math.log(gap) / min(FPS * t_s, T_STEPS - 1))
 
 
 def check_combo(g, t_np, c_fall, c_idle, w=1e-4):
