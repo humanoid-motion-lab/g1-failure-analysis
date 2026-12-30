@@ -73,7 +73,7 @@ def close_frame(hand_joints, b0, b1, debounce):
 class FixedPelvisG1:
     """G1 with the free joint removed (pelvis welded to the world) and torque PD on every joint."""
 
-    def __init__(self, xml, palm, gravity_comp, profile=ctl.DEFAULT_PROFILE):
+    def __init__(self, xml, palm, gravity_comp, profile=ctl.DEFAULT_PROFILE, extra_edit=None):
         import mujoco
 
         self.mj = mujoco
@@ -83,6 +83,8 @@ class FixedPelvisG1:
             for key in list(spec.keys):  # keyframes carry the 7 free-joint qpos values
                 spec.delete(key)
             spec.body(palm["body"]).add_site(name="palm_point", pos=palm["pos"], size=[0.01] * 3)
+            if extra_edit is not None:  # stage 1 adds the handle and pedestal
+                extra_edit(spec)
 
         self.m = m = ctl.build_model(xml, edit)
         self.d = mujoco.MjData(m)
