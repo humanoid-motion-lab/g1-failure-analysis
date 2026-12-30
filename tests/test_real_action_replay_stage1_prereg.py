@@ -23,9 +23,34 @@ def _status(node, status, path=""):
             yield from _status(v, status, f"{path}[{i}]")
 
 
-def test_draft_validates_and_is_not_frozen():
+def test_config_validates_and_is_frozen_with_no_open_value():
     validate("real-action-replay-stage1-config", CFG)
-    assert CFG["status"] == "DRAFT_PROPOSED_VALUES"
+    assert CFG["status"] == "FROZEN"
+    assert not list(_status(CFG, "PROPOSED"))
+    assert CFG["pending_before_freeze"] == []
+
+
+def test_main_sources_follow_the_fixed_rule_and_avoid_the_pilot():
+    from g1_failure.reference.split import load_split
+    from g1_failure.simfail.replay_stage0 import select_sources
+
+    c0 = json.loads((ROOT / "configs/real_action_replay_stage0.json").read_text("utf-8"))
+    split = load_split(ROOT / c0["split"]["path"])
+    ex = c0["sources"]["exclude_flags"]
+    pilot = select_sources(split["reference"], split["flags"], ex, 10, c0["sources"]["seed"])
+    assert CFG["sources"]["pilot"]["value"]["episodes"] == pilot
+    main = CFG["sources"]["main"]["value"]
+    pool = [e for e in split["reference"] if int(e) not in set(pilot)]
+    assert main["episodes"] == select_sources(pool, split["flags"], ex, main["n"], main["seed"])
+    assert len(main["episodes"]) == 30 and not set(main["episodes"]) & set(pilot)
+
+
+def test_twins_are_seeded_and_paired():
+    tw = CFG["twins"]["value"]
+    assert tw["per_source"] == 4
+    assert "0.01 rad" in tw["initial_noise"]
+    assert "same noisy initial state" in tw["pairing"]
+    assert "39th of the 40" in CFG["analysis"]["fall_track"]["thresholds"]["value"]
 
 
 def test_every_proposed_or_confirmed_value_has_a_basis():
@@ -47,7 +72,6 @@ def test_confirmed_values_carry_the_decision_and_waist_condition_is_held():
     held = {m["id"] for m in CFG["fall_track"]["held_modifications"]}
     active = {m["id"] for m in CFG["fall_track"]["modifications"]}
     assert held == {"W_real_waist_target"} and not held & active
-    assert CFG["pending_before_freeze"]
     assert CFG["controller_profile"]["value"] == "deploy"
     assert "stage0b_deploy" in CFG["pinned_configs"]
 
@@ -55,7 +79,10 @@ def test_confirmed_values_carry_the_decision_and_waist_condition_is_held():
 def test_fall_track_primary_is_signal_detection():
     fall = CFG["analysis"]["fall_track"]
     assert set(fall["signals"]["value"]) == {
-        "S1_R5_tilt", "S2_pelvis_drop", "S3_tracking_departure", "S4_D"
+        "S1_R5_tilt",
+        "S2_pelvis_drop",
+        "S3_tracking_departure",
+        "S4_D",
     }
     assert "boundary_sampling_check" in fall
     grid = CFG["fall_track"]["modifications"][1]["calibration_grid"]["value"]
