@@ -73,7 +73,7 @@ def close_frame(hand_joints, b0, b1, debounce):
 class FixedPelvisG1:
     """G1 with the free joint removed (pelvis welded to the world) and torque PD on every joint."""
 
-    def __init__(self, xml, palm, gravity_comp):
+    def __init__(self, xml, palm, gravity_comp, profile=ctl.DEFAULT_PROFILE):
         import mujoco
 
         self.mj = mujoco
@@ -93,7 +93,8 @@ class FixedPelvisG1:
         self.vadr = np.array([m.jnt_dofadr[j] for j in jid])
         by_joint = {int(m.actuator_trnid[i, 0]): i for i in range(m.nu)}
         self.act = np.array([by_joint[j] for j in jid])
-        self.kp = np.concatenate([ctl.KP, np.full(14, ctl.HAND_KP)])
+        self.profile = profile
+        self.kp = np.concatenate([ctl.profile_gains(profile)[0], np.full(14, ctl.HAND_KP)])
         self.kd = np.concatenate([ctl.KD, np.full(14, ctl.HAND_KD)])
         groups = {"waist": ctl.WAIST, "arms": ctl.arm("left") + ctl.arm("right"), "legs": ctl.LEGS}
         comp = {n for g in gravity_comp for n in groups[g]}
@@ -201,6 +202,19 @@ def run(config_path, output_root, command, lockfile):
         c["sources"]["seed"],
     )
     sources = require_allowed(sources, split, [c["sources"]["role"]])
+    n_selected = len(sources)
+    check = c.get("check", {})
+    if "subset_n" in check:  # first n of the stage-0 selection order, so source numbers match
+        sources = sources[: check["subset_n"]]
+    methods = tuple(check.get("methods", METHODS))
+    prof = c.get("controller_profile", {}).get("name", ctl.DEFAULT_PROFILE)
+    prof_src = c.get("controller_profile", {}).get("source_yaml")
+    if prof_src is not None:
+        if sha256(prof_src["path"]) != prof_src["sha256"]:
+            raise ValueError("controller profile yaml SHA-256 differs")
+        ctl.check_profile_yaml(
+            prof, Path(prof_src["path"]).expanduser().read_text(encoding="utf-8")
+        )
     root = Path(c["dataset"]["root"]).expanduser()
     sums = {}
     for line in (root / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
@@ -215,7 +229,7 @@ def run(config_path, output_root, command, lockfile):
         for m in map(json.loads, (root / "meta" / "episodes.jsonl").read_text().splitlines())
     }
     sim = FixedPelvisG1(
-        c["model"]["path"], c["palm_point"], c["controller"]["gravity_compensation"]
+        c["model"]["path"], c["palm_point"], c["controller"]["gravity_compensation"], profile=prof
     )
     idx = name_index(names_state, sim.names)
     if names_action != names_state:
@@ -255,7 +269,7 @@ def run(config_path, output_root, command, lockfile):
                 c["debounce_frames"],
             )
             closed = hj[frames]
-        for method in METHODS:
+        for method in methods:
             r = replay(sim, method, state, action, b0, b1, c)
             err = np.linalg.norm(r["palm"] - real_palm, axis=1)
             series_ok &= bool(np.isfinite(err).all() and np.isfinite(r["q"]).all())
@@ -290,8 +304,13 @@ def run(config_path, output_root, command, lockfile):
                     "hand_self_contact_share": float(np.mean(r["contact"])),
                 }
             )
-    summary = {"sources_n": len(sources), "gate_max_m": c["gate"]["max_m"], "methods": {}}
-    for method in METHODS:
+    summary = {
+        "controller_profile": ctl.profile_record(prof),
+        "sources_n": len(sources),
+        "gate_max_m": c["gate"]["max_m"],
+        "methods": {},
+    }
+    for method in methods:
         mr = [r for r in rows if r["method"] == method]
         g = gate_verdict([r["palm_err_median_m"] for r in mr], c["gate"]["max_m"])
         close = [r["palm_err_at_close_m"] for r in mr if r["palm_err_at_close_m"] is not None]
@@ -343,7 +362,8 @@ def run(config_path, output_root, command, lockfile):
                 set(sources)
                 & set().union(*(flagged(split, f) for f in c["sources"]["exclude_flags"]))
             )
-            and len(sources) == c["sources"]["n"],
+            and n_selected == c["sources"]["n"]
+            and len(sources) == check.get("subset_n", n_selected),
             f"{len(sources)} sources",
         ),
         ("all episode files match SHA256SUMS", n_files == len(sources), f"{n_files} files"),
@@ -355,7 +375,7 @@ def run(config_path, output_root, command, lockfile):
         ),
         (
             "every source replayed by every method with finite values",
-            series_ok and len(rows) == len(sources) * len(METHODS),
+            series_ok and len(rows) == len(sources) * len(methods),
             f"{len(rows)} replays",
         ),
     ]
@@ -387,6 +407,12 @@ def run(config_path, output_root, command, lockfile):
                 "version": c["model"]["version"],
                 "sha256": c["model"]["sha256"],
             },
+            {
+                "source": "controller profile {name}: ang_vel_scale {ang_vel_scale}, cmd_scale "
+                "{cmd_scale}, knee_kp {knee_kp}; {source}".format(**ctl.profile_record(prof)),
+                "version": prof,
+                "sha256": prof_src["sha256"] if prof_src else sha256(Path(ctl.__file__)),
+            },
         ],
         "config": {"path": str(config_path), "sha256": sha256(config_path)},
         "command": [sys.executable, "-m", "g1_failure.simfail.replay_stage0", *command],
@@ -397,7 +423,7 @@ def run(config_path, output_root, command, lockfile):
         },
         "results": {
             "status": "PASS" if all(ok for _, ok, _ in tests) else "FAIL",
-            "summary": "stage-0 replay fidelity gate: "
+            "summary": f"controller profile {prof}; stage-0 replay fidelity gate: "
             + ", ".join(
                 f"{k} {v['median_of_episode_medians_m'] * 100:.1f} cm ({'pass' if v['pass'] else 'fail'})"
                 for k, v in summary["methods"].items()

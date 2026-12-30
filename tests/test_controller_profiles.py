@@ -98,3 +98,19 @@ def test_v1_run_reproduces_with_the_default_profile():
             np.testing.assert_allclose(arr[k], old[k], rtol=0, atol=1e-9, err_msg=k)
         else:
             assert np.array_equal(arr[k], old[k]), k
+
+
+def test_stage0_deploy_check_config_is_a_subset_of_stage0():
+    old = json.loads((ROOT / "configs/real_action_replay_stage0.json").read_text("utf-8"))
+    new = json.loads(
+        (ROOT / "configs/real_action_replay_stage0_deploy_check.json").read_text("utf-8")
+    )
+    from g1_failure.validation import validate
+
+    validate("real-action-replay-stage0-config", new)
+    assert "controller_profile" not in old and "check" not in old
+    assert new["controller_profile"]["name"] == "deploy"
+    assert new["check"]["subset_n"] == 2
+    assert new["check"]["methods"] == ["state_replay", "endpoint_retarget"]
+    for k in ("sources", "window", "lag_frames", "palm_point", "controller", "ik", "gate"):
+        assert old[k] == new[k], k

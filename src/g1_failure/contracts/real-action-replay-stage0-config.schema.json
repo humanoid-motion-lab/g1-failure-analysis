@@ -4,94 +4,337 @@
   "title": "Real action.wbc replay, stage 0 (fidelity gate) config",
   "type": "object",
   "required": [
-    "schema_version", "analysis_id", "run_label", "data_category", "provenance", "status",
-    "description", "plan_doc", "dataset", "split", "model", "sources", "fps", "window",
-    "pelvis", "floor", "settle_s", "lag_frames", "palm_point", "methods", "controller", "ik",
-    "gate", "left_arm_joints", "left_finger_joints", "debounce_frames", "limitations"
+    "schema_version",
+    "analysis_id",
+    "run_label",
+    "data_category",
+    "provenance",
+    "status",
+    "description",
+    "plan_doc",
+    "dataset",
+    "split",
+    "model",
+    "sources",
+    "fps",
+    "window",
+    "pelvis",
+    "floor",
+    "settle_s",
+    "lag_frames",
+    "palm_point",
+    "methods",
+    "controller",
+    "ik",
+    "gate",
+    "left_arm_joints",
+    "left_finger_joints",
+    "debounce_frames",
+    "limitations"
   ],
   "properties": {
-    "schema_version": {"const": "0.1.0"},
-    "analysis_id": {"const": "A06"},
-    "run_label": {"type": "string", "minLength": 1},
-    "data_category": {"enum": ["UNKNOWN"]},
-    "provenance": {"const": "simulated"},
-    "status": {"const": "FROZEN"},
-    "description": {"type": "string"},
-    "plan_doc": {"type": "string"},
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "analysis_id": {
+      "const": "A06"
+    },
+    "run_label": {
+      "type": "string",
+      "minLength": 1
+    },
+    "data_category": {
+      "enum": [
+        "UNKNOWN"
+      ]
+    },
+    "provenance": {
+      "const": "simulated"
+    },
+    "status": {
+      "const": "FROZEN"
+    },
+    "description": {
+      "type": "string"
+    },
+    "plan_doc": {
+      "type": "string"
+    },
     "dataset": {
       "type": "object",
-      "required": ["id", "revision", "root"],
-      "properties": {"id": {"type": "string"}, "revision": {"type": "string"}, "root": {"type": "string"}}
+      "required": [
+        "id",
+        "revision",
+        "root"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        }
+      }
     },
     "split": {
       "type": "object",
-      "required": ["path", "sha256"],
-      "properties": {"path": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
     },
     "model": {
       "type": "object",
-      "required": ["path", "source", "version", "sha256"],
-      "properties": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+      "required": [
+        "path",
+        "source",
+        "version",
+        "sha256"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
     },
     "sources": {
       "type": "object",
-      "required": ["role", "n", "seed", "exclude_flags"],
+      "required": [
+        "role",
+        "n",
+        "seed",
+        "exclude_flags"
+      ],
       "properties": {
-        "role": {"const": "reference"},
-        "n": {"type": "integer", "minimum": 1},
-        "seed": {"type": "integer"},
-        "exclude_flags": {"type": "array", "items": {"type": "string"}}
+        "role": {
+          "const": "reference"
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "exclude_flags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
-    "fps": {"const": 50},
+    "fps": {
+      "const": 50
+    },
     "window": {
       "type": "object",
-      "required": ["phase", "boundary_index"],
+      "required": [
+        "phase",
+        "boundary_index"
+      ],
       "properties": {
-        "phase": {"const": "pick"},
-        "boundary_index": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}
+        "phase": {
+          "const": "pick"
+        },
+        "boundary_index": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
       }
     },
-    "pelvis": {"const": "fixed"},
-    "floor": {"const": false},
-    "settle_s": {"type": "number", "minimum": 0},
-    "lag_frames": {"type": "integer", "minimum": 0},
+    "pelvis": {
+      "const": "fixed"
+    },
+    "floor": {
+      "const": false
+    },
+    "settle_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "lag_frames": {
+      "type": "integer",
+      "minimum": 0
+    },
     "palm_point": {
       "type": "object",
-      "required": ["body", "pos"],
+      "required": [
+        "body",
+        "pos"
+      ],
       "properties": {
-        "body": {"type": "string"},
-        "pos": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+        "body": {
+          "type": "string"
+        },
+        "pos": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
       }
     },
     "methods": {
       "type": "object",
-      "required": ["target_replay", "state_replay", "endpoint_retarget"],
+      "required": [
+        "target_replay",
+        "state_replay",
+        "endpoint_retarget"
+      ],
       "properties": {
-        "target_replay": {"type": "string"},
-        "state_replay": {"type": "string"},
-        "endpoint_retarget": {"type": "string"}
+        "target_replay": {
+          "type": "string"
+        },
+        "state_replay": {
+          "type": "string"
+        },
+        "endpoint_retarget": {
+          "type": "string"
+        }
       },
       "additionalProperties": false
     },
-    "controller": {"type": "object", "required": ["gains", "gravity_compensation"]},
+    "controller": {
+      "type": "object",
+      "required": [
+        "gains",
+        "gravity_compensation"
+      ]
+    },
     "ik": {
       "type": "object",
-      "required": ["iters", "damping", "step_clip_rad"],
+      "required": [
+        "iters",
+        "damping",
+        "step_clip_rad"
+      ],
       "properties": {
-        "iters": {"type": "integer", "minimum": 1},
-        "damping": {"type": "number", "exclusiveMinimum": 0},
-        "step_clip_rad": {"type": "number", "exclusiveMinimum": 0}
+        "iters": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "damping": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "step_clip_rad": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
       }
     },
     "gate": {
       "type": "object",
-      "required": ["metric", "max_m"],
-      "properties": {"max_m": {"type": "number", "exclusiveMinimum": 0}}
+      "required": [
+        "metric",
+        "max_m"
+      ],
+      "properties": {
+        "max_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
     },
-    "left_arm_joints": {"type": "array", "items": {"type": "integer"}, "minItems": 7, "maxItems": 7},
-    "left_finger_joints": {"type": "array", "items": {"type": "integer"}, "minItems": 1},
-    "debounce_frames": {"type": "integer", "minimum": 0},
-    "limitations": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+    "left_arm_joints": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 7,
+      "maxItems": 7
+    },
+    "left_finger_joints": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 1
+    },
+    "debounce_frames": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "controller_profile": {
+      "type": "object",
+      "required": [
+        "name",
+        "source_yaml"
+      ],
+      "properties": {
+        "name": {
+          "enum": [
+            "v1_legacy",
+            "deploy"
+          ]
+        },
+        "source_yaml": {
+          "type": "object",
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "properties": {
+        "subset_n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "target_replay",
+              "state_replay",
+              "endpoint_retarget"
+            ]
+          },
+          "minItems": 1
+        },
+        "compare_run": {
+          "type": "string"
+        },
+        "criterion": {
+          "type": "string"
+        }
+      }
+    }
   }
 }
